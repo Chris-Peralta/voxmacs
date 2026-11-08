@@ -1,0 +1,19 @@
+*.elc
+*-autoloads.el
+/.eask/
+
+# Downloaded test data and models
+/testdata/external/
+/models/
+*.onnx
+*.tar.bz2
+*.tar.gz
+
+# Built helper and its shared libraries
+/helper/voiced
+/dist/
+*.so
+*.dylib
+
+# Elisp dependencies fetched by tools/deps.sh
+/.deps/

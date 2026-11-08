@@ -1,0 +1,22 @@
+{
+  "description": "Background speech between commands must not edit anything.",
+  "voice": "kitten:2",
+  "point": "end",
+  "hats": [["blue", "q", [1, 4]], ["default", "f", [1, 16]], ["green", "l", [2, 15]],
+           ["red", "j", [2, 0]], ["pink", "o", [2, 6]], ["yellow", "d", [2, 20]]],
+  "steps": [
+    {"pause": 1.0},
+    {"speech": 8.0},
+    {"pause": 1.0},
+    {"say": "chuck red jacket"},
+    {"pause": 1.0},
+    {"speech": 8.0},
+    {"pause": 1.0},
+    {"say": "chuck pink ocean"},
+    {"pause": 2.0}
+  ],
+  "expect": {
+    "text": "the quick brown fox\nthe lazy dog\n",
+    "states": ["awake"]
+  }
+}

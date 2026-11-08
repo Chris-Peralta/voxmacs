@@ -1,0 +1,24 @@
+{
+  "description": "Commands while asleep are ignored, even amid conversation; waking restores them.",
+  "voice": "kokoro:11",
+  "point": "end",
+  "hats": [["blue", "q", [1, 4]], ["default", "f", [1, 16]], ["green", "l", [2, 15]],
+           ["red", "j", [2, 0]], ["pink", "o", [2, 6]], ["yellow", "d", [2, 20]]],
+  "steps": [
+    {"pause": 1.0},
+    {"say": "sleep now"},
+    {"pause": 1.5},
+    {"say": "chuck green lemon"},
+    {"pause": 1.0},
+    {"speech": 6.0},
+    {"pause": 1.0},
+    {"say": "<wake>"},
+    {"pause": 1.5},
+    {"say": "chuck green lemon"},
+    {"pause": 2.0}
+  ],
+  "expect": {
+    "text": "the quick brown fox\njumps over the dog\n",
+    "states": ["awake", "asleep", "awake"]
+  }
+}

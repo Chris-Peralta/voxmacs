@@ -1,0 +1,144 @@
+;;; voxmacs-process-test.el --- Bridge tests against a fake helper -*- lexical-binding: t -*-
+
+(require 'voxmacs-test-helpers)
+
+(defconst voxmacs-test--fake
+  (expand-file-name "fake-voiced.py" (file-name-directory (or load-file-name buffer-file-name))))
+
+(defconst voxmacs-test--hello '((emit . ((type . "hello") (protocol . 1) (recognizer . "fake") (mode . "fake")))))
+(defconst voxmacs-test--ready '((emit . ((type . "ready")))))
+
+(defun voxmacs-test--phrase (text &optional seq)
+  `((emit . ((type . "phrase") (text . ,text) (seq . ,(or seq "current"))))))
+
+(defmacro voxmacs-test-with-helper (scenario &rest body)
+  "Run BODY with the fake helper replaying SCENARIO in a pinned test buffer.
+Inside BODY, `received' returns the messages the helper got."
+  (declare (indent 1))
+  `(let* ((file (make-temp-file "voxmacs-scenario" nil ".json"
+                                (json-serialize (vconcat ,scenario))))
+          (voxmacs-helper-program voxmacs-test--fake)
+          (voxmacs-helper-args (list file))
+          (voxmacs--seq 0)
+          (received (lambda ()
+                      (with-temp-buffer
+                        (when (file-exists-p (concat file ".received"))
+                          (insert-file-contents (concat file ".received")))
+                        (mapcar (lambda (l) (json-parse-string l :object-type 'alist))
+                                (split-string (buffer-string) "\n" t))))))
+     (unwind-protect
+         (voxmacs-test-with-buffer "alpha beta gamma\n" '(("default" ?a 1) ("blue" ?b 7) ("default" ?g 12))
+           (add-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
+           (voxmacs--start)
+           ,@body)
+       (remove-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
+       (when voxmacs--process (delete-process voxmacs--process))
+       (setq voxmacs--process nil)
+       (delete-file file)
+       (ignore-errors (delete-file (concat file ".received"))))))
+
+(defun voxmacs-test--wait (pred &optional seconds)
+  (with-timeout ((or seconds 5) (error "Timed out waiting"))
+    (while (not (funcall pred)) (accept-process-output nil 0.02))))
+
+(defun voxmacs-test--settle () (dotimes (_ 10) (accept-process-output nil 0.02)))
+
+(ert-deftest voxmacs-bridge-starts-awake-and-executes-phrases ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
+                                  (voxmacs-test--phrase "chuck blue bravo"))
+    (voxmacs-test--wait (lambda () (equal (buffer-string) "alpha gamma\n")))
+    (should (eq (voxmacs-status) 'awake))
+    (let ((vocab (car (funcall received))))
+      (should (equal (alist-get 'type vocab) "set_vocabulary"))
+      (should (equal (alist-get 'name vocab) "awake")))))
+
+(ert-deftest voxmacs-bridge-refuses-other-protocol-versions ()
+  (voxmacs-test-with-helper '(((emit . ((type . "hello") (protocol . 2)))) ((emit . ((type . "ready")))))
+    (voxmacs-test--wait (lambda () (not (voxmacs-running-p))))
+    (should (eq (voxmacs-status) 'off))
+    (should-not (seq-find (lambda (m) (equal (alist-get 'type m) "set_vocabulary")) (funcall received)))))
+
+(ert-deftest voxmacs-bridge-drops-stale-results-even-with-reused-names ()
+  ;; awake (seq 1), drowse -> asleep (seq 2), wake -> awake (seq 3).
+  ;; A phrase stamped with seq 1 is stale even though seq 3 is also "awake".
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
+                                  (voxmacs-test--phrase "sleep now") '((wait_vocab . 2))
+                                  (voxmacs-test--phrase "voxmacs resume") '((wait_vocab . 3))
+                                  (voxmacs-test--phrase "chuck blue bravo" 1)
+                                  (voxmacs-test--phrase "chuck apple" 2)
+                                  '((emit . ((type . "partial") (text . "chuck gust") (seq . "current"))))
+                                  '((emit . ((type . "rejected") (text . "chuck gust please") (seq . "current"))))
+                                  '((emit . ((type . "marker")))))
+    (voxmacs-test--wait (lambda () (= 3 (length (funcall received)))))
+    (voxmacs-test--settle)
+    (should (eq voxmacs-state 'awake))
+    (should (equal (mapcar (lambda (m) (alist-get 'name m)) (funcall received)) '("awake" "asleep" "awake")))
+    (should (equal (buffer-string) "alpha beta gamma\n"))))
+
+(ert-deftest voxmacs-bridge-ignores-commands-while-asleep ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
+                                  (voxmacs-test--phrase "sleep now") '((wait_vocab . 2))
+                                  (voxmacs-test--phrase "chuck blue bravo"))
+    (voxmacs-test--wait (lambda () (= 2 (length (funcall received)))))
+    (voxmacs-test--settle)
+    (should (eq (voxmacs-status) 'asleep))
+    (should (equal (buffer-string) "alpha beta gamma\n"))))
+
+(ert-deftest voxmacs-bridge-surfaces-helper-errors ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello
+                                  '((emit . ((type . "error") (code . "mic_unavailable") (message . "no device")))))
+    (let ((messages nil))
+      (cl-letf (((symbol-function 'message)
+                 (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
+        (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-match-p "mic_unavailable" m)) messages)))))))
+
+(ert-deftest voxmacs-bridge-reports-crashes ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)) '((exit . 3)))
+    (let ((messages nil))
+      (cl-letf (((symbol-function 'message)
+                 (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
+        (voxmacs-test--wait (lambda () (not (voxmacs-running-p))))
+        (voxmacs-test--settle))
+      (should (eq (voxmacs-status) 'off))
+      (should (seq-find (lambda (m) (string-match-p "exited unexpectedly" m)) messages)))))
+
+(ert-deftest voxmacs-bridge-off-shuts-the-helper-down ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+    (voxmacs--stop)
+    (should (eq (voxmacs-status) 'off))
+    (should (equal (alist-get 'type (car (last (funcall received)))) "shutdown"))))
+
+(ert-deftest voxmacs-bridge-handles-split-and-joined-lines ()
+  (with-temp-buffer
+    (let ((proc (make-pipe-process :name "dummy" :noquery t))
+          (seen nil))
+      (unwind-protect
+          (let ((voxmacs-event-functions (list (lambda (m) (push (alist-get 'type m) seen)))))
+            (voxmacs--filter proc "{\"type\":\"a\"}\n{\"ty")
+            (voxmacs--filter proc "pe\":\"b\"}\nnot json\n{\"type\":\"c\",\"extra\":1}\n")
+            (should (equal (nreverse seen) '("a" "b" "c"))))
+        (delete-process proc)))))
+
+(ert-deftest voxmacs-record-session-saves-before-after-and-events ()
+  (let* ((voxmacs-record-directory (make-temp-file "voxmacs-rec" t))
+         (scenario (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
+                         (voxmacs-test--phrase "chuck blue bravo")))
+         (file (make-temp-file "voxmacs-scenario" nil ".json" (json-serialize (vconcat scenario))))
+         (voxmacs-helper-program voxmacs-test--fake)
+         (voxmacs-helper-args (list file)))
+    (unwind-protect
+        (voxmacs-test-with-buffer "alpha beta gamma\n" '(("blue" ?b 7))
+          (cl-letf (((symbol-function 'voxmacs-mode) #'ignore))
+            (voxmacs-record-session)
+            (voxmacs-test--wait (lambda () (equal (buffer-string) "alpha gamma\n")))
+            (voxmacs-record-session))
+          (let ((dir (car (directory-files voxmacs-record-directory t "^[0-9]"))))
+            (should (equal (with-temp-buffer (insert-file-contents (expand-file-name "before.txt" dir)) (buffer-string))
+                           "alpha beta gamma\n"))
+            (should (equal (with-temp-buffer (insert-file-contents (expand-file-name "after.txt" dir)) (buffer-string))
+                           "alpha gamma\n"))
+            (should (string-match-p "chuck blue bravo"
+                                    (with-temp-buffer (insert-file-contents (expand-file-name "events.jsonl" dir)) (buffer-string))))
+            (should (equal voxmacs-helper-args (list file)))))
+      (delete-directory voxmacs-record-directory t))))

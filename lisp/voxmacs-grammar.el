@@ -1,0 +1,166 @@
+;;; voxmacs-grammar.el --- Command grammar for voxmacs -*- lexical-binding: t -*-
+
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
+;;; Commentary:
+
+;; Reads grammar/vocabulary.json, the single source of truth shared with
+;; the Go helper, and parses command text into plists.  Pure: no buffer
+;; access.
+
+;;; Code:
+
+(require 'json)
+(require 'subr-x)
+
+(defconst voxmacs-grammar--lisp-dir
+  (file-name-directory (or load-file-name buffer-file-name)))
+
+(defcustom voxmacs-vocabulary-file
+  (expand-file-name "../grammar/vocabulary.json" voxmacs-grammar--lisp-dir)
+  "Path to the vocabulary file."
+  :type 'file
+  :group 'voxmacs)
+
+(defcustom voxmacs-wake-phrase nil
+  "Wake phrase, or nil to use the one in `voxmacs-vocabulary-file'."
+  :type '(choice (const nil) string)
+  :group 'voxmacs)
+
+(defvar voxmacs-grammar--cache nil
+  "Cons of (FILE . MTIME) and the parsed vocabulary alist.")
+
+(defun voxmacs-grammar-vocabulary ()
+  "Return the vocabulary file as an alist, re-reading it when it changes."
+  (let* ((file voxmacs-vocabulary-file)
+         (key (cons file (file-attribute-modification-time (file-attributes file)))))
+    (unless (equal (car voxmacs-grammar--cache) key)
+      (setq voxmacs-grammar--cache
+            (cons key (json-parse-string
+                       (with-temp-buffer (insert-file-contents file) (buffer-string))
+                       :object-type 'alist :array-type 'list))))
+    (cdr voxmacs-grammar--cache)))
+
+(defun voxmacs-grammar--get (&rest path)
+  (let ((v (voxmacs-grammar-vocabulary)))
+    (dolist (k path v)
+      (setq v (alist-get k v)))))
+
+(defun voxmacs-grammar-wake-phrase ()
+  (voxmacs-grammar-normalize (or voxmacs-wake-phrase (voxmacs-grammar--get 'wake 'phrase))))
+
+(defun voxmacs-grammar-slots ()
+  "Slots as an alist of (NAME-STRING . WORDS)."
+  (mapcar (lambda (s) (cons (symbol-name (car s)) (cdr s)))
+          (voxmacs-grammar--get 'slots)))
+
+(defun voxmacs-grammar-templates (vocabulary)
+  "Templates of VOCABULARY (a symbol such as `awake'), with <wake> filled in."
+  (let ((wake (voxmacs-grammar-wake-phrase)))
+    (mapcar (lambda (tm) (string-replace "<wake>" wake tm))
+            (voxmacs-grammar--get 'templates vocabulary))))
+
+(defun voxmacs-grammar-letter-char (word)
+  "Return the character that letter WORD names."
+  (when-let* ((s (alist-get (intern word) (voxmacs-grammar--get 'letters))))
+    (string-to-char s)))
+
+(defun voxmacs-grammar-colors ()
+  (alist-get "color" (voxmacs-grammar-slots) nil nil #'equal))
+
+(defun voxmacs-grammar-normalize (text)
+  (string-join (split-string (downcase text)) " "))
+
+;;;; Template expansion
+
+(defun voxmacs-grammar--tokenize (template)
+  (split-string (replace-regexp-in-string "\\([][]\\)" " \\1 " (downcase template))))
+
+(defun voxmacs-grammar--parse-seq (tokens)
+  "Parse TOKENS into nodes.  Return (NODES . REST)."
+  (let (nodes)
+    (while (and tokens (not (equal (car tokens) "]")))
+      (let ((tok (pop tokens)))
+        (cond
+         ((equal tok "[")
+          (pcase-let ((`(,inner . ,rest) (voxmacs-grammar--parse-seq tokens)))
+            (unless (equal (car rest) "]")
+              (error "Unclosed [ in template"))
+            (push (list :optional inner) nodes)
+            (setq tokens (cdr rest))))
+         ((string-match "\\`<\\(.+\\)>\\'" tok)
+          (push (list :slot (match-string 1 tok)) nodes))
+         (t (push (list :word tok) nodes)))))
+    (cons (nreverse nodes) tokens)))
+
+(defun voxmacs-grammar--expand (nodes slots)
+  "Expand NODES into a list of (WORDS . BINDINGS)."
+  (let ((out (list (cons nil nil))))
+    (dolist (node nodes out)
+      (let ((alts (pcase node
+                    (`(:optional ,inner)
+                     (cons (cons nil nil) (voxmacs-grammar--expand inner slots)))
+                    (`(:slot ,name)
+                     (mapcar (lambda (w) (cons (list w) (list (cons name w))))
+                             (alist-get name slots nil nil #'equal)))
+                    (`(:word ,w) (list (cons (list w) nil))))))
+        (setq out (mapcan (lambda (a)
+                            (mapcar (lambda (b)
+                                      (cons (append (car a) (car b))
+                                            (append (cdr a) (cdr b))))
+                                    alts))
+                          out))))))
+
+(defun voxmacs-grammar-phrases (slots templates)
+  "Hash table from each phrase TEMPLATES can produce to its slot bindings."
+  (let ((table (make-hash-table :test #'equal)))
+    (dolist (tm templates table)
+      (pcase-let ((`(,nodes . ,rest) (voxmacs-grammar--parse-seq (voxmacs-grammar--tokenize tm))))
+        (when rest (error "Unexpected %S in template %S" (car rest) tm))
+        (dolist (e (voxmacs-grammar--expand nodes slots))
+          (puthash (string-join (car e) " ") (cdr e) table))))))
+
+(defvar voxmacs-grammar--phrase-cache nil)
+
+(defun voxmacs-grammar--table (vocabulary)
+  (voxmacs-grammar-vocabulary)
+  (let ((key (list (car voxmacs-grammar--cache) vocabulary (voxmacs-grammar-wake-phrase))))
+    (or (cdr (assoc key voxmacs-grammar--phrase-cache))
+        (let ((table (voxmacs-grammar-phrases (voxmacs-grammar-slots)
+                                              (voxmacs-grammar-templates vocabulary))))
+          (push (cons key table) voxmacs-grammar--phrase-cache)
+          table))))
+
+;;;; Parsing
+
+(defun voxmacs-grammar-parse (text vocabulary)
+  "Parse TEXT as a complete command in VOCABULARY, or return nil.
+The result is (:action A :scope S :color C :letter L), with S nil when
+no scope was spoken, or (:command NAME), where NAME is \"undo\",
+\"sleep\" or \"wake\"."
+  (let* ((text (voxmacs-grammar-normalize text))
+         (bindings (gethash text (voxmacs-grammar--table vocabulary) 'none)))
+    (cond
+     ((eq bindings 'none) nil)
+     ((assoc "action" bindings)
+      (list :action (cdr (assoc "action" bindings))
+            :scope (cdr (assoc "scope" bindings))
+            :color (or (cdr (assoc "color" bindings)) "default")
+            :letter (cdr (assoc "letter" bindings))))
+     ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
+     (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))
+          (list :command (symbol-name (car cmd))))))))
+
+(defun voxmacs-grammar-protocol-vocabulary (vocabulary)
+  "Grammar object for a `set_vocabulary' message for VOCABULARY."
+  (let ((templates (voxmacs-grammar-templates vocabulary)))
+    `((slots . ,(let ((used (seq-filter (lambda (s)
+                                          (seq-some (lambda (tm) (string-search (format "<%s>" (car s)) tm))
+                                                    templates))
+                                        (voxmacs-grammar-slots))))
+                  (or (mapcar (lambda (s) (cons (intern (car s)) (vconcat (cdr s)))) used)
+                      (make-hash-table))))
+      (templates . ,(vconcat templates)))))
+
+(provide 'voxmacs-grammar)
+;;; voxmacs-grammar.el ends here

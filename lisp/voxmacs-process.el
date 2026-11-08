@@ -1,0 +1,165 @@
+;;; voxmacs-process.el --- Speech helper process -*- lexical-binding: t -*-
+
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
+;;; Commentary:
+
+;; Runs the voiced helper and speaks its JSON-lines protocol (see
+;; PLAN.md, "Helper protocol").  Recognized phrases go to
+;; `voxmacs-execute'; state changes switch the helper's vocabulary.
+
+;;; Code:
+
+(require 'json)
+(require 'voxmacs-grammar)
+(require 'voxmacs-actions)
+
+(defconst voxmacs-protocol-version 1)
+
+(defconst voxmacs--root
+  (expand-file-name ".." (file-name-directory (or load-file-name buffer-file-name))))
+
+(defcustom voxmacs-helper-program (expand-file-name "dist/voiced" voxmacs--root)
+  "Path to the voiced helper."
+  :type 'file
+  :group 'voxmacs)
+
+(defcustom voxmacs-helper-args nil
+  "Extra arguments for the helper, such as (\"-mode\" \"kws\")."
+  :type '(repeat string)
+  :group 'voxmacs)
+
+(defcustom voxmacs-start-timeout 30
+  "Seconds to wait for the helper to report its vocabulary set."
+  :type 'number
+  :group 'voxmacs)
+
+(defvar voxmacs--process nil)
+(defvar voxmacs--seq 0 "Seq of the last vocabulary sent; results with any other seq are dropped.")
+(defvar voxmacs--sent-vocabulary nil "Vocabulary symbol last sent.")
+(defvar voxmacs--listening nil "Non-nil once the helper confirmed the first vocabulary.")
+(defvar voxmacs-event-functions nil
+  "Functions called with each message from the helper, as an alist.")
+
+(defun voxmacs--log (fmt &rest args)
+  (with-current-buffer (get-buffer-create "*voxmacs-log*")
+    (goto-char (point-max))
+    (insert (format-time-string "%T.%3N ") (apply #'format fmt args) "\n")))
+
+(defun voxmacs-running-p ()
+  (and voxmacs--process (process-live-p voxmacs--process)))
+
+(defun voxmacs-status ()
+  "One of `off', `starting', `asleep' or `awake'."
+  (cond ((not (voxmacs-running-p)) 'off)
+        ((not voxmacs--listening) 'starting)
+        (t voxmacs-state)))
+
+;;;; Sending
+
+(defun voxmacs--send (msg)
+  (when (voxmacs-running-p)
+    (let ((line (json-serialize msg)))
+      (voxmacs--log "-> %s" line)
+      (process-send-string voxmacs--process (concat line "\n")))))
+
+(defun voxmacs--wanted-vocabulary ()
+  (if (eq voxmacs-state 'asleep)
+      'asleep
+    (with-current-buffer (window-buffer (selected-window)) (voxmacs-buffer-vocabulary))))
+
+(defun voxmacs--send-vocabulary (&optional force)
+  (let ((vocab (voxmacs--wanted-vocabulary)))
+    (when (or force (not (eq vocab voxmacs--sent-vocabulary)))
+      (setq voxmacs--seq (1+ voxmacs--seq)
+            voxmacs--sent-vocabulary vocab)
+      (voxmacs--send `((type . "set_vocabulary")
+                       (seq . ,voxmacs--seq)
+                       (name . ,(symbol-name vocab))
+                       (grammar . ,(voxmacs-grammar-protocol-vocabulary vocab)))))))
+
+(defun voxmacs--on-state-change (_state)
+  (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
+
+(defun voxmacs--on-buffer-change (&rest _)
+  (when (and (voxmacs-running-p) (eq voxmacs-state 'awake))
+    (voxmacs--send-vocabulary)))
+
+;;;; Receiving
+
+(defun voxmacs--filter (proc chunk)
+  (let ((pending (concat (process-get proc 'pending) chunk))
+        (start 0)
+        end)
+    (while (setq end (string-search "\n" pending start))
+      (voxmacs--handle-line (substring pending start end))
+      (setq start (1+ end)))
+    (process-put proc 'pending (substring pending start))))
+
+(defun voxmacs--handle-line (line)
+  (voxmacs--log "<- %s" line)
+  (let ((msg (condition-case nil
+                 (json-parse-string line :object-type 'alist :null-object nil)
+               (json-parse-error nil))))
+    (when msg
+      (run-hook-with-args 'voxmacs-event-functions msg)
+      (let-alist msg
+        (pcase .type
+          ("hello"
+           (unless (equal .protocol voxmacs-protocol-version)
+             (message "voxmacs: helper speaks protocol %s, this Emacs package needs %s; stopping it"
+                      .protocol voxmacs-protocol-version)
+             (voxmacs--stop t)))
+          ("ready" (voxmacs--send-vocabulary t))
+          ("vocabulary_set"
+           (when (and (eql .seq voxmacs--seq) (not voxmacs--listening))
+             (setq voxmacs--listening t)
+             (message "voxmacs: listening")
+             (force-mode-line-update t)))
+          ("phrase"
+           (when (eql .seq voxmacs--seq)
+             (voxmacs-execute .text)))
+          ("error"
+           (message "voxmacs: helper error %s: %s" .code .message)))))))
+
+(defun voxmacs--sentinel (proc event)
+  (voxmacs--log "process %s" (string-trim event))
+  (unless (process-live-p proc)
+    (when (and (eq proc voxmacs--process) (not (process-get proc 'stopping)))
+      (message "voxmacs: helper exited unexpectedly (%s); see *voxmacs-log*" (string-trim event)))
+    (when (eq proc voxmacs--process)
+      (setq voxmacs--process nil voxmacs--listening nil voxmacs--sent-vocabulary nil))
+    (force-mode-line-update t)))
+
+;;;; Commands
+
+(defun voxmacs--start ()
+  (unless (file-executable-p voxmacs-helper-program)
+    (user-error "voxmacs: helper not found at %s" voxmacs-helper-program))
+  (setq voxmacs--listening nil voxmacs--sent-vocabulary nil)
+  (voxmacs-set-state 'awake)
+  (setq voxmacs--process
+        (make-process :name "voiced"
+                      :command (cons voxmacs-helper-program voxmacs-helper-args)
+                      :connection-type 'pipe
+                      :coding 'utf-8
+                      :noquery t
+                      :stderr (get-buffer-create " *voiced-stderr*")
+                      :filter #'voxmacs--filter
+                      :sentinel #'voxmacs--sentinel)))
+
+(defun voxmacs--stop (&optional no-wait)
+  "Ask the helper to shut down, killing it if it is still alive after 2 s.
+With NO-WAIT, as from inside the process filter, return at once."
+  (when (voxmacs-running-p)
+    (let ((proc voxmacs--process))
+      (process-put proc 'stopping t)
+      (voxmacs--send '((type . "shutdown")))
+      (if no-wait
+          (run-at-time 2 nil (lambda () (when (process-live-p proc) (delete-process proc))))
+        (with-timeout (2 (delete-process proc))
+          (while (process-live-p proc)
+            (accept-process-output proc 0.05)))))))
+
+(provide 'voxmacs-process)
+;;; voxmacs-process.el ends here

@@ -1,0 +1,30 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: helper/go.sum
+      - uses: purcell/setup-emacs@v7.0
+        with:
+          version: '30.1'
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg jq pulseaudio pulseaudio-utils
+      - name: PulseAudio for the virtual microphone
+        run: pulseaudio --start --exit-idle-time=-1
+      - name: Tree-sitter Python grammar for the scope tests
+        run: >
+          emacs -Q --batch --eval '(progn (setq treesit-language-source-alist
+          (quote ((python "https://github.com/tree-sitter/tree-sitter-python" "v0.23.6"))))
+          (treesit-install-language-grammar (quote python)))'
+      - uses: actions/cache@v4
+        with:
+          path: testdata/external
+          key: testdata-${{ hashFiles('tools/fetch-testdata/manifest.txt') }}
+      # CI uses the committed subset; sessions need TTS and dev-clean.
+      - run: tools/fetch-testdata/fetch.sh models tts devclean
+      - run: tools/check.sh

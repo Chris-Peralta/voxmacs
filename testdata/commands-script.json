@@ -1,0 +1,1505 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "take pink sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "hey voxmacs",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 3,
+   "text": "take yellow victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "chuck pink monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "take pink ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "bring blue bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "take blue uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "bring pink bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "chuck green sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "bring red north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "chuck yellow apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "take green drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "bring green yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "chuck green carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "bring blue sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "chuck yellow table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "chuck green lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "voxmacs resume",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 21,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "chuck yellow water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "take green fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "take apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "hey voxmacs",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 27,
+   "text": "hey voxmacs",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 28,
+   "text": "chuck bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "bring yellow table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "bring yellow india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "take apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "voxmacs resume",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 33,
+   "text": "chuck ocean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "take blue drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "bring pink ocean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "take red hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "bring green monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 39,
+   "text": "bring red table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "take green sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "chuck bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "bring carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 44,
+   "text": "take yellow hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 45,
+   "text": "bring red apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "chuck blue india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "take blue water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "chuck blue fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "chuck pink jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "bring green india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "take yellow lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "chuck yellow ocean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "voxmacs resume",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 55,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "chuck fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "chuck eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "bring pink bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "chuck green apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "take green drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "chuck green yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "voxmacs resume",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 63,
+   "text": "take red lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "bring pink jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "chuck red pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "chuck yellow eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "take pink carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "chuck blue jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "take green monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "bring pink bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "take yellow sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "chuck red zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "chuck red jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "chuck pink fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "hey voxmacs",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 77,
+   "text": "bring blue monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "bring yellow queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "bring yellow plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "chuck green water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 81,
+   "text": "take blue pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "take red eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 84,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 85,
+   "text": "bring yellow victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 86,
+   "text": "take pink plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 87,
+   "text": "chuck pink yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 88,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 89,
+   "text": "take uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 90,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 91,
+   "text": "chuck yellow pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 92,
+   "text": "chuck red queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 93,
+   "text": "chuck crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 94,
+   "text": "bring blue zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 95,
+   "text": "chuck apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 96,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 97,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 98,
+   "text": "take red table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 99,
+   "text": "take pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 100,
+   "text": "bring yellow monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "take blue lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "take blue north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 103,
+   "text": "bring yellow monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 105,
+   "text": "chuck victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "take red gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "take green gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 108,
+   "text": "hey voxmacs",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 109,
+   "text": "bring ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 110,
+   "text": "chuck blue fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 111,
+   "text": "take green crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 112,
+   "text": "chuck pink india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 113,
+   "text": "take hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 114,
+   "text": "chuck yellow victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 115,
+   "text": "take red fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "take pink drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 117,
+   "text": "chuck pink hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "voxmacs resume",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 119,
+   "text": "bring green sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 120,
+   "text": "chuck blue victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 121,
+   "text": "chuck red apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 122,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 123,
+   "text": "take pink water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 124,
+   "text": "bring yellow queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 125,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 126,
+   "text": "bring red water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 127,
+   "text": "bring drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 128,
+   "text": "chuck red ocean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 129,
+   "text": "take green carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 130,
+   "text": "voxmacs resume",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 131,
+   "text": "bring green pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 132,
+   "text": "take pink table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 133,
+   "text": "chuck blue plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 134,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 135,
+   "text": "chuck green lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 136,
+   "text": "bring green pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 137,
+   "text": "take red ocean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 138,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 139,
+   "text": "bring red jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 140,
+   "text": "take yellow uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 141,
+   "text": "bring green jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 142,
+   "text": "chuck red india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 143,
+   "text": "take green ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 144,
+   "text": "bring yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 145,
+   "text": "chuck red victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 146,
+   "text": "chuck pink table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 147,
+   "text": "hey voxmacs",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 148,
+   "text": "bring yellow ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 149,
+   "text": "take pink india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 150,
+   "text": "bring green ocean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 151,
+   "text": "take green crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 152,
+   "text": "take yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 153,
+   "text": "take green carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 154,
+   "text": "take blue drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 155,
+   "text": "take red north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 156,
+   "text": "chuck victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 157,
+   "text": "chuck red yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 158,
+   "text": "bring yellow plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 159,
+   "text": "take red ocean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 160,
+   "text": "chuck ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 161,
+   "text": "take yellow yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 162,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 163,
+   "text": "chuck yellow zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 164,
+   "text": "bring green sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 165,
+   "text": "bring ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 166,
+   "text": "chuck green lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 167,
+   "text": "chuck green carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 168,
+   "text": "bring pink jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 169,
+   "text": "take pink sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 170,
+   "text": "bring blue zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 171,
+   "text": "take pink carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 172,
+   "text": "chuck yellow bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 173,
+   "text": "take blue bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 174,
+   "text": "take green zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 175,
+   "text": "take blue zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 176,
+   "text": "take green jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 177,
+   "text": "bring gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 178,
+   "text": "chuck pink queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 179,
+   "text": "chuck table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 180,
+   "text": "chuck yellow lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 181,
+   "text": "chuck pink north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 182,
+   "text": "chuck green uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 183,
+   "text": "bring blue bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 184,
+   "text": "chuck blue fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 185,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 186,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 187,
+   "text": "take pink ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 188,
+   "text": "bring red drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 189,
+   "text": "chuck red carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 190,
+   "text": "chuck zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 191,
+   "text": "take plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 192,
+   "text": "chuck yellow monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 193,
+   "text": "take blue gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 194,
+   "text": "chuck green eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 195,
+   "text": "chuck green pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 196,
+   "text": "bring plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 197,
+   "text": "hey voxmacs",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 198,
+   "text": "bring green jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 199,
+   "text": "chuck red water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 200,
+   "text": "take green victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 201,
+   "text": "take blue gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 202,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 203,
+   "text": "voxmacs resume",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 204,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 205,
+   "text": "chuck red gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 206,
+   "text": "bring yellow crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 207,
+   "text": "bring hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 208,
+   "text": "chuck blue crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 209,
+   "text": "chuck yellow india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 210,
+   "text": "take red hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 211,
+   "text": "take uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 212,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 213,
+   "text": "bring yellow crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 214,
+   "text": "bring blue crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 215,
+   "text": "bring green sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 216,
+   "text": "chuck water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 217,
+   "text": "chuck red eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 218,
+   "text": "chuck blue hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 219,
+   "text": "bring yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 220,
+   "text": "chuck red fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 221,
+   "text": "chuck queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 222,
+   "text": "bring green drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 223,
+   "text": "take red north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 224,
+   "text": "chuck blue uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 225,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 226,
+   "text": "take blue eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 227,
+   "text": "chuck yellow pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 228,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 229,
+   "text": "bring yellow carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 230,
+   "text": "bring red zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 231,
+   "text": "bring carrot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 232,
+   "text": "bring yellow gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 233,
+   "text": "chuck blue ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 234,
+   "text": "chuck red table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 235,
+   "text": "bring green queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 236,
+   "text": "bring green eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 237,
+   "text": "bring green monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 238,
+   "text": "bring pink uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 239,
+   "text": "chuck green queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 240,
+   "text": "chuck blue ocean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 241,
+   "text": "voxmacs resume",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 242,
+   "text": "chuck blue india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 243,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 244,
+   "text": "take pink fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 245,
+   "text": "chuck hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 246,
+   "text": "bring yellow yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 247,
+   "text": "chuck green north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 248,
+   "text": "chuck uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 249,
+   "text": "take hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 250,
+   "text": "take green bravo",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 251,
+   "text": "chuck blue north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 252,
+   "text": "bring yellow crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 253,
+   "text": "take green hotel",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 254,
+   "text": "bring yellow queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 255,
+   "text": "take green uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 256,
+   "text": "chuck blue yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 257,
+   "text": "bring pink crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 258,
+   "text": "take crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 259,
+   "text": "chuck gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 260,
+   "text": "take red lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 261,
+   "text": "bring yellow plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 262,
+   "text": "chuck yellow plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 263,
+   "text": "take lemon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 264,
+   "text": "take blue queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 265,
+   "text": "bring yellow zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 266,
+   "text": "take drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 267,
+   "text": "bring yellow eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 268,
+   "text": "take pink queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 269,
+   "text": "chuck yellow table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 270,
+   "text": "chuck yellow gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 271,
+   "text": "hey voxmacs",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 272,
+   "text": "chuck blue india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 273,
+   "text": "take blue jacket",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 274,
+   "text": "chuck pink ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 275,
+   "text": "sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 276,
+   "text": "chuck yellow water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 277,
+   "text": "chuck red victor",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 278,
+   "text": "take monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 279,
+   "text": "take red north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 280,
+   "text": "chuck pink monkey",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 281,
+   "text": "chuck red north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 282,
+   "text": "chuck yellow zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 283,
+   "text": "chuck blue north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 284,
+   "text": "chuck pink gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 285,
+   "text": "chuck water",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 286,
+   "text": "take blue plex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 287,
+   "text": "take green apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 288,
+   "text": "chuck blue india",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 289,
+   "text": "take pink table",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 290,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 291,
+   "text": "take pink fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 292,
+   "text": "take yellow drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 293,
+   "text": "scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 294,
+   "text": "chuck uncle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 295,
+   "text": "bring pink apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 296,
+   "text": "chuck blue pencil",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 297,
+   "text": "bring red apple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 298,
+   "text": "bring eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 299,
+   "text": "bring red eagle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 300,
+   "text": "bring red ocean",
+   "vocabulary": "awake"
+  }
+ ]
+}

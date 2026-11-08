@@ -1,0 +1,191 @@
+Voxmacs tutorial.
+
+Each step tells you what to say and what you should see happen.  This
+is a private copy, so change it freely.  No microphone?  Type any
+command with M-x voxmacs-run-command instead; it does exactly what
+saying it would.
+
+
+* START LISTENING
+=================
+
+>> Type M-x voxmacs-on.
+
+   Expect: the mode line shows Vox:... for a few seconds while the
+   recognizer loads, then Vox:AWAKE.  From now on voxmacs hears every
+   command you say.
+
+
+* READ A HAT
+============
+
+Every word here has a small colored mark, a hat, over one letter.  To
+name a word, say the hat's color, then the word for that letter.  White
+is the default: leave the color out for white.  The other colors are
+blue, green, red, pink and yellow.
+
+  a apple    b bravo    c carrot   d drum     e eagle    f fine
+  g gust     h hotel    i india    j jacket   k crunch   l lemon
+  m monkey   n north    o ocean    p pencil   q queen    r ram
+  s sun      t table    u uncle    v victor   w water    x plex
+  y yard     z zero
+
+So a red hat on the "o" of "orange" is "red ocean", and a white hat on
+the "l" of "lemon" is just "lemon".
+
+Hats move whenever text changes: read them again before each command.
+
+
+* TAKE
+======
+
+        orange   lemon   cherry   plum   melon
+
+>> Find the hat on "orange" and say "take" followed by it, for example
+   "take red ocean".
+
+   Expect: "orange" becomes the selected region, exactly as if you had
+   marked it with the keyboard.
+
+>> Say "take" and the hat of "melon".
+
+   Expect: the selection jumps to "melon".
+
+
+* CHUCK
+=======
+
+        This SURELY line has EXTRA words in IT.
+
+>> Say "chuck" and the hat of "SURELY".
+
+   Expect: "SURELY" flashes, then disappears, and the gap closes to a
+   single space: "This line has EXTRA words in IT."
+
+>> Say "chuck" and the hat of "EXTRA", then "chuck" and the hat of "IT".
+
+   Expect: the line reads "This line has words in."
+
+
+* BRING
+=======
+
+        My favorite color:
+        red green blue
+
+>> Move point to the end of the "My favorite color:" line with the
+   keyboard.  Say "bring" and the hat of "green".
+
+   Expect: "green" is copied to point, giving "My favorite color:green".
+   The original "green" stays where it was.
+
+Only hats in the current buffer count; a word in another window cannot
+be named yet.
+
+
+* SCRATCH THAT
+==============
+
+        Nothing here is worth losing.
+
+>> Say "chuck" and the hat of "worth".
+
+   Expect: "worth" disappears.
+
+>> Say "scratch that".
+
+   Expect: "worth" comes back.  Each voice command is one undo step, so
+   saying "scratch that" again would undo the command before.  C-/ also
+   undoes exactly one voice command.
+
+>> Say "chuck" and the hat of "worth" again.  Type any letter with the
+   keyboard.  Then say "scratch that".
+
+   Expect: nothing changes, and the echo area says why.  "scratch that"
+   never undoes your typing; use C-/ for that.
+
+
+* SLEEP AND WAKE
+================
+
+>> Say "sleep now".
+
+   Expect: the mode line shows Vox:asleep.
+
+>> Say "chuck" and the hat of any word.
+
+   Expect: nothing happens.  Asleep, voxmacs only listens for the wake
+   phrase, so you can talk to people freely.
+
+>> Say "voxmacs resume", pause for a moment, then repeat the chuck.
+
+   Expect: Vox:AWAKE after the wake phrase, then the word disappears.
+   A command said right on top of the wake phrase is sometimes missed,
+   which is why you pause.
+
+M-x voxmacs-sleep and M-x voxmacs-wake do the same from the keyboard.
+
+
+* SCOPES IN CODE
+================
+
+In programming modes, a scope between the action and the hat widens
+the target from the word to something bigger:
+
+  line        the whole line
+  block       the lines between the nearest blank lines
+  funk        the function around the word
+  arg         the argument around the word, with its comma
+  statement   the statement around the word
+
+For example "chuck funk blue sun" deletes the whole function containing
+the word with the blue hat on its "s".
+
+>> Type M-x voxmacs-tutorial-code.
+
+   Expect: a Python practice file opens in a second window, with its
+   own say-and-expect steps.  Come back here when you are done.
+
+Scopes are only understood in programming modes: in this buffer,
+"chuck funk ..." does nothing.
+
+
+* WHEN SOMETHING GOES WRONG
+===========================
+
+>> Type M-x voxmacs-record-session, say the command that misbehaved,
+   then type M-x voxmacs-record-session again.
+
+   Expect: a message naming a new directory under
+   ~/.emacs.d/voxmacs-recordings/ that holds the audio, what the
+   recognizer heard, and the buffer before and after.  It can become a
+   test.
+
+The buffer *voxmacs-log* shows what the recognizer hears as you speak.
+
+
+* STOP LISTENING
+================
+
+>> Type M-x voxmacs-off.
+
+   Expect: Vox:off in the mode line; the microphone is closed.  Hats
+   stay visible.
+
+
+* SUMMARY
+=========
+
+  take [color] <letter>             select a word
+  chuck [color] <letter>            delete a word
+  bring [color] <letter>            copy a word to point
+  <action> <scope> [color] <letter> in code: line, block, funk, arg,
+                                    statement
+  scratch that                      undo the last voice command
+  sleep now / voxmacs resume        sleep and wake
+
+  M-x voxmacs-on / voxmacs-off      start and stop listening
+  M-x voxmacs-run-command           type a command instead of saying it
+  M-x voxmacs-record-session        record a problem
+
+That is everything voxmacs does today.
