@@ -161,5 +161,9 @@ With NO-WAIT, as from inside the process filter, return at once."
           (while (process-live-p proc)
             (accept-process-output proc 0.05)))))))
 
+;; Otherwise Emacs kills the helper mid-capture without letting it close the
+;; microphone.
+(add-hook 'kill-emacs-hook #'voxmacs--stop)
+
 (provide 'voxmacs-process)
 ;;; voxmacs-process.el ends here

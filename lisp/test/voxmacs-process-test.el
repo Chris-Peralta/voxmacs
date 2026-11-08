@@ -109,6 +109,13 @@ Inside BODY, `received' returns the messages the helper got."
     (should (eq (voxmacs-status) 'off))
     (should (equal (alist-get 'type (car (last (funcall received)))) "shutdown"))))
 
+(ert-deftest voxmacs-bridge-quitting-emacs-shuts-the-helper-down ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+    (run-hooks 'kill-emacs-hook)
+    (should (eq (voxmacs-status) 'off))
+    (should (equal (alist-get 'type (car (last (funcall received)))) "shutdown"))))
+
 (ert-deftest voxmacs-bridge-handles-split-and-joined-lines ()
   (with-temp-buffer
     (let ((proc (make-pipe-process :name "dummy" :noquery t))
