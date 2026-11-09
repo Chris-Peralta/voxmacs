@@ -2,13 +2,15 @@ package grammar
 
 // Command is the semantic reading of a matched phrase, shared with the Elisp parser.
 type Command struct {
-	Command string `json:"command,omitempty"`
-	Action  string `json:"action,omitempty"`
-	Scope   string `json:"scope,omitempty"`
-	Color   string `json:"color,omitempty"`
-	Letter  string `json:"letter,omitempty"`
-	Mark    string `json:"mark,omitempty"`
-	Name    string `json:"name,omitempty"`
+	Command   string `json:"command,omitempty"`
+	Action    string `json:"action,omitempty"`
+	Scope     string `json:"scope,omitempty"`
+	Color     string `json:"color,omitempty"`
+	Letter    string `json:"letter,omitempty"`
+	Mark      string `json:"mark,omitempty"`
+	Name      string `json:"name,omitempty"`
+	Formatter string `json:"formatter,omitempty"`
+	Text      string `json:"text,omitempty"`
 }
 
 // Parser reads a phrase in one vocabulary into a Command.
@@ -45,6 +47,9 @@ func (p *Parser) Parse(text string) (Command, bool) {
 			cmd.Mark = "this"
 		}
 		return cmd, true
+	}
+	if text, ok := m.Slots[FreeSlot]; ok {
+		return Command{Command: "dictate", Formatter: m.Slots["formatter"], Text: text}, true
 	}
 	if name, ok := m.Slots["emacs"]; ok {
 		return Command{Command: "run", Name: name}, true

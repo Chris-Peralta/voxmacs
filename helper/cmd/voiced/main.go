@@ -34,8 +34,11 @@ var (
 	score    = flag.Float64("keywords-score", 0, "keyword boost (kws)")
 	margin   = flag.Float64("switch-margin", 0.05, "seconds after a phrase where replay starts on a vocabulary switch")
 	record   = flag.String("record", "", "also write all captured audio to this WAV file")
+	dictArg  = flag.String("dictation-model", "", "Parakeet or Moonshine model directory for dictated words (default: models/"+defaultDictation+" next to the binary, if present; none: use the command graph)")
 	vocabArg = flag.String("vocabulary", "", "JSON file holding a set_vocabulary message to apply at start; needed with -input -, where stdin carries audio")
 )
+
+const defaultDictation = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 
 var defaultModels = map[string]string{
 	"kws":      "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01",
@@ -70,10 +73,22 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 	if *vadModel == "" {
 		*vadModel = filepath.Join(models, "silero_vad.onnx")
 	}
+	dict := *dictArg
+	switch {
+	case dict == "none":
+		dict = ""
+	case dict == "":
+		if p := filepath.Join(models, defaultDictation); exists(p) {
+			dict = p
+		}
+	}
+	if dict != "" {
+		logger.Printf("dictation model %s", dict)
+	}
 	rec, err := recognizer.New(recognizer.Config{
 		Mode: *mode, ModelDir: dir, BPEModel: *bpe, VADModel: *vadModel, Int8: true, Threads: *threads,
 		TrailingSilence: float32(*silence), Threshold: float32(*thresh), KeywordsScore: float32(*score),
-		SwitchMargin: float32(*margin),
+		SwitchMargin: float32(*margin), DictationModel: dict,
 	})
 	if err != nil {
 		return fail("model_unavailable", err)
@@ -223,4 +238,9 @@ func send(out *protocol.Writer, r recognizer.Result, heard int64) {
 		fmt.Fprintln(os.Stderr, "voiced: stdout:", err)
 		os.Exit(1)
 	}
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

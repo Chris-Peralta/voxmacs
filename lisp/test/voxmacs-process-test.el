@@ -45,7 +45,7 @@ Inside BODY, `received' returns the messages the helper got."
 
 (ert-deftest voxmacs-bridge-starts-awake-and-executes-phrases ()
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                                  (voxmacs-test--phrase "chuck blue bravo"))
+                                  (voxmacs-test--phrase "chuck blue bomb"))
     (voxmacs-test--wait (lambda () (equal (buffer-string) "alpha gamma\n")))
     (should (eq (voxmacs-status) 'awake))
     (let ((vocab (car (funcall received))))
@@ -73,8 +73,8 @@ Inside BODY, `received' returns the messages the helper got."
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
                                   (voxmacs-test--phrase "sleep now") '((wait_vocab . 2))
                                   (voxmacs-test--phrase "voxmacs resume") '((wait_vocab . 3))
-                                  (voxmacs-test--phrase "chuck blue bravo" 1)
-                                  (voxmacs-test--phrase "chuck apple" 2)
+                                  (voxmacs-test--phrase "chuck blue bomb" 1)
+                                  (voxmacs-test--phrase "chuck air" 2)
                                   '((emit . ((type . "partial") (text . "chuck gust") (seq . "current"))))
                                   '((emit . ((type . "rejected") (text . "chuck gust please") (seq . "current"))))
                                   '((emit . ((type . "marker")))))
@@ -87,7 +87,7 @@ Inside BODY, `received' returns the messages the helper got."
 (ert-deftest voxmacs-bridge-ignores-commands-while-asleep ()
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
                                   (voxmacs-test--phrase "sleep now") '((wait_vocab . 2))
-                                  (voxmacs-test--phrase "chuck blue bravo"))
+                                  (voxmacs-test--phrase "chuck blue bomb"))
     (voxmacs-test--wait (lambda () (= 2 (length (funcall received)))))
     (voxmacs-test--settle)
     (should (eq (voxmacs-status) 'asleep))
@@ -134,6 +134,19 @@ Inside BODY, `received' returns the messages the helper got."
     (should (eq (voxmacs-status) 'off))
     (should (equal (alist-get 'type (car (last (funcall received)))) "shutdown"))))
 
+(ert-deftest voxmacs-quitting-emacs-removes-hats-without-the-helper ()
+  (cl-letf (((symbol-function 'voxmacs--stop) #'ignore))
+    (save-window-excursion
+      (voxmacs-tutorial)
+      (unwind-protect
+          (progn
+            (should hatty-mode)
+            (run-hooks 'kill-emacs-hook)
+            (should-not global-hatty-mode)
+            (should-not hatty-mode))
+        (voxmacs-mode -1)
+        (kill-buffer "*voxmacs tutorial*")))))
+
 (ert-deftest voxmacs-bridge-handles-split-and-joined-lines ()
   (with-temp-buffer
     (let ((proc (make-pipe-process :name "dummy" :noquery t))
@@ -148,7 +161,7 @@ Inside BODY, `received' returns the messages the helper got."
 (ert-deftest voxmacs-record-session-saves-before-after-and-events ()
   (let* ((voxmacs-record-directory (make-temp-file "voxmacs-rec" t))
          (scenario (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                         (voxmacs-test--phrase "chuck blue bravo")))
+                         (voxmacs-test--phrase "chuck blue bomb")))
          (file (make-temp-file "voxmacs-scenario" nil ".json" (json-serialize (vconcat scenario))))
          (voxmacs-helper-program voxmacs-test--fake)
          (voxmacs-helper-args (list file)))
@@ -163,7 +176,7 @@ Inside BODY, `received' returns the messages the helper got."
                            "alpha beta gamma\n"))
             (should (equal (with-temp-buffer (insert-file-contents (expand-file-name "after.txt" dir)) (buffer-string))
                            "alpha gamma\n"))
-            (should (string-match-p "chuck blue bravo"
+            (should (string-match-p "chuck blue bomb"
                                     (with-temp-buffer (insert-file-contents (expand-file-name "events.jsonl" dir)) (buffer-string))))
             (should (equal voxmacs-helper-args (list file)))))
       (delete-directory voxmacs-record-directory t))))

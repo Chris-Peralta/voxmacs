@@ -7,12 +7,12 @@
 
 (ert-deftest voxmacs-chuck-deletes-token-and-one-space ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
-    (voxmacs-test-from-timer "chuck blue bravo")
+    (voxmacs-test-from-timer "chuck blue bomb")
     (should (equal (buffer-string) "alpha gamma\n"))))
 
 (ert-deftest voxmacs-chuck-at-line-edges ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
-    (voxmacs-test-from-timer "chuck apple")
+    (voxmacs-test-from-timer "chuck air")
     (should (equal (buffer-string) "beta gamma\n")))
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
     (voxmacs-test-from-timer "chuck gust")
@@ -21,7 +21,7 @@
 (ert-deftest voxmacs-bring-copies-target-to-point ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
     (goto-char (point-max))
-    (voxmacs-test-from-timer "bring blue bravo")
+    (voxmacs-test-from-timer "bring blue bomb")
     (should (equal (buffer-string) "alpha beta gamma\nbeta"))
     (should (= (point) (point-max)))))
 
@@ -34,7 +34,7 @@
 
 (ert-deftest voxmacs-two-commands-are-two-undo-steps ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
-    (voxmacs-test-from-timer "chuck apple" "chuck gust")
+    (voxmacs-test-from-timer "chuck air" "chuck gust")
     (should (equal (buffer-string) "beta\n"))
     (let ((last-command nil)) (undo))
     (should (equal (buffer-string) "beta gamma\n"))))
@@ -42,7 +42,7 @@
 (ert-deftest voxmacs-nope-twice-reverts-two-commands-in-order ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
     (goto-char (point-max))
-    (voxmacs-test-from-timer "chuck apple" "bring gust")
+    (voxmacs-test-from-timer "chuck air" "bring gust")
     (should (equal (buffer-string) "beta gamma\ngamma"))
     (voxmacs-test-from-timer "scratch that")
     (should (equal (buffer-string) "beta gamma\n"))
@@ -53,7 +53,7 @@
 
 (ert-deftest voxmacs-nope-after-keyboard-edit-refuses ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
-    (voxmacs-test-from-timer "chuck apple")
+    (voxmacs-test-from-timer "chuck air")
     (goto-char (point-max))
     (insert "typed")
     (let ((before (buffer-string)))
@@ -72,27 +72,27 @@
     (let ((target (current-buffer)))
       (with-temp-buffer
         (insert "other buffer")
-        (voxmacs-execute "chuck apple"))
+        (voxmacs-execute "chuck air"))
       (should (equal (with-current-buffer target (buffer-string)) "beta gamma\n")))))
 
 (ert-deftest voxmacs-unknown-command-changes-nothing ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
-    (voxmacs-test-from-timer "chuck blue" "chuck purple apple" "chuck pink apple")
+    (voxmacs-test-from-timer "chuck blue" "chuck purple air" "chuck pink air")
     (should (equal (buffer-string) voxmacs-test--text))))
 
 (ert-deftest voxmacs-asleep-ignores-commands-until-wake ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
-    (voxmacs-test-from-timer "sleep now" "chuck apple" "scratch that")
+    (voxmacs-test-from-timer "sleep now" "chuck air" "scratch that")
     (should (eq voxmacs-state 'asleep))
     (should (equal (buffer-string) voxmacs-test--text))
-    (voxmacs-test-from-timer "voxmacs resume" "chuck apple")
+    (voxmacs-test-from-timer "voxmacs resume" "chuck air")
     (should (eq voxmacs-state 'awake))
     (should (equal (buffer-string) "beta gamma\n"))))
 
 (ert-deftest voxmacs-flash-delays-chuck-and-keeps-order ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
     (let ((voxmacs-flash-duration 0.05))
-      (voxmacs-execute "chuck apple")
+      (voxmacs-execute "chuck air")
       (voxmacs-execute "chuck gust")
       (should (equal (buffer-string) voxmacs-test--text))
       (with-timeout (2 (error "timeout"))

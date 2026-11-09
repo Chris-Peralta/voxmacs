@@ -8,13 +8,13 @@
     {"pause": 1.0},
     {"say": "sleep now"},
     {"pause": 1.5},
-    {"say": "chuck green lemon"},
+    {"say": "chuck green lamp"},
     {"pause": 1.0},
     {"speech": 6.0},
     {"pause": 1.0},
     {"say": "<wake>"},
     {"pause": 1.5},
-    {"say": "chuck green lemon"},
+    {"say": "chuck green lamp"},
     {"pause": 2.0}
   ],
   "expect": {

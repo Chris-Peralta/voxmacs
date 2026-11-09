@@ -3,7 +3,7 @@
  "commands": [
   {
    "id": 1,
-   "text": "take pink sun",
+   "text": "pre pink sun",
    "vocabulary": "awake"
   },
   {
@@ -13,12 +13,12 @@
   },
   {
    "id": 3,
-   "text": "take yellow victor",
+   "text": "pre yellow van",
    "vocabulary": "awake"
   },
   {
    "id": 4,
-   "text": "chuck pink monkey",
+   "text": "post pink mike",
    "vocabulary": "awake"
   },
   {
@@ -33,22 +33,22 @@
   },
   {
    "id": 7,
-   "text": "bring blue bravo",
+   "text": "bring blue bomb",
    "vocabulary": "awake"
   },
   {
    "id": 8,
-   "text": "take blue uncle",
+   "text": "pre blue urge",
    "vocabulary": "awake"
   },
   {
    "id": 9,
-   "text": "bring pink bravo",
+   "text": "bring pink bomb",
    "vocabulary": "awake"
   },
   {
    "id": 10,
-   "text": "chuck green sun",
+   "text": "post green sun",
    "vocabulary": "awake"
   },
   {
@@ -58,27 +58,27 @@
   },
   {
    "id": 12,
-   "text": "chuck yellow apple",
+   "text": "post yellow air",
    "vocabulary": "awake"
   },
   {
    "id": 13,
-   "text": "take green drum",
+   "text": "pre green drum",
    "vocabulary": "awake"
   },
   {
    "id": 14,
-   "text": "bring green yard",
+   "text": "change green yard",
    "vocabulary": "awake"
   },
   {
    "id": 15,
-   "text": "chuck green carrot",
+   "text": "post green cap",
    "vocabulary": "awake"
   },
   {
    "id": 16,
-   "text": "bring blue sun",
+   "text": "change blue sun",
    "vocabulary": "awake"
   },
   {
@@ -88,12 +88,12 @@
   },
   {
    "id": 18,
-   "text": "chuck yellow table",
+   "text": "post yellow trap",
    "vocabulary": "awake"
   },
   {
    "id": 19,
-   "text": "chuck green lemon",
+   "text": "post green lamp",
    "vocabulary": "awake"
   },
   {
@@ -108,7 +108,7 @@
   },
   {
    "id": 22,
-   "text": "chuck yellow water",
+   "text": "chuck yellow web",
    "vocabulary": "awake"
   },
   {
@@ -123,7 +123,7 @@
   },
   {
    "id": 25,
-   "text": "take apple",
+   "text": "pre air",
    "vocabulary": "awake"
   },
   {
@@ -138,22 +138,22 @@
   },
   {
    "id": 28,
-   "text": "chuck bravo",
+   "text": "post bomb",
    "vocabulary": "awake"
   },
   {
    "id": 29,
-   "text": "bring yellow table",
+   "text": "change yellow trap",
    "vocabulary": "awake"
   },
   {
    "id": 30,
-   "text": "bring yellow india",
+   "text": "bring yellow imp",
    "vocabulary": "awake"
   },
   {
    "id": 31,
-   "text": "take apple",
+   "text": "pre air",
    "vocabulary": "awake"
   },
   {
@@ -163,22 +163,22 @@
   },
   {
    "id": 33,
-   "text": "chuck ocean",
+   "text": "post ox",
    "vocabulary": "awake"
   },
   {
    "id": 34,
-   "text": "take blue drum",
+   "text": "pre blue drum",
    "vocabulary": "awake"
   },
   {
    "id": 35,
-   "text": "bring pink ocean",
+   "text": "bring pink ox",
    "vocabulary": "awake"
   },
   {
    "id": 36,
-   "text": "take red hotel",
+   "text": "take red hush",
    "vocabulary": "awake"
   },
   {
@@ -188,12 +188,12 @@
   },
   {
    "id": 38,
-   "text": "bring green monkey",
+   "text": "change green mike",
    "vocabulary": "awake"
   },
   {
    "id": 39,
-   "text": "bring red table",
+   "text": "change red trap",
    "vocabulary": "awake"
   },
   {
@@ -203,42 +203,42 @@
   },
   {
    "id": 41,
-   "text": "take green sun",
+   "text": "pre green sun",
    "vocabulary": "awake"
   },
   {
    "id": 42,
-   "text": "chuck bravo",
+   "text": "post bomb",
    "vocabulary": "awake"
   },
   {
    "id": 43,
-   "text": "bring carrot",
+   "text": "bring cap",
    "vocabulary": "awake"
   },
   {
    "id": 44,
-   "text": "take yellow hotel",
+   "text": "take yellow hush",
    "vocabulary": "awake"
   },
   {
    "id": 45,
-   "text": "bring red apple",
+   "text": "change red air",
    "vocabulary": "awake"
   },
   {
    "id": 46,
-   "text": "chuck blue india",
+   "text": "post blue imp",
    "vocabulary": "awake"
   },
   {
    "id": 47,
-   "text": "take blue water",
+   "text": "take blue web",
    "vocabulary": "awake"
   },
   {
    "id": 48,
-   "text": "chuck blue fine",
+   "text": "post blue fine",
    "vocabulary": "awake"
   },
   {
@@ -248,22 +248,22 @@
   },
   {
    "id": 50,
-   "text": "chuck pink jacket",
+   "text": "chuck pink joy",
    "vocabulary": "awake"
   },
   {
    "id": 51,
-   "text": "bring green india",
+   "text": "change green imp",
    "vocabulary": "awake"
   },
   {
    "id": 52,
-   "text": "take yellow lemon",
+   "text": "take yellow lamp",
    "vocabulary": "awake"
   },
   {
    "id": 53,
-   "text": "chuck yellow ocean",
+   "text": "chuck yellow ox",
    "vocabulary": "awake"
   },
   {
@@ -278,32 +278,32 @@
   },
   {
    "id": 56,
-   "text": "chuck fine",
+   "text": "post fine",
    "vocabulary": "awake"
   },
   {
    "id": 57,
-   "text": "chuck eagle",
+   "text": "post elm",
    "vocabulary": "awake"
   },
   {
    "id": 58,
-   "text": "bring pink bravo",
+   "text": "bring pink bomb",
    "vocabulary": "awake"
   },
   {
    "id": 59,
-   "text": "chuck green apple",
+   "text": "chuck green air",
    "vocabulary": "awake"
   },
   {
    "id": 60,
-   "text": "take green drum",
+   "text": "pre green drum",
    "vocabulary": "awake"
   },
   {
    "id": 61,
-   "text": "chuck green yard",
+   "text": "post green yard",
    "vocabulary": "awake"
   },
   {
@@ -313,52 +313,52 @@
   },
   {
    "id": 63,
-   "text": "take red lemon",
+   "text": "pre red lamp",
    "vocabulary": "awake"
   },
   {
    "id": 64,
-   "text": "bring pink jacket",
+   "text": "change pink joy",
    "vocabulary": "awake"
   },
   {
    "id": 65,
-   "text": "chuck red pencil",
+   "text": "post red pit",
    "vocabulary": "awake"
   },
   {
    "id": 66,
-   "text": "chuck yellow eagle",
+   "text": "post yellow elm",
    "vocabulary": "awake"
   },
   {
    "id": 67,
-   "text": "take pink carrot",
+   "text": "take pink cap",
    "vocabulary": "awake"
   },
   {
    "id": 68,
-   "text": "chuck blue jacket",
+   "text": "chuck blue joy",
    "vocabulary": "awake"
   },
   {
    "id": 69,
-   "text": "take green monkey",
+   "text": "take green mike",
    "vocabulary": "awake"
   },
   {
    "id": 70,
-   "text": "bring pink bravo",
+   "text": "bring pink bomb",
    "vocabulary": "awake"
   },
   {
    "id": 71,
-   "text": "take yellow sun",
+   "text": "pre yellow sun",
    "vocabulary": "awake"
   },
   {
    "id": 72,
-   "text": "chuck red zero",
+   "text": "post red zone",
    "vocabulary": "awake"
   },
   {
@@ -368,12 +368,12 @@
   },
   {
    "id": 74,
-   "text": "chuck red jacket",
+   "text": "chuck red joy",
    "vocabulary": "awake"
   },
   {
    "id": 75,
-   "text": "chuck pink fine",
+   "text": "post pink fine",
    "vocabulary": "awake"
   },
   {
@@ -383,27 +383,27 @@
   },
   {
    "id": 77,
-   "text": "bring blue monkey",
+   "text": "change blue mike",
    "vocabulary": "awake"
   },
   {
    "id": 78,
-   "text": "bring yellow queen",
+   "text": "change yellow queen",
    "vocabulary": "awake"
   },
   {
    "id": 79,
-   "text": "bring yellow plex",
+   "text": "bring yellow lex",
    "vocabulary": "awake"
   },
   {
    "id": 80,
-   "text": "chuck green water",
+   "text": "chuck green web",
    "vocabulary": "awake"
   },
   {
    "id": 81,
-   "text": "take blue pencil",
+   "text": "pre blue pit",
    "vocabulary": "awake"
   },
   {
@@ -413,7 +413,7 @@
   },
   {
    "id": 83,
-   "text": "take red eagle",
+   "text": "take red elm",
    "vocabulary": "awake"
   },
   {
@@ -423,12 +423,12 @@
   },
   {
    "id": 85,
-   "text": "bring yellow victor",
+   "text": "change yellow van",
    "vocabulary": "awake"
   },
   {
    "id": 86,
-   "text": "take pink plex",
+   "text": "take pink lex",
    "vocabulary": "awake"
   },
   {
@@ -443,7 +443,7 @@
   },
   {
    "id": 89,
-   "text": "take uncle",
+   "text": "pre urge",
    "vocabulary": "awake"
   },
   {
@@ -453,27 +453,27 @@
   },
   {
    "id": 91,
-   "text": "chuck yellow pencil",
+   "text": "post yellow pit",
    "vocabulary": "awake"
   },
   {
    "id": 92,
-   "text": "chuck red queen",
+   "text": "post red queen",
    "vocabulary": "awake"
   },
   {
    "id": 93,
-   "text": "chuck crunch",
+   "text": "post crunch",
    "vocabulary": "awake"
   },
   {
    "id": 94,
-   "text": "bring blue zero",
+   "text": "change blue zone",
    "vocabulary": "awake"
   },
   {
    "id": 95,
-   "text": "chuck apple",
+   "text": "chuck air",
    "vocabulary": "awake"
   },
   {
@@ -488,32 +488,32 @@
   },
   {
    "id": 98,
-   "text": "take red table",
+   "text": "take red trap",
    "vocabulary": "awake"
   },
   {
    "id": 99,
-   "text": "take pencil",
+   "text": "take pit",
    "vocabulary": "awake"
   },
   {
    "id": 100,
-   "text": "bring yellow monkey",
+   "text": "change yellow mike",
    "vocabulary": "awake"
   },
   {
    "id": 101,
-   "text": "take blue lemon",
+   "text": "pre blue lamp",
    "vocabulary": "awake"
   },
   {
    "id": 102,
-   "text": "take blue north",
+   "text": "pre blue north",
    "vocabulary": "awake"
   },
   {
    "id": 103,
-   "text": "bring yellow monkey",
+   "text": "change yellow mike",
    "vocabulary": "awake"
   },
   {
@@ -523,7 +523,7 @@
   },
   {
    "id": 105,
-   "text": "chuck victor",
+   "text": "post van",
    "vocabulary": "awake"
   },
   {
@@ -533,7 +533,7 @@
   },
   {
    "id": 107,
-   "text": "take green gust",
+   "text": "pre green gust",
    "vocabulary": "awake"
   },
   {
@@ -543,47 +543,47 @@
   },
   {
    "id": 109,
-   "text": "bring ram",
+   "text": "change ram",
    "vocabulary": "awake"
   },
   {
    "id": 110,
-   "text": "chuck blue fine",
+   "text": "post blue fine",
    "vocabulary": "awake"
   },
   {
    "id": 111,
-   "text": "take green crunch",
+   "text": "pre green crunch",
    "vocabulary": "awake"
   },
   {
    "id": 112,
-   "text": "chuck pink india",
+   "text": "post pink imp",
    "vocabulary": "awake"
   },
   {
    "id": 113,
-   "text": "take hotel",
+   "text": "take hush",
    "vocabulary": "awake"
   },
   {
    "id": 114,
-   "text": "chuck yellow victor",
+   "text": "chuck yellow van",
    "vocabulary": "awake"
   },
   {
    "id": 115,
-   "text": "take red fine",
+   "text": "pre red fine",
    "vocabulary": "awake"
   },
   {
    "id": 116,
-   "text": "take pink drum",
+   "text": "pre pink drum",
    "vocabulary": "awake"
   },
   {
    "id": 117,
-   "text": "chuck pink hotel",
+   "text": "post pink hush",
    "vocabulary": "awake"
   },
   {
@@ -593,17 +593,17 @@
   },
   {
    "id": 119,
-   "text": "bring green sun",
+   "text": "change green sun",
    "vocabulary": "awake"
   },
   {
    "id": 120,
-   "text": "chuck blue victor",
+   "text": "chuck blue van",
    "vocabulary": "awake"
   },
   {
    "id": 121,
-   "text": "chuck red apple",
+   "text": "chuck red air",
    "vocabulary": "awake"
   },
   {
@@ -613,7 +613,7 @@
   },
   {
    "id": 123,
-   "text": "take pink water",
+   "text": "take pink web",
    "vocabulary": "awake"
   },
   {
@@ -628,7 +628,7 @@
   },
   {
    "id": 126,
-   "text": "bring red water",
+   "text": "change red web",
    "vocabulary": "awake"
   },
   {
@@ -638,12 +638,12 @@
   },
   {
    "id": 128,
-   "text": "chuck red ocean",
+   "text": "post red ox",
    "vocabulary": "awake"
   },
   {
    "id": 129,
-   "text": "take green carrot",
+   "text": "take green cap",
    "vocabulary": "awake"
   },
   {
@@ -653,17 +653,17 @@
   },
   {
    "id": 131,
-   "text": "bring green pencil",
+   "text": "change green pit",
    "vocabulary": "awake"
   },
   {
    "id": 132,
-   "text": "take pink table",
+   "text": "take pink trap",
    "vocabulary": "awake"
   },
   {
    "id": 133,
-   "text": "chuck blue plex",
+   "text": "post blue lex",
    "vocabulary": "awake"
   },
   {
@@ -673,17 +673,17 @@
   },
   {
    "id": 135,
-   "text": "chuck green lemon",
+   "text": "chuck green lamp",
    "vocabulary": "awake"
   },
   {
    "id": 136,
-   "text": "bring green pencil",
+   "text": "change green pit",
    "vocabulary": "awake"
   },
   {
    "id": 137,
-   "text": "take red ocean",
+   "text": "take red ox",
    "vocabulary": "awake"
   },
   {
@@ -693,22 +693,22 @@
   },
   {
    "id": 139,
-   "text": "bring red jacket",
+   "text": "change red joy",
    "vocabulary": "awake"
   },
   {
    "id": 140,
-   "text": "take yellow uncle",
+   "text": "take yellow urge",
    "vocabulary": "awake"
   },
   {
    "id": 141,
-   "text": "bring green jacket",
+   "text": "change green joy",
    "vocabulary": "awake"
   },
   {
    "id": 142,
-   "text": "chuck red india",
+   "text": "post red imp",
    "vocabulary": "awake"
   },
   {
@@ -718,17 +718,17 @@
   },
   {
    "id": 144,
-   "text": "bring yard",
+   "text": "change yard",
    "vocabulary": "awake"
   },
   {
    "id": 145,
-   "text": "chuck red victor",
+   "text": "post red van",
    "vocabulary": "awake"
   },
   {
    "id": 146,
-   "text": "chuck pink table",
+   "text": "post pink trap",
    "vocabulary": "awake"
   },
   {
@@ -738,17 +738,17 @@
   },
   {
    "id": 148,
-   "text": "bring yellow ram",
+   "text": "change yellow ram",
    "vocabulary": "awake"
   },
   {
    "id": 149,
-   "text": "take pink india",
+   "text": "pre pink imp",
    "vocabulary": "awake"
   },
   {
    "id": 150,
-   "text": "bring green ocean",
+   "text": "bring green ox",
    "vocabulary": "awake"
   },
   {
@@ -758,12 +758,12 @@
   },
   {
    "id": 152,
-   "text": "take yard",
+   "text": "pre yard",
    "vocabulary": "awake"
   },
   {
    "id": 153,
-   "text": "take green carrot",
+   "text": "take green cap",
    "vocabulary": "awake"
   },
   {
@@ -778,7 +778,7 @@
   },
   {
    "id": 156,
-   "text": "chuck victor",
+   "text": "chuck van",
    "vocabulary": "awake"
   },
   {
@@ -788,22 +788,22 @@
   },
   {
    "id": 158,
-   "text": "bring yellow plex",
+   "text": "bring yellow lex",
    "vocabulary": "awake"
   },
   {
    "id": 159,
-   "text": "take red ocean",
+   "text": "take red ox",
    "vocabulary": "awake"
   },
   {
    "id": 160,
-   "text": "chuck ram",
+   "text": "post ram",
    "vocabulary": "awake"
   },
   {
    "id": 161,
-   "text": "take yellow yard",
+   "text": "pre yellow yard",
    "vocabulary": "awake"
   },
   {
@@ -813,12 +813,12 @@
   },
   {
    "id": 163,
-   "text": "chuck yellow zero",
+   "text": "chuck yellow zone",
    "vocabulary": "awake"
   },
   {
    "id": 164,
-   "text": "bring green sun",
+   "text": "change green sun",
    "vocabulary": "awake"
   },
   {
@@ -828,17 +828,17 @@
   },
   {
    "id": 166,
-   "text": "chuck green lemon",
+   "text": "chuck green lamp",
    "vocabulary": "awake"
   },
   {
    "id": 167,
-   "text": "chuck green carrot",
+   "text": "post green cap",
    "vocabulary": "awake"
   },
   {
    "id": 168,
-   "text": "bring pink jacket",
+   "text": "change pink joy",
    "vocabulary": "awake"
   },
   {
@@ -848,37 +848,37 @@
   },
   {
    "id": 170,
-   "text": "bring blue zero",
+   "text": "change blue zone",
    "vocabulary": "awake"
   },
   {
    "id": 171,
-   "text": "take pink carrot",
+   "text": "take pink cap",
    "vocabulary": "awake"
   },
   {
    "id": 172,
-   "text": "chuck yellow bravo",
+   "text": "post yellow bomb",
    "vocabulary": "awake"
   },
   {
    "id": 173,
-   "text": "take blue bravo",
+   "text": "take blue bomb",
    "vocabulary": "awake"
   },
   {
    "id": 174,
-   "text": "take green zero",
+   "text": "take green zone",
    "vocabulary": "awake"
   },
   {
    "id": 175,
-   "text": "take blue zero",
+   "text": "take blue zone",
    "vocabulary": "awake"
   },
   {
    "id": 176,
-   "text": "take green jacket",
+   "text": "take green joy",
    "vocabulary": "awake"
   },
   {
@@ -893,12 +893,12 @@
   },
   {
    "id": 179,
-   "text": "chuck table",
+   "text": "chuck trap",
    "vocabulary": "awake"
   },
   {
    "id": 180,
-   "text": "chuck yellow lemon",
+   "text": "chuck yellow lamp",
    "vocabulary": "awake"
   },
   {
@@ -908,12 +908,12 @@
   },
   {
    "id": 182,
-   "text": "chuck green uncle",
+   "text": "post green urge",
    "vocabulary": "awake"
   },
   {
    "id": 183,
-   "text": "bring blue bravo",
+   "text": "bring blue bomb",
    "vocabulary": "awake"
   },
   {
@@ -933,7 +933,7 @@
   },
   {
    "id": 187,
-   "text": "take pink ram",
+   "text": "pre pink ram",
    "vocabulary": "awake"
   },
   {
@@ -943,42 +943,42 @@
   },
   {
    "id": 189,
-   "text": "chuck red carrot",
+   "text": "chuck red cap",
    "vocabulary": "awake"
   },
   {
    "id": 190,
-   "text": "chuck zero",
+   "text": "chuck zone",
    "vocabulary": "awake"
   },
   {
    "id": 191,
-   "text": "take plex",
+   "text": "pre lex",
    "vocabulary": "awake"
   },
   {
    "id": 192,
-   "text": "chuck yellow monkey",
+   "text": "post yellow mike",
    "vocabulary": "awake"
   },
   {
    "id": 193,
-   "text": "take blue gust",
+   "text": "pre blue gust",
    "vocabulary": "awake"
   },
   {
    "id": 194,
-   "text": "chuck green eagle",
+   "text": "post green elm",
    "vocabulary": "awake"
   },
   {
    "id": 195,
-   "text": "chuck green pencil",
+   "text": "chuck green pit",
    "vocabulary": "awake"
   },
   {
    "id": 196,
-   "text": "bring plex",
+   "text": "change lex",
    "vocabulary": "awake"
   },
   {
@@ -988,22 +988,22 @@
   },
   {
    "id": 198,
-   "text": "bring green jacket",
+   "text": "bring green joy",
    "vocabulary": "awake"
   },
   {
    "id": 199,
-   "text": "chuck red water",
+   "text": "post red web",
    "vocabulary": "awake"
   },
   {
    "id": 200,
-   "text": "take green victor",
+   "text": "take green van",
    "vocabulary": "awake"
   },
   {
    "id": 201,
-   "text": "take blue gust",
+   "text": "pre blue gust",
    "vocabulary": "awake"
   },
   {
@@ -1023,37 +1023,37 @@
   },
   {
    "id": 205,
-   "text": "chuck red gust",
+   "text": "post red gust",
    "vocabulary": "awake"
   },
   {
    "id": 206,
-   "text": "bring yellow crunch",
+   "text": "change yellow crunch",
    "vocabulary": "awake"
   },
   {
    "id": 207,
-   "text": "bring hotel",
+   "text": "change hush",
    "vocabulary": "awake"
   },
   {
    "id": 208,
-   "text": "chuck blue crunch",
+   "text": "post blue crunch",
    "vocabulary": "awake"
   },
   {
    "id": 209,
-   "text": "chuck yellow india",
+   "text": "chuck yellow imp",
    "vocabulary": "awake"
   },
   {
    "id": 210,
-   "text": "take red hotel",
+   "text": "pre red hush",
    "vocabulary": "awake"
   },
   {
    "id": 211,
-   "text": "take uncle",
+   "text": "take urge",
    "vocabulary": "awake"
   },
   {
@@ -1063,7 +1063,7 @@
   },
   {
    "id": 213,
-   "text": "bring yellow crunch",
+   "text": "change yellow crunch",
    "vocabulary": "awake"
   },
   {
@@ -1073,32 +1073,32 @@
   },
   {
    "id": 215,
-   "text": "bring green sun",
+   "text": "change green sun",
    "vocabulary": "awake"
   },
   {
    "id": 216,
-   "text": "chuck water",
+   "text": "post web",
    "vocabulary": "awake"
   },
   {
    "id": 217,
-   "text": "chuck red eagle",
+   "text": "chuck red elm",
    "vocabulary": "awake"
   },
   {
    "id": 218,
-   "text": "chuck blue hotel",
+   "text": "chuck blue hush",
    "vocabulary": "awake"
   },
   {
    "id": 219,
-   "text": "bring yard",
+   "text": "change yard",
    "vocabulary": "awake"
   },
   {
    "id": 220,
-   "text": "chuck red fine",
+   "text": "post red fine",
    "vocabulary": "awake"
   },
   {
@@ -1108,17 +1108,17 @@
   },
   {
    "id": 222,
-   "text": "bring green drum",
+   "text": "change green drum",
    "vocabulary": "awake"
   },
   {
    "id": 223,
-   "text": "take red north",
+   "text": "pre red north",
    "vocabulary": "awake"
   },
   {
    "id": 224,
-   "text": "chuck blue uncle",
+   "text": "chuck blue urge",
    "vocabulary": "awake"
   },
   {
@@ -1128,12 +1128,12 @@
   },
   {
    "id": 226,
-   "text": "take blue eagle",
+   "text": "pre blue elm",
    "vocabulary": "awake"
   },
   {
    "id": 227,
-   "text": "chuck yellow pencil",
+   "text": "post yellow pit",
    "vocabulary": "awake"
   },
   {
@@ -1143,17 +1143,17 @@
   },
   {
    "id": 229,
-   "text": "bring yellow carrot",
+   "text": "bring yellow cap",
    "vocabulary": "awake"
   },
   {
    "id": 230,
-   "text": "bring red zero",
+   "text": "bring red zone",
    "vocabulary": "awake"
   },
   {
    "id": 231,
-   "text": "bring carrot",
+   "text": "change cap",
    "vocabulary": "awake"
   },
   {
@@ -1163,32 +1163,32 @@
   },
   {
    "id": 233,
-   "text": "chuck blue ram",
+   "text": "post blue ram",
    "vocabulary": "awake"
   },
   {
    "id": 234,
-   "text": "chuck red table",
+   "text": "post red trap",
    "vocabulary": "awake"
   },
   {
    "id": 235,
-   "text": "bring green queen",
+   "text": "change green queen",
    "vocabulary": "awake"
   },
   {
    "id": 236,
-   "text": "bring green eagle",
+   "text": "bring green elm",
    "vocabulary": "awake"
   },
   {
    "id": 237,
-   "text": "bring green monkey",
+   "text": "change green mike",
    "vocabulary": "awake"
   },
   {
    "id": 238,
-   "text": "bring pink uncle",
+   "text": "change pink urge",
    "vocabulary": "awake"
   },
   {
@@ -1198,7 +1198,7 @@
   },
   {
    "id": 240,
-   "text": "chuck blue ocean",
+   "text": "chuck blue ox",
    "vocabulary": "awake"
   },
   {
@@ -1208,7 +1208,7 @@
   },
   {
    "id": 242,
-   "text": "chuck blue india",
+   "text": "post blue imp",
    "vocabulary": "awake"
   },
   {
@@ -1218,12 +1218,12 @@
   },
   {
    "id": 244,
-   "text": "take pink fine",
+   "text": "pre pink fine",
    "vocabulary": "awake"
   },
   {
    "id": 245,
-   "text": "chuck hotel",
+   "text": "post hush",
    "vocabulary": "awake"
   },
   {
@@ -1238,32 +1238,32 @@
   },
   {
    "id": 248,
-   "text": "chuck uncle",
+   "text": "chuck urge",
    "vocabulary": "awake"
   },
   {
    "id": 249,
-   "text": "take hotel",
+   "text": "pre hush",
    "vocabulary": "awake"
   },
   {
    "id": 250,
-   "text": "take green bravo",
+   "text": "take green bomb",
    "vocabulary": "awake"
   },
   {
    "id": 251,
-   "text": "chuck blue north",
+   "text": "post blue north",
    "vocabulary": "awake"
   },
   {
    "id": 252,
-   "text": "bring yellow crunch",
+   "text": "change yellow crunch",
    "vocabulary": "awake"
   },
   {
    "id": 253,
-   "text": "take green hotel",
+   "text": "pre green hush",
    "vocabulary": "awake"
   },
   {
@@ -1273,17 +1273,17 @@
   },
   {
    "id": 255,
-   "text": "take green uncle",
+   "text": "take green urge",
    "vocabulary": "awake"
   },
   {
    "id": 256,
-   "text": "chuck blue yard",
+   "text": "post blue yard",
    "vocabulary": "awake"
   },
   {
    "id": 257,
-   "text": "bring pink crunch",
+   "text": "change pink crunch",
    "vocabulary": "awake"
   },
   {
@@ -1298,32 +1298,32 @@
   },
   {
    "id": 260,
-   "text": "take red lemon",
+   "text": "take red lamp",
    "vocabulary": "awake"
   },
   {
    "id": 261,
-   "text": "bring yellow plex",
+   "text": "change yellow lex",
    "vocabulary": "awake"
   },
   {
    "id": 262,
-   "text": "chuck yellow plex",
+   "text": "post yellow lex",
    "vocabulary": "awake"
   },
   {
    "id": 263,
-   "text": "take lemon",
+   "text": "take lamp",
    "vocabulary": "awake"
   },
   {
    "id": 264,
-   "text": "take blue queen",
+   "text": "pre blue queen",
    "vocabulary": "awake"
   },
   {
    "id": 265,
-   "text": "bring yellow zero",
+   "text": "bring yellow zone",
    "vocabulary": "awake"
   },
   {
@@ -1333,17 +1333,17 @@
   },
   {
    "id": 267,
-   "text": "bring yellow eagle",
+   "text": "bring yellow elm",
    "vocabulary": "awake"
   },
   {
    "id": 268,
-   "text": "take pink queen",
+   "text": "pre pink queen",
    "vocabulary": "awake"
   },
   {
    "id": 269,
-   "text": "chuck yellow table",
+   "text": "chuck yellow trap",
    "vocabulary": "awake"
   },
   {
@@ -1358,12 +1358,12 @@
   },
   {
    "id": 272,
-   "text": "chuck blue india",
+   "text": "post blue imp",
    "vocabulary": "awake"
   },
   {
    "id": 273,
-   "text": "take blue jacket",
+   "text": "pre blue joy",
    "vocabulary": "awake"
   },
   {
@@ -1378,17 +1378,17 @@
   },
   {
    "id": 276,
-   "text": "chuck yellow water",
+   "text": "post yellow web",
    "vocabulary": "awake"
   },
   {
    "id": 277,
-   "text": "chuck red victor",
+   "text": "chuck red van",
    "vocabulary": "awake"
   },
   {
    "id": 278,
-   "text": "take monkey",
+   "text": "pre mike",
    "vocabulary": "awake"
   },
   {
@@ -1398,7 +1398,7 @@
   },
   {
    "id": 280,
-   "text": "chuck pink monkey",
+   "text": "post pink mike",
    "vocabulary": "awake"
   },
   {
@@ -1408,7 +1408,7 @@
   },
   {
    "id": 282,
-   "text": "chuck yellow zero",
+   "text": "post yellow zone",
    "vocabulary": "awake"
   },
   {
@@ -1423,27 +1423,27 @@
   },
   {
    "id": 285,
-   "text": "chuck water",
+   "text": "post web",
    "vocabulary": "awake"
   },
   {
    "id": 286,
-   "text": "take blue plex",
+   "text": "take blue lex",
    "vocabulary": "awake"
   },
   {
    "id": 287,
-   "text": "take green apple",
+   "text": "take green air",
    "vocabulary": "awake"
   },
   {
    "id": 288,
-   "text": "chuck blue india",
+   "text": "chuck blue imp",
    "vocabulary": "awake"
   },
   {
    "id": 289,
-   "text": "take pink table",
+   "text": "pre pink trap",
    "vocabulary": "awake"
   },
   {
@@ -1458,7 +1458,7 @@
   },
   {
    "id": 292,
-   "text": "take yellow drum",
+   "text": "pre yellow drum",
    "vocabulary": "awake"
   },
   {
@@ -1468,37 +1468,37 @@
   },
   {
    "id": 294,
-   "text": "chuck uncle",
+   "text": "post urge",
    "vocabulary": "awake"
   },
   {
    "id": 295,
-   "text": "bring pink apple",
+   "text": "change pink air",
    "vocabulary": "awake"
   },
   {
    "id": 296,
-   "text": "chuck blue pencil",
+   "text": "chuck blue pit",
    "vocabulary": "awake"
   },
   {
    "id": 297,
-   "text": "bring red apple",
+   "text": "change red air",
    "vocabulary": "awake"
   },
   {
    "id": 298,
-   "text": "bring eagle",
+   "text": "bring elm",
    "vocabulary": "awake"
   },
   {
    "id": 299,
-   "text": "bring red eagle",
+   "text": "bring red elm",
    "vocabulary": "awake"
   },
   {
    "id": 300,
-   "text": "bring red ocean",
+   "text": "bring red ox",
    "vocabulary": "awake"
   }
  ]

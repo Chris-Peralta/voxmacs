@@ -137,3 +137,49 @@ func writeMarksScript() error {
 	}
 	return os.WriteFile(filepath.Join(*root, "testdata", "marks-script.json"), append(data, '\n'), 0o644)
 }
+
+// dictationPhrases are what "say" and the code formatters are measured on.
+var dictationPhrases = []string{
+	"say hello world",
+	"say the meeting moved to friday afternoon",
+	"say please review this change before lunch",
+	"say we should fix the parser first",
+	"say thanks for the quick reply",
+	"say this function returns the user name",
+	"say the build is failing again",
+	"say let me know when you are ready",
+	"say i think the cache is stale",
+	"say remember to update the documentation",
+	"sentence the tests pass on my machine",
+	"sentence we can ship it next week",
+	"sentence call the server and wait for an answer",
+	"sentence open the file and read every line",
+	"title the old man and the sea",
+	"title getting started with emacs",
+	"snake get user name",
+	"snake max retry count",
+	"snake parse config file",
+	"snake is valid email",
+	"camel fetch account details",
+	"camel on button click",
+	"camel total price",
+	"pascal http request handler",
+	"pascal user profile",
+	"dash main menu item",
+	"dash side bar width",
+	"constant default timeout",
+	"constant max buffer size",
+	"snake read lines",
+}
+
+func writeDictationScript() error {
+	var cmds []testset.Command
+	for i, p := range dictationPhrases {
+		cmds = append(cmds, testset.Command{ID: i + 1, Text: p, Vocabulary: "awake"})
+	}
+	data, err := json.MarshalIndent(testset.Script{Seed: *seed, Commands: cmds}, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(*root, "testdata", "dictate-script.json"), append(data, '\n'), 0o644)
+}

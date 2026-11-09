@@ -90,6 +90,16 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (insert "Save")
     (should (equal (buffer-string) "        Save this line but drop words."))))
 
+(ert-deftest voxmacs-tutorial-dictate-exercise ()
+  (voxmacs-test-tutorial voxmacs-tutorial "Dear team," "Dear team,"
+    (transient-mark-mode 1)
+    (end-of-line)
+    (voxmacs-run-command "say thanks for the quick reply")
+    (should (equal (buffer-string) "        Dear team, thanks for the quick reply"))
+    (voxmacs-run-command "take that")
+    (voxmacs-run-command "sentence see you soon")
+    (should (equal (buffer-string) "        Dear team, See you soon"))))
+
 (ert-deftest voxmacs-tutorial-undo-exercise ()
   (voxmacs-test-tutorial voxmacs-tutorial "Nothing here" "Nothing here"
     (let ((before (buffer-string)))

@@ -10,6 +10,8 @@
   (cond
    ((null expect) nil)
    ((alist-get 'name expect) (list :command "run" :name (alist-get 'name expect)))
+   ((alist-get 'text expect)
+    (list :command "dictate" :formatter (alist-get 'formatter expect) :text (alist-get 'text expect)))
    ((alist-get 'command expect) (list :command (alist-get 'command expect)))
    ((alist-get 'mark expect)
     (list :action (alist-get 'action expect) :scope (alist-get 'scope expect)
@@ -34,20 +36,20 @@
       (voxmacs-grammar-set-runtime-slot "emacs" (cdr (assoc "emacs" saved))))))
 
 (ert-deftest voxmacs-grammar-default-color ()
-  (should (equal (voxmacs-grammar-parse "take bravo" 'awake)
-                 '(:action "take" :scope nil :color "default" :letter "bravo"))))
+  (should (equal (voxmacs-grammar-parse "take bomb" 'awake)
+                 '(:action "take" :scope nil :color "default" :letter "bomb"))))
 
 (ert-deftest voxmacs-grammar-rejects-partial-and-extra-words ()
-  (dolist (s '("chuck blue" "chuck blue apple please" "please chuck blue apple" "chuck blue apple apple"))
+  (dolist (s '("chuck blue" "chuck blue air please" "please chuck blue air" "chuck blue air air"))
     (should-not (voxmacs-grammar-parse s 'awake))))
 
 (ert-deftest voxmacs-grammar-ambiguous-input-is-rejected ()
-  (should-not (voxmacs-grammar-parse "chuck blue green apple" 'awake))
-  (should-not (voxmacs-grammar-parse "chuck take apple" 'awake)))
+  (should-not (voxmacs-grammar-parse "chuck blue green air" 'awake))
+  (should-not (voxmacs-grammar-parse "chuck take air" 'awake)))
 
 (ert-deftest voxmacs-grammar-asleep-accepts-only-wake ()
   (should (equal (voxmacs-grammar-parse "voxmacs resume" 'asleep) '(:command "wake")))
-  (should-not (voxmacs-grammar-parse "chuck apple" 'asleep))
+  (should-not (voxmacs-grammar-parse "chuck air" 'asleep))
   (should-not (voxmacs-grammar-parse "sleep now" 'asleep)))
 
 (ert-deftest voxmacs-grammar-custom-wake-phrase ()
@@ -56,9 +58,9 @@
     (should-not (voxmacs-grammar-parse "voxmacs resume" 'asleep))))
 
 (ert-deftest voxmacs-grammar-letter-chars ()
-  (should (eq (voxmacs-grammar-letter-char "apple") ?a))
+  (should (eq (voxmacs-grammar-letter-char "air") ?a))
   (should (eq (voxmacs-grammar-letter-char "ram") ?r))
-  (should (eq (voxmacs-grammar-letter-char "zero") ?z)))
+  (should (eq (voxmacs-grammar-letter-char "zone") ?z)))
 
 (ert-deftest voxmacs-grammar-protocol-vocabulary-shape ()
   (let ((awake (json-parse-string (json-serialize (voxmacs-grammar-protocol-vocabulary 'awake))

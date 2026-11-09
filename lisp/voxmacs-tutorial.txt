@@ -24,14 +24,14 @@ name a word, say the hat's color, then the word for that letter.  White
 is the default: leave the color out for white.  The other colors are
 blue, green, red, pink and yellow.
 
-  a apple    b bravo    c carrot   d drum     e eagle    f fine
-  g gust     h hotel    i india    j jacket   k crunch   l lemon
-  m monkey   n north    o ocean    p pencil   q queen    r ram
-  s sun      t table    u uncle    v victor   w water    x plex
-  y yard     z zero
+  a air      b bomb     c cap      d drum     e elm      f fine
+  g gust     h hush     i imp      j joy      k crunch   l lamp
+  m mike     n north    o ox       p pit      q queen    r ram
+  s sun      t trap     u urge     v van      w web      x lex
+  y yard     z zone
 
-So a red hat on the "o" of "orange" is "red ocean", and a white hat on
-the "l" of "lemon" is just "lemon".
+So a red hat on the "o" of "orange" is "red ox", and a white hat on
+the "l" of "lemon" is just "lamp".
 
 Hats move whenever text changes: read them again before each command.
 
@@ -42,7 +42,7 @@ Hats move whenever text changes: read them again before each command.
         orange   lemon   cherry   plum   melon
 
 >> Find the hat on "orange" and say "take" followed by it, for example
-   "take red ocean".
+   "take red ox".
 
    Expect: "orange" becomes the selected region, exactly as if you had
    marked it with the keyboard.
@@ -122,6 +122,35 @@ selected.  "that" is whatever the last voice command acted on.
 >> Say "change that", then type "Save".
 
    Expect: the line reads "Save this line but drop words."
+
+
+* DICTATE
+=========
+
+A formatter word, then anything at all, types what you said.  Keep
+talking without long pauses: a pause of about a second ends it.
+
+        Dear team,
+
+>> Move the cursor to the end of "Dear team," with the keyboard.  Say
+   "say thanks for the quick reply".
+
+   Expect: "Dear team, thanks for the quick reply", with the space added
+   for you.
+
+>> Say "take that", then "sentence see you soon".
+
+   Expect: the words you just dictated are selected, then replaced by
+   "See you soon".
+
+The formatters, shown for the words "user name":
+
+  say       user name        snake     user_name
+  sentence  User name        dash      user-name
+  title     User Name        camel     userName
+  constant  USER_NAME        pascal    UserName
+
+"scratch that" removes a whole dictation, like any voice command.
 
 
 * SCRATCH THAT
@@ -259,6 +288,9 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
                                     statement
   <action> <scope> [this / that]    in code: the scope around the cursor
                                     / the last target
+  say / sentence / title <words>    type words as prose
+  snake / dash / camel / pascal /   type words as an identifier
+  constant <words>
   scratch that                      undo the last voice command
   sleep now / voxmacs resume        sleep and wake
   run <command name>                open M-x with that command

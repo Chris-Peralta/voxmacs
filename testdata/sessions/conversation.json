@@ -8,11 +8,11 @@
     {"pause": 1.0},
     {"speech": 8.0},
     {"pause": 1.0},
-    {"say": "chuck red jacket"},
+    {"say": "chuck red joy"},
     {"pause": 1.0},
     {"speech": 8.0},
     {"pause": 1.0},
-    {"say": "chuck pink ocean"},
+    {"say": "chuck pink ox"},
     {"pause": 2.0}
   ],
   "expect": {

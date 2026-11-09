@@ -1,0 +1,155 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "say hello world",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "say the meeting moved to friday afternoon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "say please review this change before lunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "say we should fix the parser first",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "say thanks for the quick reply",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "say this function returns the user name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "say the build is failing again",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "say let me know when you are ready",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "say i think the cache is stale",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "say remember to update the documentation",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "sentence the tests pass on my machine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "sentence we can ship it next week",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "sentence call the server and wait for an answer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "sentence open the file and read every line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "title the old man and the sea",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "title getting started with emacs",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "snake get user name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "snake max retry count",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "snake parse config file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "snake is valid email",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "camel fetch account details",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "camel on button click",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "camel total price",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "pascal http request handler",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "pascal user profile",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "dash main menu item",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "dash side bar width",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "constant default timeout",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "constant max buffer size",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "snake read lines",
+   "vocabulary": "awake"
+  }
+ ]
+}

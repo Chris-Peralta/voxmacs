@@ -12,6 +12,7 @@
 
 (require 'json)
 (require 'subr-x)
+(require 'cl-lib)
 
 (defconst voxmacs-grammar--lisp-dir
   (file-name-directory (or load-file-name buffer-file-name)))
@@ -129,13 +130,28 @@
                           out))))))
 
 (defun voxmacs-grammar-phrases (slots templates)
-  "Hash table from each phrase TEMPLATES can produce to its slot bindings."
+  "Hash table from each phrase TEMPLATES can produce to its slot bindings.
+A template ending in <text> adds its phrases as (:free . PHRASE) keys:
+any words may follow them."
   (let ((table (make-hash-table :test #'equal)))
     (dolist (tm templates table)
       (pcase-let ((`(,nodes . ,rest) (voxmacs-grammar--parse-seq (voxmacs-grammar--tokenize tm))))
         (when rest (error "Unexpected %S in template %S" (car rest) tm))
-        (dolist (e (voxmacs-grammar--expand nodes slots))
-          (puthash (string-join (car e) " ") (cdr e) table))))))
+        (let ((free (equal (car (last nodes)) '(:slot "text"))))
+          (dolist (e (voxmacs-grammar--expand (if free (butlast nodes) nodes) slots))
+            (let ((phrase (string-join (car e) " ")))
+              (puthash (if free (cons :free phrase) phrase) (cdr e) table))))))))
+
+(defun voxmacs-grammar--lookup (text table)
+  "Slot bindings for TEXT in TABLE, with free words bound to \"text\", or `none'."
+  (let ((bindings (gethash text table 'none))
+        (words (split-string text)))
+    (cl-loop for i downfrom (1- (length words)) above 0
+             while (eq bindings 'none)
+             do (let ((prefix (gethash (cons :free (string-join (seq-take words i) " ")) table 'none)))
+                  (unless (eq prefix 'none)
+                    (setq bindings (cons (cons "text" (string-join (nthcdr i words) " ")) prefix)))))
+    bindings))
 
 (defvar voxmacs-grammar--phrase-cache nil)
 
@@ -156,10 +172,11 @@
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
 The result is (:action A :scope S :color C :letter L) for a hat, or
 (:action A :scope S :mark M) for \"this\" or \"that\", with S nil when
-no scope was spoken; (:command \"run\" :name SPOKEN) for an Emacs
+no scope was spoken; (:command \"dictate\" :formatter F :text WORDS) for
+dictation; (:command \"run\" :name SPOKEN) for an Emacs
 command, or (:command NAME) for the other commands, such as \"undo\"."
   (let* ((text (voxmacs-grammar-normalize text))
-         (bindings (gethash text (voxmacs-grammar--table vocabulary) 'none)))
+         (bindings (voxmacs-grammar--lookup text (voxmacs-grammar--table vocabulary))))
     (cond
      ((eq bindings 'none) nil)
      ((assoc "action" bindings)
@@ -169,6 +186,9 @@ command, or (:command NAME) for the other commands, such as \"undo\"."
                   (list :color (or (cdr (assoc "color" bindings)) "default")
                         :letter (cdr (assoc "letter" bindings)))
                 (list :mark (or (cdr (assoc "mark" bindings)) "this")))))
+     ((assoc "text" bindings)
+      (list :command "dictate" :formatter (cdr (assoc "formatter" bindings))
+            :text (cdr (assoc "text" bindings))))
      ((assoc "emacs" bindings) (list :command "run" :name (cdr (assoc "emacs" bindings))))
      ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
      (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))

@@ -15,6 +15,7 @@
 (require 'cursorfree-core)
 (require 'voxmacs-grammar)
 (require 'voxmacs-commands)
+(require 'voxmacs-dictate)
 (require 'voxmacs-hats)
 (require 'voxmacs-scopes)
 
@@ -94,6 +95,8 @@ waits its turn."
          (if (voxmacs-commands-press (if (equal key "confirm") ?\r ?\C-g))
              (voxmacs--report text 'executed)
            (voxmacs--report text 'failed "no prompt to %s" key)))
+        (`(:command "dictate" :formatter ,formatter :text ,words)
+         (voxmacs--act text 'insert (cons formatter words)))
         (`(:action ,action :scope ,scope . ,mark)
          (let ((region (voxmacs--mark-region mark)))
            (when (consp region)
@@ -172,7 +175,13 @@ waits its turn."
         (voxmacs--report text 'executed)))))
 
 (defun voxmacs--do (action region)
-  "Run ACTION on REGION and remember what \"that\" names afterwards."
+  "Run ACTION on REGION and remember what \"that\" names afterwards.
+For `insert', REGION is (FORMATTER . WORDS) instead."
+  (if (eq action 'insert)
+      (setq voxmacs--that (voxmacs-dictate-insert (car region) (cdr region)))
+    (voxmacs--act-on-region action region)))
+
+(defun voxmacs--act-on-region (action region)
   (let ((target (cursorfree-make-target region))
         (that (cons (copy-marker (car region)) (copy-marker (cdr region) t))))
     (pcase action

@@ -7,7 +7,7 @@
 
 ;;; Commentary:
 
-;; Speak commands such as "chuck blue apple" to edit tokens marked with
+;; Speak commands such as "chuck blue air" to edit tokens marked with
 ;; hatty hats.  See README.md.
 
 ;;; Code:
@@ -71,11 +71,13 @@
 
 (defun voxmacs--before-exit ()
   "Take the hats off the screen, then let the helper close the microphone.
-Quitting while listening has frozen the display."
-  (when (voxmacs-running-p)
+Quitting with a screen full of hat images, as in the tutorial, has frozen
+the display."
+  (when global-hatty-mode
     (global-hatty-mode -1)
-    (redisplay t)
-    (voxmacs--stop)))
+    (clear-image-cache t)
+    (redisplay t))
+  (voxmacs--stop))
 
 (add-hook 'kill-emacs-hook #'voxmacs--before-exit)
 

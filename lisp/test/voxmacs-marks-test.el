@@ -25,16 +25,16 @@
 
 (ert-deftest voxmacs-pre-and-post-move-point-around-the-target ()
   (voxmacs-test-with-words
-    (voxmacs-test-from-timer "pre blue bravo")
+    (voxmacs-test-from-timer "pre blue bomb")
     (should (= (point) 7))
-    (voxmacs-test-from-timer "post blue bravo")
+    (voxmacs-test-from-timer "post blue bomb")
     (should (= (point) 11))
     (should-not (region-active-p))
     (should (equal (buffer-string) voxmacs-test--words))))
 
 (ert-deftest voxmacs-change-clears-the-target-for-typing ()
   (voxmacs-test-with-words
-    (voxmacs-test-from-timer "change blue bravo")
+    (voxmacs-test-from-timer "change blue bomb")
     (insert "delta")
     (should (equal (buffer-string) "alpha delta gamma\n"))))
 
@@ -68,13 +68,13 @@
 
 (ert-deftest voxmacs-that-is-the-last-target ()
   (voxmacs-test-with-words
-    (voxmacs-test-from-timer "post blue bravo" "chuck that")
+    (voxmacs-test-from-timer "post blue bomb" "chuck that")
     (should (equal (buffer-string) "alpha gamma\n"))))
 
 (ert-deftest voxmacs-that-after-bring-is-the-copy ()
   (voxmacs-test-with-words
     (goto-char (point-max))
-    (voxmacs-test-from-timer "bring blue bravo" "take that")
+    (voxmacs-test-from-timer "bring blue bomb" "take that")
     (should (equal (voxmacs-test--selection) "beta"))
     (should (= (region-beginning) 18))))
 

@@ -46,7 +46,7 @@
 
 (ert-deftest voxmacs-typed-command-on-hatty-hats ()
   (voxmacs-test-with-hatty "alpha beta gamma"
-    (voxmacs-run-command "chuck bravo")
+    (voxmacs-run-command "chuck bomb")
     (should (equal (buffer-string) "alpha gamma"))))
 
 (ert-deftest voxmacs-hats-ignore-hats-in-other-buffers ()
