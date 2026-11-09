@@ -154,18 +154,21 @@
 
 (defun voxmacs-grammar-parse (text vocabulary)
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
-The result is (:action A :scope S :color C :letter L), with S nil when
-no scope was spoken, (:command \"run\" :name SPOKEN) for an Emacs
+The result is (:action A :scope S :color C :letter L) for a hat, or
+(:action A :scope S :mark M) for \"this\" or \"that\", with S nil when
+no scope was spoken; (:command \"run\" :name SPOKEN) for an Emacs
 command, or (:command NAME) for the other commands, such as \"undo\"."
   (let* ((text (voxmacs-grammar-normalize text))
          (bindings (gethash text (voxmacs-grammar--table vocabulary) 'none)))
     (cond
      ((eq bindings 'none) nil)
      ((assoc "action" bindings)
-      (list :action (cdr (assoc "action" bindings))
-            :scope (cdr (assoc "scope" bindings))
-            :color (or (cdr (assoc "color" bindings)) "default")
-            :letter (cdr (assoc "letter" bindings))))
+      (append (list :action (cdr (assoc "action" bindings))
+                    :scope (cdr (assoc "scope" bindings)))
+              (if (assoc "letter" bindings)
+                  (list :color (or (cdr (assoc "color" bindings)) "default")
+                        :letter (cdr (assoc "letter" bindings)))
+                (list :mark (or (cdr (assoc "mark" bindings)) "this")))))
      ((assoc "emacs" bindings) (list :command "run" :name (cdr (assoc "emacs" bindings))))
      ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
      (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))

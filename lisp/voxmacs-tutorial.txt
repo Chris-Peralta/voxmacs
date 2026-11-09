@@ -83,6 +83,47 @@ Only hats in the current buffer count; a word in another window cannot
 be named yet.
 
 
+* PRE, POST AND CHANGE
+======================
+
+        The weather is cold today.
+
+>> Say "post" and the hat of "cold".
+
+   Expect: the cursor moves to just after "cold"; the text is unchanged.
+
+>> Say "pre" and the hat of "weather".
+
+   Expect: the cursor moves to just before "weather".
+
+>> Say "change" and the hat of "cold", then type "warm".
+
+   Expect: "cold" flashes and disappears, leaving the cursor in its
+   place, so your typing gives "The weather is warm today."
+
+
+* THIS AND THAT
+===============
+
+"this" is the selection, or the word under the cursor when nothing is
+selected.  "that" is whatever the last voice command acted on.
+
+        Keep this line but drop SOME words.
+
+>> Move the cursor onto "SOME" with the keyboard.  Say "chuck this".
+
+   Expect: "SOME" disappears.
+
+>> Say "take" and the hat of "Keep", then "post that".
+
+   Expect: "Keep" is selected, then the selection goes away and the
+   cursor sits just after "Keep".
+
+>> Say "change that", then type "Save".
+
+   Expect: the line reads "Save this line but drop words."
+
+
 * SCRATCH THAT
 ==============
 
@@ -146,6 +187,9 @@ the word with the blue hat on its "s".
    Expect: a Python practice file opens in a second window, with its
    own say-and-expect steps.  Come back here when you are done.
 
+A scope with no hat means around the cursor: "take funk" selects the
+function you are in, and "chuck line" deletes the current line.
+
 Scopes are only understood in programming modes: in this buffer,
 "chuck funk ..." does nothing.
 
@@ -207,8 +251,14 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   take [color] <letter>             select a word
   chuck [color] <letter>            delete a word
   bring [color] <letter>            copy a word to point
+  pre / post [color] <letter>       put the cursor before / after a word
+  change [color] <letter>           delete a word, leaving the cursor there
+  <action> this / that              the selection or word at the cursor /
+                                    the last target
   <action> <scope> [color] <letter> in code: line, block, funk, arg,
                                     statement
+  <action> <scope> [this / that]    in code: the scope around the cursor
+                                    / the last target
   scratch that                      undo the last voice command
   sleep now / voxmacs resume        sleep and wake
   run <command name>                open M-x with that command

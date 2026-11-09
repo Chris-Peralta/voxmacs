@@ -31,11 +31,15 @@ practice text.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.
 
-Spoken: `<action> [<color>] <letter>`, with actions take, chuck and bring;
-"scratch that" undoes the last voice command.
+Spoken: `<action> [<color>] <letter>`, with actions take, chuck, bring,
+pre and post (cursor before or after the target) and change (delete it,
+leaving the cursor there); "scratch that" undoes the last voice command.
+In place of a hat, "this" is the selection or the word at the cursor, and
+"that" is what the last voice command acted on: "change this", "post that".
 In programming buffers (`voxmacs-vocabulary` set to `code`), an optional
 scope comes after the action: line, block, funk (function), arg or
-statement, as in "chuck funk blue apple".
+statement, as in "chuck funk blue apple". A scope alone means the one
+around the cursor: "take funk".
 
 "run" and a command's name, with its hyphens as spaces, opens `M-x`
 with that command filled in: "run save buffer" gives `M-x save-buffer`.

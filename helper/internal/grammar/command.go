@@ -7,6 +7,7 @@ type Command struct {
 	Scope   string `json:"scope,omitempty"`
 	Color   string `json:"color,omitempty"`
 	Letter  string `json:"letter,omitempty"`
+	Mark    string `json:"mark,omitempty"`
 	Name    string `json:"name,omitempty"`
 }
 
@@ -34,11 +35,16 @@ func (p *Parser) Parse(text string) (Command, bool) {
 		return Command{}, false
 	}
 	if action, ok := m.Slots["action"]; ok {
-		color := m.Slots["color"]
-		if color == "" {
-			color = "default"
+		cmd := Command{Action: action, Scope: m.Slots["scope"]}
+		if letter, ok := m.Slots["letter"]; ok {
+			cmd.Color, cmd.Letter = m.Slots["color"], letter
+			if cmd.Color == "" {
+				cmd.Color = "default"
+			}
+		} else if cmd.Mark = m.Slots["mark"]; cmd.Mark == "" {
+			cmd.Mark = "this"
 		}
-		return Command{Action: action, Scope: m.Slots["scope"], Color: color, Letter: m.Slots["letter"]}, true
+		return cmd, true
 	}
 	if name, ok := m.Slots["emacs"]; ok {
 		return Command{Command: "run", Name: name}, true

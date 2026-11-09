@@ -91,3 +91,49 @@ func writeRunScript() error {
 	}
 	return os.WriteFile(filepath.Join(*root, "testdata", "run-script.json"), append(data, '\n'), 0o644)
 }
+
+// writeMarksScript covers "this", "that", a scope alone and the actions
+// pre, post and change. "scratch that" is in it because it sounds like
+// "chuck that".
+func writeMarksScript() error {
+	g, err := loadGrammar()
+	if err != nil {
+		return err
+	}
+	r := rand.New(rand.NewSource(*seed))
+	var cmds []testset.Command
+	add := func(text, vocab string, times int) {
+		for i := 0; i < times; i++ {
+			cmds = append(cmds, testset.Command{Text: text, Vocabulary: vocab})
+		}
+	}
+	pick := func(s []string) string { return s[r.Intn(len(s))] }
+	for _, a := range g.Slots["action"] {
+		for _, m := range g.Slots["mark"] {
+			add(a+" "+m, "awake", 4)
+		}
+		for _, s := range g.Slots["scope"] {
+			add(a+" "+s, "code", 1)
+		}
+		add(a+" "+pick(g.Slots["scope"])+" "+pick(g.Slots["mark"]), "code", 2)
+	}
+	for _, a := range []string{"pre", "post", "change"} {
+		for i := 0; i < 12; i++ {
+			text := a
+			if c := pick(append([]string{""}, g.Slots["color"]...)); c != "" {
+				text += " " + c
+			}
+			add(text+" "+pick(g.Slots["letter"]), "awake", 1)
+		}
+	}
+	add(g.Commands["undo"], "awake", 12)
+	r.Shuffle(len(cmds), func(i, j int) { cmds[i], cmds[j] = cmds[j], cmds[i] })
+	for i := range cmds {
+		cmds[i].ID = i + 1
+	}
+	data, err := json.MarshalIndent(testset.Script{Seed: *seed, Commands: cmds}, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(*root, "testdata", "marks-script.json"), append(data, '\n'), 0o644)
+}

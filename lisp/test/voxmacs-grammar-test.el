@@ -11,6 +11,9 @@
    ((null expect) nil)
    ((alist-get 'name expect) (list :command "run" :name (alist-get 'name expect)))
    ((alist-get 'command expect) (list :command (alist-get 'command expect)))
+   ((alist-get 'mark expect)
+    (list :action (alist-get 'action expect) :scope (alist-get 'scope expect)
+          :mark (alist-get 'mark expect)))
    (t (list :action (alist-get 'action expect) :scope (alist-get 'scope expect)
             :color (alist-get 'color expect) :letter (alist-get 'letter expect)))))
 

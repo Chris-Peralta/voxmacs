@@ -67,6 +67,29 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (voxmacs-test--say-on "green" "bring")
     (should (string-prefix-p "        My favorite color:green\n" (buffer-string)))))
 
+(ert-deftest voxmacs-tutorial-pre-post-change-exercise ()
+  (voxmacs-test-tutorial voxmacs-tutorial "The weather" "The weather"
+    (voxmacs-test--say-on "cold" "post")
+    (should (looking-back "cold" nil))
+    (voxmacs-test--say-on "weather" "pre")
+    (should (looking-at "weather"))
+    (voxmacs-test--say-on "cold" "change")
+    (insert "warm")
+    (should (equal (buffer-string) "        The weather is warm today."))))
+
+(ert-deftest voxmacs-tutorial-this-and-that-exercise ()
+  (voxmacs-test-tutorial voxmacs-tutorial "Keep this" "Keep this"
+    (transient-mark-mode 1)
+    (search-forward "SO")
+    (voxmacs-run-command "chuck this")
+    (voxmacs-test--say-on "Keep" "take")
+    (voxmacs-run-command "post that")
+    (should-not (region-active-p))
+    (should (looking-back "Keep" nil))
+    (voxmacs-run-command "change that")
+    (insert "Save")
+    (should (equal (buffer-string) "        Save this line but drop words."))))
+
 (ert-deftest voxmacs-tutorial-undo-exercise ()
   (voxmacs-test-tutorial voxmacs-tutorial "Nothing here" "Nothing here"
     (let ((before (buffer-string)))

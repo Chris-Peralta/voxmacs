@@ -94,23 +94,44 @@ waits its turn."
          (if (voxmacs-commands-press (if (equal key "confirm") ?\r ?\C-g))
              (voxmacs--report text 'executed)
            (voxmacs--report text 'failed "no prompt to %s" key)))
-        (`(:action ,action :scope ,scope :color ,color :letter ,letter)
-         (let* ((token (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter)))
-                (target (and token (condition-case err
-                                       (voxmacs--region (voxmacs-scopes-apply scope (cursorfree-make-target token)))
-                                     (user-error (voxmacs--report text 'failed "%s" (cadr err)) 'failed)))))
-           (cond ((eq target 'failed))
-                 ((not token) (voxmacs--report text 'failed "no %s hat on %s" color letter))
-                 ((equal action "chuck")
-                  (voxmacs--act text 'chuck (voxmacs-scopes-removal scope target)))
-                 (t (voxmacs--act text (intern action) target)))))))))
+        (`(:action ,action :scope ,scope . ,mark)
+         (let ((region (voxmacs--mark-region mark)))
+           (when (consp region)
+             (setq region (condition-case err
+                              (voxmacs--region (voxmacs-scopes-apply scope (cursorfree-make-target region)))
+                            (user-error (cadr err)))))
+           (cond ((stringp region) (voxmacs--report text 'failed "%s" region))
+                 ((and (= (car region) (cdr region)) (member action '("take" "chuck" "bring")))
+                  (voxmacs--report text 'failed "nothing to %s here" action))
+                 (t (voxmacs--act text (intern action)
+                                  (if (equal action "chuck")
+                                      (voxmacs-scopes-removal scope region)
+                                    region))))))))))
+
+(defvar-local voxmacs--that nil
+  "Markers (BEG . END) around what the last voice command acted on.")
+
+(defun voxmacs--mark-region (mark)
+  "Region (BEG . END) that MARK names, or a string saying why there is none."
+  (pcase mark
+    (`(:color ,color :letter ,letter)
+     (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter))
+         (format "no %s hat on %s" color letter)))
+    ('(:mark "this")
+     (cond ((use-region-p) (cons (region-beginning) (region-end)))
+           ((bounds-of-thing-at-point 'symbol))
+           (t (cons (point) (point)))))
+    ('(:mark "that")
+     (if voxmacs--that
+         (cons (marker-position (car voxmacs--that)) (marker-position (cdr voxmacs--that)))
+       "nothing to call that yet"))))
 
 (defun voxmacs--region (target)
   (let ((r (cursorfree-region-content-region target)))
     (cons (marker-position (car r)) (marker-position (cdr r)))))
 
 (defun voxmacs--act (text action target)
-  (if (and (eq action 'chuck) (> voxmacs-flash-duration 0))
+  (if (and (memq action '(chuck change)) (> voxmacs-flash-duration 0))
       (let ((buffer (current-buffer))
             (ov (make-overlay (car target) (cdr target))))
         (overlay-put ov 'face 'voxmacs-flash)
@@ -151,14 +172,24 @@ waits its turn."
         (voxmacs--report text 'executed)))))
 
 (defun voxmacs--do (action region)
-  (let ((target (cursorfree-make-target region)))
+  "Run ACTION on REGION and remember what \"that\" names afterwards."
+  (let ((target (cursorfree-make-target region))
+        (that (cons (copy-marker (car region)) (copy-marker (cdr region) t))))
     (pcase action
       ('take
        (cursorfree-select target)
        (activate-mark)
        (setq deactivate-mark nil))
+      ('pre (deactivate-mark) (goto-char (car region)))
+      ('post (deactivate-mark) (goto-char (cdr region)))
+      ('change (deactivate-mark) (cursorfree-change target))
       ('chuck (save-excursion (cursorfree-delete target)))
-      ('bring (cursorfree-bring-here target)))))
+      ('bring
+       (let ((at (if (use-region-p) (region-beginning) (point)))
+             (to (if (use-region-p) (region-end) (point))))
+         (setq that (cons (copy-marker at) (copy-marker to t)))
+         (cursorfree-bring-here target))))
+    (setq voxmacs--that that)))
 
 (defun voxmacs--nope (text)
   (cond
