@@ -14,6 +14,7 @@
 (require 'pulse)
 (require 'cursorfree-core)
 (require 'voxmacs-grammar)
+(require 'voxmacs-commands)
 (require 'voxmacs-hats)
 (require 'voxmacs-scopes)
 
@@ -75,6 +76,7 @@ waits its turn."
   result)
 
 (defun voxmacs--run (text)
+  (voxmacs-commands-ensure)
   (with-current-buffer (window-buffer (selected-window))
     (let ((cmd (voxmacs-grammar-parse text (if (eq voxmacs-state 'asleep) 'asleep (voxmacs-buffer-vocabulary)))))
       (pcase cmd
@@ -83,6 +85,15 @@ waits its turn."
         (`(:command "wake") (voxmacs-set-state 'awake) (voxmacs--report text 'executed))
         (`(:command "sleep") (voxmacs-set-state 'asleep) (voxmacs--report text 'executed))
         (`(:command "undo") (voxmacs--nope text))
+        (`(:command "run" :name ,name)
+         (if (active-minibuffer-window)
+             (voxmacs--report text 'failed "finish the current prompt first")
+           (voxmacs-commands-prompt (voxmacs-commands-lookup name))
+           (voxmacs--report text 'executed)))
+        (`(:command ,(and key (or "confirm" "cancel")))
+         (if (voxmacs-commands-press (if (equal key "confirm") ?\r ?\C-g))
+             (voxmacs--report text 'executed)
+           (voxmacs--report text 'failed "no prompt to %s" key)))
         (`(:action ,action :scope ,scope :color ,color :letter ,letter)
          (let* ((token (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter)))
                 (target (and token (condition-case err

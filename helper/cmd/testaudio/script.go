@@ -70,3 +70,24 @@ func writeScript() error {
 func readScript() (*testset.Script, error) {
 	return testset.ReadScript(filepath.Join(*root, "testdata", "commands-script.json"))
 }
+
+// runScriptSize spoken Emacs command names, drawn from the snapshot that
+// tools/emacs-commands.sh writes.
+const runScriptSize = 120
+
+func writeRunScript() error {
+	names, err := testset.ReadLines(filepath.Join(*root, "testdata", "emacs-commands.txt"))
+	if err != nil {
+		return err
+	}
+	r := rand.New(rand.NewSource(*seed))
+	var cmds []testset.Command
+	for i, k := range r.Perm(len(names))[:runScriptSize] {
+		cmds = append(cmds, testset.Command{ID: i + 1, Text: "run " + names[k], Vocabulary: "awake"})
+	}
+	data, err := json.MarshalIndent(testset.Script{Seed: *seed, Commands: cmds}, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(*root, "testdata", "run-script.json"), append(data, '\n'), 0o644)
+}

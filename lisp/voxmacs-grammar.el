@@ -49,9 +49,26 @@
 (defun voxmacs-grammar-wake-phrase ()
   (voxmacs-grammar-normalize (or voxmacs-wake-phrase (voxmacs-grammar--get 'wake 'phrase))))
 
+(defvar voxmacs-grammar--runtime-slots nil
+  "Alist of (NAME-STRING . WORDS) for slots filled at runtime, such as \"emacs\".")
+
+(defvar voxmacs-grammar--runtime-tick 0
+  "Incremented whenever a runtime slot changes.")
+
+(defvar voxmacs-grammar-change-hook nil
+  "Hook run after a runtime slot changes.")
+
+(defun voxmacs-grammar-set-runtime-slot (name words)
+  "Fill slot NAME (a string) with WORDS, overriding the vocabulary file."
+  (setf (alist-get name voxmacs-grammar--runtime-slots nil nil #'equal) words)
+  (setq voxmacs-grammar--runtime-tick (1+ voxmacs-grammar--runtime-tick))
+  (run-hooks 'voxmacs-grammar-change-hook))
+
 (defun voxmacs-grammar-slots ()
   "Slots as an alist of (NAME-STRING . WORDS)."
-  (mapcar (lambda (s) (cons (symbol-name (car s)) (cdr s)))
+  (mapcar (lambda (s)
+            (let ((name (symbol-name (car s))))
+              (cons name (or (cdr (assoc name voxmacs-grammar--runtime-slots)) (cdr s)))))
           (voxmacs-grammar--get 'slots)))
 
 (defun voxmacs-grammar-templates (vocabulary)
@@ -124,11 +141,13 @@
 
 (defun voxmacs-grammar--table (vocabulary)
   (voxmacs-grammar-vocabulary)
-  (let ((key (list (car voxmacs-grammar--cache) vocabulary (voxmacs-grammar-wake-phrase))))
+  (let ((key (list (car voxmacs-grammar--cache) vocabulary (voxmacs-grammar-wake-phrase)
+                   voxmacs-grammar--runtime-tick)))
     (or (cdr (assoc key voxmacs-grammar--phrase-cache))
         (let ((table (voxmacs-grammar-phrases (voxmacs-grammar-slots)
                                               (voxmacs-grammar-templates vocabulary))))
-          (push (cons key table) voxmacs-grammar--phrase-cache)
+          (setq voxmacs-grammar--phrase-cache
+                (cons (cons key table) (seq-take voxmacs-grammar--phrase-cache 7)))
           table))))
 
 ;;;; Parsing
@@ -136,8 +155,8 @@
 (defun voxmacs-grammar-parse (text vocabulary)
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
 The result is (:action A :scope S :color C :letter L), with S nil when
-no scope was spoken, or (:command NAME), where NAME is \"undo\",
-\"sleep\" or \"wake\"."
+no scope was spoken, (:command \"run\" :name SPOKEN) for an Emacs
+command, or (:command NAME) for the other commands, such as \"undo\"."
   (let* ((text (voxmacs-grammar-normalize text))
          (bindings (gethash text (voxmacs-grammar--table vocabulary) 'none)))
     (cond
@@ -147,6 +166,7 @@ no scope was spoken, or (:command NAME), where NAME is \"undo\",
             :scope (cdr (assoc "scope" bindings))
             :color (or (cdr (assoc "color" bindings)) "default")
             :letter (cdr (assoc "letter" bindings))))
+     ((assoc "emacs" bindings) (list :command "run" :name (cdr (assoc "emacs" bindings))))
      ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
      (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))
           (list :command (symbol-name (car cmd))))))))

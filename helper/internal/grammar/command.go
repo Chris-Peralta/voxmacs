@@ -7,6 +7,7 @@ type Command struct {
 	Scope   string `json:"scope,omitempty"`
 	Color   string `json:"color,omitempty"`
 	Letter  string `json:"letter,omitempty"`
+	Name    string `json:"name,omitempty"`
 }
 
 // Parser reads a phrase in one vocabulary into a Command.
@@ -38,6 +39,9 @@ func (p *Parser) Parse(text string) (Command, bool) {
 			color = "default"
 		}
 		return Command{Action: action, Scope: m.Slots["scope"], Color: color, Letter: m.Slots["letter"]}, true
+	}
+	if name, ok := m.Slots["emacs"]; ok {
+		return Command{Command: "run", Name: name}, true
 	}
 	if m.Text == p.wake {
 		return Command{Command: "wake"}, true

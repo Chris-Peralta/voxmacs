@@ -150,6 +150,34 @@ Scopes are only understood in programming modes: in this buffer,
 "chuck funk ..." does nothing.
 
 
+* RUN EMACS COMMANDS
+===================
+
+Any Emacs command can be run by saying "run" and its name, with the
+hyphens as spaces.  Nothing runs until you confirm, since a misheard
+name could be any command.
+
+>> Say "run what line".
+
+   Expect: the M-x prompt opens with what-line already filled in.
+
+>> Say "go ahead".
+
+   Expect: the prompt closes and the echo area shows the line number,
+   as if you had typed M-x what-line RET.
+
+>> Say "run count words", then "cancel".
+
+   Expect: the prompt opens with count-words, then closes again without
+   running it.
+
+"go ahead" presses RET in any prompt and "cancel" presses C-g, so they also
+answer the questions commands ask, such as a file name you typed.
+Names with digits or punctuation, and names like eww or gnus that are
+not English words, are hard or impossible to say; see
+voxmacs-command-spellings.
+
+
 * WHEN SOMETHING GOES WRONG
 ===========================
 
@@ -183,6 +211,8 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
                                     statement
   scratch that                      undo the last voice command
   sleep now / voxmacs resume        sleep and wake
+  run <command name>                open M-x with that command
+  go ahead / cancel                 RET / C-g in a prompt
 
   M-x voxmacs-on / voxmacs-off      start and stop listening
   M-x voxmacs-run-command           type a command instead of saying it

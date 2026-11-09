@@ -69,6 +69,16 @@
   (interactive)
   (voxmacs--stop))
 
+(defun voxmacs--before-exit ()
+  "Take the hats off the screen, then let the helper close the microphone.
+Quitting while listening has frozen the display."
+  (when (voxmacs-running-p)
+    (global-hatty-mode -1)
+    (redisplay t)
+    (voxmacs--stop)))
+
+(add-hook 'kill-emacs-hook #'voxmacs--before-exit)
+
 (defun voxmacs-sleep ()
   "Stop acting on commands until the wake phrase, like saying \"sleep now\"."
   (interactive)

@@ -1,5 +1,5 @@
 // Command voiced listens to the microphone and reports recognized commands
-// to Emacs as JSON lines on stdout. See PLAN.md, "Helper protocol".
+// to Emacs as JSON lines on stdout (internal/protocol).
 package main
 
 import (

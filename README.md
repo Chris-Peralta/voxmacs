@@ -12,7 +12,7 @@ Status: prototype, Linux only.
 1. `voiced`, a Go helper, listens to the microphone and recognizes whole
    commands with Sherpa-ONNX, restricted to the grammar Emacs sends it.
 2. It reports them to Emacs as JSON lines over stdin/stdout
-   (`helper/internal/protocol`, PLAN.md "Helper protocol").
+   (`helper/internal/protocol`).
 3. Emacs parses the phrase, resolves the hat, and edits the buffer as one
    undo step.
 
@@ -36,6 +36,14 @@ Spoken: `<action> [<color>] <letter>`, with actions take, chuck and bring;
 In programming buffers (`voxmacs-vocabulary` set to `code`), an optional
 scope comes after the action: line, block, funk (function), arg or
 statement, as in "chuck funk blue apple".
+
+"run" and a command's name, with its hyphens as spaces, opens `M-x`
+with that command filled in: "run save buffer" gives `M-x save-buffer`.
+Say "go ahead" to press RET in a prompt, or "cancel" for C-g. The names come
+from every interactive command Emacs has loaded, so nothing is listed by
+hand. Names with digits or punctuation can't be said. For parts that are
+said differently from how they're spelled, set
+`voxmacs-command-spellings`, for example `(("goto" . "go to"))`.
 
 ## Layout
 

@@ -4,9 +4,9 @@
 
 ;;; Commentary:
 
-;; Runs the voiced helper and speaks its JSON-lines protocol (see
-;; PLAN.md, "Helper protocol").  Recognized phrases go to
-;; `voxmacs-execute'; state changes switch the helper's vocabulary.
+;; Runs the voiced helper and speaks its JSON-lines protocol.  Recognized
+;; phrases go to `voxmacs-execute'; state changes switch the helper's
+;; vocabulary.
 
 ;;; Code:
 
@@ -36,7 +36,8 @@
 
 (defvar voxmacs--process nil)
 (defvar voxmacs--seq 0 "Seq of the last vocabulary sent; results with any other seq are dropped.")
-(defvar voxmacs--sent-vocabulary nil "Vocabulary symbol last sent.")
+(defvar voxmacs--sent-vocabulary nil
+  "Vocabulary symbol last sent, consed with `voxmacs-grammar--runtime-tick'.")
 (defvar voxmacs--listening nil "Non-nil once the helper confirmed the first vocabulary.")
 (defvar voxmacs-event-functions nil
   "Functions called with each message from the helper, as an alist.")
@@ -61,18 +62,24 @@
   (when (voxmacs-running-p)
     (let ((line (json-serialize msg)))
       (voxmacs--log "-> %s" line)
-      (process-send-string voxmacs--process (concat line "\n")))))
+      (condition-case err
+          (process-send-string voxmacs--process (concat line "\n"))
+        (error (voxmacs--log "send failed: %s" (error-message-string err)))))))
 
 (defun voxmacs--wanted-vocabulary ()
+  "The vocabulary to listen with.  A prompt keeps the vocabulary of the
+window it was opened from, to avoid a switch while it is open."
   (if (eq voxmacs-state 'asleep)
       'asleep
-    (with-current-buffer (window-buffer (selected-window)) (voxmacs-buffer-vocabulary))))
+    (with-current-buffer (window-buffer (or (minibuffer-selected-window) (selected-window)))
+      (voxmacs-buffer-vocabulary))))
 
 (defun voxmacs--send-vocabulary (&optional force)
-  (let ((vocab (voxmacs--wanted-vocabulary)))
-    (when (or force (not (eq vocab voxmacs--sent-vocabulary)))
+  (let* ((vocab (voxmacs--wanted-vocabulary))
+         (key (cons vocab voxmacs-grammar--runtime-tick)))
+    (when (or force (not (equal key voxmacs--sent-vocabulary)))
       (setq voxmacs--seq (1+ voxmacs--seq)
-            voxmacs--sent-vocabulary vocab)
+            voxmacs--sent-vocabulary key)
       (voxmacs--send `((type . "set_vocabulary")
                        (seq . ,voxmacs--seq)
                        (name . ,(symbol-name vocab))
@@ -80,6 +87,11 @@
 
 (defun voxmacs--on-state-change (_state)
   (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
+
+(defun voxmacs--on-grammar-change ()
+  (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
+
+(add-hook 'voxmacs-grammar-change-hook #'voxmacs--on-grammar-change)
 
 (defun voxmacs--on-buffer-change (&rest _)
   (when (and (voxmacs-running-p) (eq voxmacs-state 'awake))
@@ -136,6 +148,7 @@
 (defun voxmacs--start ()
   (unless (file-executable-p voxmacs-helper-program)
     (user-error "voxmacs: helper not found at %s" voxmacs-helper-program))
+  (voxmacs-commands-ensure)
   (setq voxmacs--listening nil voxmacs--sent-vocabulary nil)
   (voxmacs-set-state 'awake)
   (setq voxmacs--process
@@ -160,10 +173,6 @@ With NO-WAIT, as from inside the process filter, return at once."
         (with-timeout (2 (delete-process proc))
           (while (process-live-p proc)
             (accept-process-output proc 0.05)))))))
-
-;; Otherwise Emacs kills the helper mid-capture without letting it close the
-;; microphone.
-(add-hook 'kill-emacs-hook #'voxmacs--stop)
 
 (provide 'voxmacs-process)
 ;;; voxmacs-process.el ends here
