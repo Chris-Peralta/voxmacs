@@ -19,8 +19,11 @@
 (defconst voxmacs--root
   (expand-file-name ".." (file-name-directory (or load-file-name buffer-file-name))))
 
-(defcustom voxmacs-helper-program (expand-file-name "dist/voiced" voxmacs--root)
-  "Path to the voiced helper."
+(defcustom voxmacs-helper-program
+  (let ((dev (expand-file-name "dist/voiced" voxmacs--root)))
+    (if (file-exists-p dev) dev (locate-user-emacs-file "voxmacs-helper/voiced")))
+  "Path to the voiced helper: a development build in dist/, otherwise a
+release archive unpacked into `user-emacs-directory'."
   :type 'file
   :group 'voxmacs)
 
@@ -32,6 +35,11 @@
 (defcustom voxmacs-start-timeout 30
   "Seconds to wait for the helper to report its vocabulary set."
   :type 'number
+  :group 'voxmacs)
+
+(defcustom voxmacs-macos-check t
+  "Non-nil to check on macOS that this Emacs can be granted the microphone."
+  :type 'boolean
   :group 'voxmacs)
 
 (defvar voxmacs--process nil)
@@ -138,16 +146,71 @@ window it was opened from, to avoid a switch while it is open."
   (voxmacs--log "process %s" (string-trim event))
   (unless (process-live-p proc)
     (when (and (eq proc voxmacs--process) (not (process-get proc 'stopping)))
-      (message "voxmacs: helper exited unexpectedly (%s); see *voxmacs-log*" (string-trim event)))
+      (if (and (eq (process-status proc) 'signal) (eql (process-exit-status proc) 6)
+               (voxmacs--app-lacks-mic-key-p))
+          (message "%s; see *voxmacs-log*" voxmacs--missing-key-message)
+        (message "voxmacs: helper exited unexpectedly (%s); see *voxmacs-log*" (string-trim event))))
     (when (eq proc voxmacs--process)
       (setq voxmacs--process nil voxmacs--listening nil voxmacs--sent-vocabulary nil))
     (force-mode-line-update t)))
+
+;;;; macOS microphone permission
+
+;; macOS grants the microphone to the app responsible for the helper:
+;; GUI Emacs, or the terminal running Emacs.  An app whose Info.plist lacks
+;; the usage key gets the helper killed with SIGABRT, without a prompt.
+
+(defconst voxmacs--mic-key "NSMicrophoneUsageDescription")
+
+(defconst voxmacs--missing-key-message
+  "voxmacs: this Emacs.app cannot ask for the microphone: its Info.plist \
+lacks NSMicrophoneUsageDescription.  Use emacs-plus, or Emacs in a terminal; \
+see the README's macOS section")
+
+(defun voxmacs--app-info-plist ()
+  "The Info.plist of the app bundle Emacs runs from, or nil."
+  (let ((dir (directory-file-name invocation-directory)))
+    (while (and dir (not (string-suffix-p ".app" dir)))
+      (let ((up (directory-file-name (file-name-directory dir))))
+        (setq dir (unless (equal up dir) up))))
+    (when dir (expand-file-name "Contents/Info.plist" dir))))
+
+(defun voxmacs--plist-has-mic-key (file)
+  ;; A binary plist stores its keys as plain ASCII too.
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (insert-file-contents-literally file)
+    (search-forward voxmacs--mic-key nil t)))
+
+(defun voxmacs--app-lacks-mic-key-p ()
+  "Non-nil in GUI Emacs on macOS whose Info.plist lacks the microphone key."
+  (and (eq system-type 'darwin) (not (daemonp)) initial-window-system
+       (let ((plist (voxmacs--app-info-plist)))
+         (and plist (file-readable-p plist) (not (voxmacs--plist-has-mic-key plist))))))
+
+(defun voxmacs--macos-check ()
+  "Refuse to start where macOS cannot grant the helper the microphone."
+  (when (and (eq system-type 'darwin) voxmacs-macos-check)
+    (cond
+     ((and (daemonp) (not (getenv "TERM")))
+      (user-error "voxmacs: an Emacs daemon started by launchd has no app to hold \
+the microphone permission; start the daemon from a terminal, or use GUI Emacs \
+(set `voxmacs-macos-check' to nil to try anyway)"))
+     ((voxmacs--app-lacks-mic-key-p)
+      (user-error "%s (set `voxmacs-macos-check' to nil to try anyway)"
+                  voxmacs--missing-key-message))
+     ((and (not (daemonp)) initial-window-system))
+     (t
+      (message "voxmacs: macOS will ask to give the microphone to your terminal, \
+which lets every program run from it record")))))
 
 ;;;; Commands
 
 (defun voxmacs--start ()
   (unless (file-executable-p voxmacs-helper-program)
-    (user-error "voxmacs: helper not found at %s" voxmacs-helper-program))
+    (user-error "voxmacs: helper not found at %s; M-x voxmacs-install-helper downloads it"
+                voxmacs-helper-program))
+  (voxmacs--macos-check)
   (voxmacs-commands-ensure)
   (setq voxmacs--listening nil voxmacs--sent-vocabulary nil)
   (voxmacs-set-state 'awake)

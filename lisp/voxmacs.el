@@ -2,7 +2,7 @@
 
 ;; SPDX-License-Identifier: AGPL-3.0-or-later
 ;; Version: 0.0.0
-;; Package-Requires: ((emacs "29.1") (hatty "2.2.0") (cursorfree "1.1.0"))
+;; Package-Requires: ((emacs "29.1") (hatty "2.2.0") (cursorfree "1.1.0") (multiple-cursors "1.4.0"))
 ;; URL: https://github.com/voxmacs/voxmacs
 
 ;;; Commentary:
@@ -16,6 +16,7 @@
 (require 'voxmacs-hats)
 (require 'voxmacs-actions)
 (require 'voxmacs-process)
+(require 'voxmacs-install)
 (require 'voxmacs-record)
 (require 'voxmacs-tutorial)
 

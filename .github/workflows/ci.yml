@@ -28,3 +28,35 @@ jobs:
       # CI uses the committed subset; sessions need TTS and dev-clean.
       - run: tools/fetch-testdata/fetch.sh models tts devclean
       - run: tools/check.sh
+  # The helper on macOS: builds, finds its libraries from a copied directory,
+  # decodes a clip from a file. Runners have no microphone to grant.
+  macos:
+    strategy:
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: helper/go.sum
+      - uses: purcell/setup-emacs@v7.0
+        with:
+          version: '30.1'
+      - uses: actions/cache@v4
+        with:
+          path: testdata/external/models
+          key: models-${{ hashFiles('tools/fetch-testdata/manifest.txt') }}
+      - run: tools/fetch-testdata/fetch.sh models
+      - run: cd helper && go vet ./... && go test -count=1 ./...
+      - run: tools/ert.sh
+      - run: tools/build-dist.sh
+      - name: dist runs without the Go module cache
+        run: |
+          # Go makes module directories read-only, which blocks moving them.
+          lib="$(cd helper && go env GOMODCACHE)/github.com/k2-fsa/sherpa-onnx-go-macos@v1.13.8"
+          chmod -R u+w "$lib"
+          mv "$lib" "$RUNNER_TEMP/hidden"
+          trap 'mv "$RUNNER_TEMP/hidden" "$lib"' EXIT
+          tools/smoke-dist.sh

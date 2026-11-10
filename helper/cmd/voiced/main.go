@@ -160,6 +160,10 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 
 	haveVocab := false
 	var heard int64 // samples received
+	var micSilence *audio.SilenceCheck
+	if *input == "" {
+		micSilence = &audio.SilenceCheck{Samples: 3 * audio.Rate}
+	}
 	for {
 		select {
 		case <-sig:
@@ -198,6 +202,10 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 				continue
 			}
 			heard += int64(len(s))
+			if micSilence != nil && micSilence.Silent(s) {
+				out.Send(protocol.Out{Type: "error", Code: "mic_silent", Message: "the microphone sent only digital silence for 3 s: " +
+					"it may be muted or the wrong input, or on macOS this Emacs may lack microphone permission"})
+			}
 			if recording != nil {
 				if err := recording.Write(s); err != nil {
 					return fail("record_failed", err)

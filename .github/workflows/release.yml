@@ -1,0 +1,57 @@
+# Pushing a tag v* publishes a release: per platform, the helper with its
+# libraries and models; once, the optional dictation model.
+name: release
+on:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    strategy:
+      matrix:
+        # 22.04 for an older glibc, so the Linux build runs on more distros.
+        runner: [ubuntu-22.04, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches the package version
+        run: |
+          version=$(sed -n 's/^;; Version: //p' lisp/voxmacs.el)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "tag $GITHUB_REF_NAME but voxmacs.el says $version"; exit 1; }
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: helper/go.sum
+      - uses: purcell/setup-emacs@v7.0
+        with:
+          version: '30.1'
+      - run: tools/fetch-testdata/fetch.sh models licenses $([ "$RUNNER_OS" = Linux ] && echo dictation)
+      - run: tools/deps.sh && tools/build-dist.sh
+      - name: Package
+        run: OUT=out tools/package-release.sh $([ "$RUNNER_OS" = Linux ] && echo --dictation)
+      - name: The unpacked archive runs without the Go module cache
+        run: |
+          mkdir "$RUNNER_TEMP/hidden" "$RUNNER_TEMP/unpack"
+          # Go makes module directories read-only, which blocks moving them.
+          mods=("$(cd helper && go env GOMODCACHE)"/github.com/k2-fsa/sherpa-onnx-go-*)
+          chmod -R u+w "${mods[@]}"
+          mv "${mods[@]}" "$RUNNER_TEMP/hidden/"
+          tar xzf out/voxmacs-helper-*.tar.gz -C "$RUNNER_TEMP/unpack"
+          tools/smoke-dist.sh "$RUNNER_TEMP/unpack/voxmacs-helper"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.runner }}
+          path: out/*.tar.gz
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - run: cd out && sha256sum *.tar.gz > SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -111,6 +111,79 @@ Inside BODY, `received' returns the messages the helper got."
       (should (eq (voxmacs-status) 'off))
       (should (seq-find (lambda (m) (string-match-p "exited unexpectedly" m)) messages)))))
 
+;;;; macOS microphone permission
+
+(defmacro voxmacs-test-with-macos-app (plist &rest body)
+  "Run BODY as GUI Emacs on macOS from an Emacs.app whose Info.plist is PLIST."
+  (declare (indent 1))
+  `(let* ((app (make-temp-file "voxmacs-app" t))
+          (macos (expand-file-name "Emacs.app/Contents/MacOS/" app))
+          (system-type 'darwin)
+          (initial-window-system 'ns)
+          (invocation-directory macos))
+     (unwind-protect
+         (progn
+           (make-directory macos t)
+           (with-temp-file (expand-file-name "../Info.plist" macos) (insert ,plist))
+           ,@body)
+       (delete-directory app t))))
+
+(defconst voxmacs-test--plist-without-mic
+  "<plist><dict><key>CFBundleIdentifier</key><string>org.gnu.Emacs</string></dict></plist>")
+
+(defconst voxmacs-test--plist-with-mic
+  "<plist><dict><key>NSMicrophoneUsageDescription</key><string>Voice editing</string></dict></plist>")
+
+(ert-deftest voxmacs-macos-refuses-an-app-without-the-microphone-key ()
+  (voxmacs-test-with-macos-app voxmacs-test--plist-without-mic
+    (let ((err (should-error (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready) nil)
+                             :type 'user-error)))
+      (should (string-match-p "NSMicrophoneUsageDescription" (cadr err))))
+    (should (eq (voxmacs-status) 'off))))
+
+(ert-deftest voxmacs-macos-starts-an-app-with-the-microphone-key ()
+  (voxmacs-test-with-macos-app voxmacs-test--plist-with-mic
+    (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+      (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake))))))
+
+(ert-deftest voxmacs-macos-check-can-be-turned-off ()
+  (voxmacs-test-with-macos-app voxmacs-test--plist-without-mic
+    (let ((voxmacs-macos-check nil))
+      (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+        (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))))))
+
+(ert-deftest voxmacs-macos-warns-that-the-terminal-gets-the-microphone ()
+  (let ((system-type 'darwin)
+        (initial-window-system nil)
+        (messages nil))
+    (cl-letf (((symbol-function 'message)
+               (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
+      (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+        (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))))
+    (should (seq-find (lambda (m) (string-match-p "microphone to your terminal" m)) messages))))
+
+(defun voxmacs-test--messages-when-killed (signal)
+  "Messages shown when the fake helper kills itself with SIGNAL."
+  (let ((messages nil))
+    (cl-letf (((symbol-function 'message)
+               (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
+      (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)) `((signal . ,signal)))
+        (voxmacs-test--wait (lambda () (not (voxmacs-running-p))))
+        (voxmacs-test--settle)))
+    messages))
+
+(ert-deftest voxmacs-macos-explains-a-helper-killed-for-the-missing-key ()
+  (voxmacs-test-with-macos-app voxmacs-test--plist-without-mic
+    (let* ((voxmacs-macos-check nil)
+           (messages (voxmacs-test--messages-when-killed 6)))
+      (should (seq-find (lambda (m) (string-match-p "NSMicrophoneUsageDescription.*voxmacs-log" m)) messages)))))
+
+(ert-deftest voxmacs-macos-reports-other-aborts-as-crashes ()
+  (voxmacs-test-with-macos-app voxmacs-test--plist-with-mic
+    (let ((messages (voxmacs-test--messages-when-killed 6)))
+      (should-not (seq-find (lambda (m) (string-match-p "NSMicrophoneUsageDescription" m)) messages))
+      (should (seq-find (lambda (m) (string-match-p "exited unexpectedly" m)) messages)))))
+
 (ert-deftest voxmacs-bridge-off-shuts-the-helper-down ()
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))

@@ -7,6 +7,7 @@ The scenario is a list of steps:
   {"wait_vocab": N}     wait until N set_vocabulary messages arrived (each is acknowledged)
   {"sleep": SECONDS}
   {"exit": CODE}
+  {"signal": NUMBER}    kill itself with that signal
 Received messages are appended, one per line, to SCENARIO.received.
 """
 import json, sys, threading, time
@@ -43,6 +44,9 @@ for step in scenario:
             cond.wait_for(lambda: vocabs[0] >= step["wait_vocab"], timeout=10)
     elif "sleep" in step:
         time.sleep(step["sleep"])
+    elif "signal" in step:
+        sys.stdout.flush()
+        __import__("os").kill(__import__("os").getpid(), step["signal"])
     elif "exit" in step:
         sys.stdout.flush()
         __import__("os")._exit(step["exit"])

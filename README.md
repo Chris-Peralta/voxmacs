@@ -8,7 +8,7 @@ actions from [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el);
 several cursors from [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el).
 `M-x voxmacs-tutorial` to get started.
 
-Status: prototype, Linux only.
+Status: prototype. Runs on Linux and macOS (macOS not yet tried on a real Mac).
 
 ## Who should use this?
 
@@ -55,6 +55,68 @@ See [docs/voxmacs-differences.md](docs/voxmacs-differences.md).
 - `testdata/`: the command script, session specs and the CI subset.
   Large downloads go to `testdata/external/` (gitignored).
 
+## Installing
+
+Everything happens in Emacs (29+): no clone, build or shell commands.
+hatty, cursorfree and multiple-cursors come from
+[MELPA](https://melpa.org/#/getting-started), so add it to your archives
+first.
+
+1. Install the package with your package manager:
+
+   ```elisp
+   ;; straight.el, with or without use-package
+   (straight-use-package
+    '(voxmacs :host github :repo "voxmacs/voxmacs"
+              :files ("lisp/*.el" "lisp/voxmacs-tutorial.*" "grammar/vocabulary.json")))
+
+   ;; elpaca
+   (elpaca (voxmacs :host github :repo "voxmacs/voxmacs"
+                    :files ("lisp/*.el" "lisp/voxmacs-tutorial.*" "grammar/vocabulary.json")))
+
+   ;; use-package with :vc (Emacs 30+)
+   (use-package voxmacs :vc (:url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
+
+   ;; package-vc (Emacs 29+)
+   (package-vc-install '(voxmacs :url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
+   ```
+
+2. `M-x voxmacs-install-helper` downloads the helper with its libraries and
+   models for your platform (about 115 MB; Linux x86_64, macOS Apple
+   Silicon or Intel), checks it against the release's `SHA256SUMS` and
+   unpacks it into `~/.emacs.d/voxmacs-helper/`. It asks whether to add
+   the optional dictation model (470 MB, 1 GB of memory). It needs `curl`
+   and `tar`, which Linux and macOS have. Run it again after updating
+   voxmacs to get the latest helper; voxmacs stops a helper that speaks
+   another protocol version.
+
+3. `M-x voxmacs-tutorial`.
+
+### Linux
+
+The helper records from the default input of PipeWire, PulseAudio or ALSA.
+It needs no permission. The Linux build needs glibc 2.35 or newer (Ubuntu
+22.04, Debian 12, Fedora 36). Other platforms build from source (below).
+
+### macOS
+
+`voxmacs-install-helper` downloads with `curl`, so Gatekeeper does not
+quarantine the helper.
+
+macOS gives the microphone to the app that started the helper, not to the
+helper. That app needs `NSMicrophoneUsageDescription` in its Info.plist,
+or macOS kills the helper without asking. `voxmacs-on` checks this first.
+
+| Emacs | Works? |
+|---|---|
+| emacs-plus | yes, as shipped |
+| GNU Emacs.app | only after adding the key and re-signing (`codesign --force --sign -`), outside `/Applications` |
+| `emacs -nw` in a terminal | yes, but the terminal holds the permission, so every program run from it can record |
+| Emacs daemon started by launchd | no: start it from a terminal |
+
+If you answered the prompt wrongly, `tccutil reset Microphone <bundle id>`
+asks again. A helper that hears only digital silence reports `mic_silent`.
+
 ## Building and testing
 
 ```sh
@@ -64,6 +126,11 @@ tools/check.sh                   # go vet/test, ERT, regression, end to end
 ```
 
 `make` is optional; `make check` only calls `tools/check.sh`.
+
+Pushing a tag `v*` publishes a release (`.github/workflows/release.yml`).
+`tools/package-release.sh` builds the same archives locally, and
+`tools/smoke-dist.sh` checks that `dist/` or an unpacked archive decodes a
+clip on its own.
 
 ## Dependencies
 
@@ -93,3 +160,9 @@ BY-NC, test use only),
 (negatives), and the
 [Sherpa-ONNX TTS models](https://k2-fsa.github.io/sherpa/onnx/tts/) that
 synthesize command audio.
+
+## License
+
+AGPL-3.0-or-later (`LICENSE`), as hatty.el and cursorfree.el require.
+Release archives also carry the licenses of the bundled libraries and
+models (`THIRD_PARTY_NOTICES.md`).

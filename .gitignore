@@ -17,3 +17,4 @@
 
 # Elisp dependencies fetched by tools/deps.sh
 /.deps/
+out/

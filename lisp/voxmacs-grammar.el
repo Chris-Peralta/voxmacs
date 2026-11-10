@@ -18,7 +18,10 @@
   (file-name-directory (or load-file-name buffer-file-name)))
 
 (defcustom voxmacs-vocabulary-file
-  (expand-file-name "../grammar/vocabulary.json" voxmacs-grammar--lisp-dir)
+  ;; straight.el and elpaca copy it beside the Lisp files.
+  (let ((flat (expand-file-name "vocabulary.json" voxmacs-grammar--lisp-dir)))
+    (if (file-exists-p flat) flat
+      (expand-file-name "../grammar/vocabulary.json" voxmacs-grammar--lisp-dir)))
   "Path to the vocabulary file."
   :type 'file
   :group 'voxmacs)
