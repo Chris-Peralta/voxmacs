@@ -34,7 +34,10 @@
     (if-let* (((voxmacs-scopes--treesit-p))
               (node (treesit-defun-at-point)))
         (voxmacs-scopes--node-region node)
-      (bounds-of-thing-at-point 'defun))))
+      (when-let* ((bounds (bounds-of-thing-at-point 'defun)))
+        (goto-char (cdr bounds))
+        (skip-chars-backward " \t\n" (car bounds))
+        (cons (car bounds) (point))))))
 
 (defun voxmacs-scopes--enclosing (pos pred)
   "Region of the innermost node at POS, or an ancestor, satisfying PRED."
@@ -56,6 +59,17 @@
   (voxmacs-scopes--enclosing
    pos (lambda (n) (string-match-p voxmacs-scopes--statement-types (treesit-node-type n)))))
 
+(defun voxmacs-scopes--target (region separation)
+  "Target on REGION whose neighbors, brought before or after it, are
+separated by SEPARATION: `line', `paragraph' or `list'."
+  (let ((between (pcase separation
+                   ('line (save-excursion
+                            (goto-char (car region))
+                            (concat "\n" (make-string (current-indentation) ?\s))))
+                   ('paragraph "\n\n")
+                   ('list ", "))))
+    (cursorfree-make-target region :pre-insertion-string between :post-insertion-string between)))
+
 (defun voxmacs-scopes-apply (scope target)
   "Widen cursorfree TARGET to SCOPE, a scope word or nil.
 Signal `user-error' when the scope does not apply here."
@@ -65,9 +79,10 @@ Signal `user-error' when the scope does not apply here."
     ("block" (cursorfree-block target))
     ("statement"
      (if (voxmacs-scopes--treesit-p)
-         (cursorfree-make-target
+         (voxmacs-scopes--target
           (or (voxmacs-scopes--statement (car (cursorfree-region-content-region target)))
-              (user-error "No statement around the target")))
+              (user-error "No statement around the target"))
+          'line)
        (cursorfree-line target)))
     ((or "funk" "arg")
      (let* ((pos (car (cursorfree-region-content-region target)))
@@ -76,7 +91,7 @@ Signal `user-error' when the scope does not apply here."
                       (voxmacs-scopes--argument pos))))
        (unless region
          (user-error "No %s around the target" (if (equal scope "funk") "function" "argument")))
-       (cursorfree-make-target region)))
+       (voxmacs-scopes--target region (if (equal scope "funk") 'paragraph 'list))))
     (_ (error "Unknown scope %S" scope))))
 
 (defun voxmacs-scopes-removal (scope region)

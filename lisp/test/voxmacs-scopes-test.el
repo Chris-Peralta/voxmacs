@@ -77,3 +77,14 @@
     (setq-local voxmacs-vocabulary 'code)
     (voxmacs-test-from-timer "chuck statement blue air")
     (should (string-match-p "\\`def one(a):\n *\n? *return x\n\\'" (buffer-string)))))
+
+(ert-deftest voxmacs-clone-line-keeps-indentation ()
+  (voxmacs-test-with-code voxmacs-test--elisp '(("pink" ?l (2 . 3)))
+    (voxmacs-test-from-timer "clone line pink lamp")
+    (should (string-prefix-p "(defun one (a)\n  (list a 1))\n  (list a 1))\n" (buffer-string)))))
+
+(ert-deftest voxmacs-bring-funk-after-funk-leaves-a-blank-line ()
+  (voxmacs-test-with-code voxmacs-test--elisp '(("blue" ?l (2 . 3)) ("red" ?p (5 . 3)))
+    (voxmacs-test-from-timer "bring funk blue lamp after funk red pit")
+    (should (equal (buffer-string)
+                   (concat voxmacs-test--elisp "\n(defun one (a)\n  (list a 1))\n")))))

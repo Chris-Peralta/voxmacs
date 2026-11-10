@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"voxmacs/helper/internal/grammar"
 	"voxmacs/helper/internal/testset"
@@ -183,3 +184,57 @@ func writeDictationScript() error {
 	}
 	return os.WriteFile(filepath.Join(*root, "testdata", "dictate-script.json"), append(data, '\n'), 0o644)
 }
+
+const transferScriptSize = 120
+
+// writeTransferScript covers commands with a destination or a second
+// target, and the single-target actions clone, drink and pour.
+func writeTransferScript() error {
+	g, err := loadGrammar()
+	if err != nil {
+		return err
+	}
+	r := rand.New(rand.NewSource(*seed))
+	pick := func(s []string) string { return s[r.Intn(len(s))] }
+	target := func(code bool) string {
+		var words []string
+		if code && r.Intn(2) == 0 {
+			words = append(words, pick(g.Slots["scope"]))
+		}
+		if r.Intn(5) == 0 {
+			return joinWords(append(words, pick(g.Slots["mark"])))
+		}
+		if c := pick(append([]string{""}, g.Slots["color"]...)); c != "" {
+			words = append(words, c)
+		}
+		return joinWords(append(words, pick(g.Slots["letter"])))
+	}
+	var cmds []testset.Command
+	for len(cmds) < transferScriptSize {
+		code := r.Intn(3) == 0
+		var text string
+		switch r.Intn(4) {
+		case 0, 1:
+			text = pick(g.Slots["transfer"]) + " " + target(code)
+			if r.Intn(4) != 0 {
+				text += " " + pick(g.Slots["position"]) + " " + target(code)
+			}
+		case 2:
+			text = pick(g.Slots["exchange"]) + " " + target(code) + " with " + target(code)
+		default:
+			text = pick([]string{"clone", "drink", "pour"}) + " " + target(code)
+		}
+		vocab := "awake"
+		if code {
+			vocab = "code"
+		}
+		cmds = append(cmds, testset.Command{ID: len(cmds) + 1, Text: text, Vocabulary: vocab})
+	}
+	data, err := json.MarshalIndent(testset.Script{Seed: *seed, Commands: cmds}, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(*root, "testdata", "transfer-script.json"), append(data, '\n'), 0o644)
+}
+
+func joinWords(words []string) string { return strings.Join(words, " ") }

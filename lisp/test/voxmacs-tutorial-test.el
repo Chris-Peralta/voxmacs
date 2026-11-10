@@ -3,8 +3,8 @@
 (require 'voxmacs-test-helpers)
 (require 'voxmacs-tutorial)
 
-(defun voxmacs-test--say-on (word command &optional context)
-  "Run COMMAND followed by the spoken hat of the token WORD.
+(defun voxmacs-test--spoken (word &optional context)
+  "The spoken hat of the token WORD.
 With CONTEXT, use the WORD inside the first occurrence of that text."
   (hatty-reallocate)
   (let* ((bounds (save-excursion
@@ -18,7 +18,33 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
                                  (voxmacs-test--letter-word (hatty--hat-character h)))))
                         hatty--hats)))
     (should hat)
-    (voxmacs-run-command (concat command " " (voxmacs-test--spoken-target hat)))))
+    (voxmacs-test--spoken-target hat)))
+
+(defun voxmacs-test--hat-of (word &optional context)
+  "The spoken hat of the token WORD, inside the first CONTEXT if given."
+  (hatty-reallocate)
+  (let* ((bounds (save-excursion
+                   (goto-char (point-min))
+                   (if (search-forward (or context word))
+                       (cons (match-beginning 0) (match-end 0)))))
+         (hat (seq-find (lambda (h)
+                          (let ((r (hatty--hat-token-region h)))
+                            (and (equal (buffer-substring-no-properties (car r) (cdr r)) word)
+                                 (<= (car bounds) (car r)) (<= (cdr r) (cdr bounds))
+                                 (voxmacs-test--letter-word (hatty--hat-character h)))))
+                        hatty--hats)))
+    (should hat)
+    (voxmacs-test--spoken-target hat)))
+
+(defun voxmacs-test--say-on (word command &optional context)
+  "Run COMMAND followed by the spoken hat of the token WORD.
+With CONTEXT, use the WORD inside the first occurrence of that text."
+  (voxmacs-run-command (concat command " " (voxmacs-test--hat-of word context))))
+
+(defun voxmacs-test--say-between (action word1 position word2)
+  "Run ACTION on the hat of WORD1, then POSITION and the hat of WORD2."
+  (voxmacs-run-command (format "%s %s %s %s" action (voxmacs-test--hat-of word1)
+                               position (voxmacs-test--hat-of word2))))
 
 (defmacro voxmacs-test-tutorial (opener from to &rest body)
   "Run BODY in the buffer OPENER shows, narrowed from line FROM to line TO."
@@ -66,6 +92,18 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (end-of-line)
     (voxmacs-test--say-on "green" "bring")
     (should (string-prefix-p "        My favorite color:green\n" (buffer-string)))))
+
+(ert-deftest voxmacs-tutorial-two-targets-exercise ()
+  (voxmacs-test-tutorial voxmacs-tutorial "one three two" "apple banana"
+    (voxmacs-test--say-between "swap" "three" "with" "two")
+    (voxmacs-test--say-between "bring" "one" "after" "three")
+    (voxmacs-test--say-between "move" "apple" "after" "banana")
+    (voxmacs-test--say-on "apple" "clone")
+    (should (equal (buffer-string) "        one two three one\n        banana apple apple"))
+    (voxmacs-test--say-on "banana" "pour")
+    (should (string-prefix-p "        one two three one\n        banana apple apple\n" (buffer-string)))
+    (should (= (line-number-at-pos) 3))
+    (should (looking-at "[ \t]*\\'"))))
 
 (ert-deftest voxmacs-tutorial-pre-post-change-exercise ()
   (voxmacs-test-tutorial voxmacs-tutorial "The weather" "The weather"

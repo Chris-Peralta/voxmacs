@@ -1,0 +1,605 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "swap statement this with yellow pit",
+   "vocabulary": "code"
+  },
+  {
+   "id": 2,
+   "text": "move yellow gust before that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "move pink ram to yellow yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "swap yellow zone with that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "swap arg yellow ox with arg green mike",
+   "vocabulary": "code"
+  },
+  {
+   "id": 6,
+   "text": "swap mike with that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "move this after red fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "drink trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "move pink north",
+   "vocabulary": "code"
+  },
+  {
+   "id": 10,
+   "text": "bring this before pink yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "bring line yellow crunch before block green imp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 12,
+   "text": "drink blue pit",
+   "vocabulary": "code"
+  },
+  {
+   "id": 13,
+   "text": "clone yellow van",
+   "vocabulary": "code"
+  },
+  {
+   "id": 14,
+   "text": "bring block that to green crunch",
+   "vocabulary": "code"
+  },
+  {
+   "id": 15,
+   "text": "swap van with green ox",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "swap gust with blue bomb",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "move line red air after red gust",
+   "vocabulary": "code"
+  },
+  {
+   "id": 18,
+   "text": "swap line green pit with imp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 19,
+   "text": "swap that with pink queen",
+   "vocabulary": "code"
+  },
+  {
+   "id": 20,
+   "text": "pour yellow drum",
+   "vocabulary": "code"
+  },
+  {
+   "id": 21,
+   "text": "move blue lex to red ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "swap this with funk yellow trap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 23,
+   "text": "clone arg yellow crunch",
+   "vocabulary": "code"
+  },
+  {
+   "id": 24,
+   "text": "move line red crunch to yellow web",
+   "vocabulary": "code"
+  },
+  {
+   "id": 25,
+   "text": "pour blue queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "pour that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "move blue ram after that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "move line yellow hush",
+   "vocabulary": "code"
+  },
+  {
+   "id": 29,
+   "text": "bring pink lex before green ox",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "swap pit with yellow fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "bring green imp to air",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "swap red web with pink ram",
+   "vocabulary": "code"
+  },
+  {
+   "id": 33,
+   "text": "bring that after hush",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "swap sun with blue imp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "drink green web",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "move pink elm",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "bring zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "drink pink fine",
+   "vocabulary": "code"
+  },
+  {
+   "id": 39,
+   "text": "clone yellow web",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "move queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "pour joy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "swap yellow pit with yellow joy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "swap arg red web with block red crunch",
+   "vocabulary": "code"
+  },
+  {
+   "id": 44,
+   "text": "pour arg blue gust",
+   "vocabulary": "code"
+  },
+  {
+   "id": 45,
+   "text": "move blue imp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "drink web",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "move that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "bring pink lamp to blue cap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "move block pink web",
+   "vocabulary": "code"
+  },
+  {
+   "id": 50,
+   "text": "move funk blue north",
+   "vocabulary": "code"
+  },
+  {
+   "id": 51,
+   "text": "swap blue mike with yellow north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "clone this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "swap this with red urge",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "swap green yard with this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "move red hush to yellow lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "bring green joy to green zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "bring pink yard after that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "move this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "move pink pit to zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "move blue hush before blue drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "pour that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "swap statement pink air with blue bomb",
+   "vocabulary": "code"
+  },
+  {
+   "id": 63,
+   "text": "drink pink drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "clone that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 65,
+   "text": "move pink queen after mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "swap red pit with blue hush",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "move red bomb before blue web",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "move yellow trap after red van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "bring yellow queen after air",
+   "vocabulary": "code"
+  },
+  {
+   "id": 70,
+   "text": "clone pink joy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "swap blue crunch with air",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "drink mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "clone green zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "drink yellow air",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "clone mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "drink statement green gust",
+   "vocabulary": "code"
+  },
+  {
+   "id": 77,
+   "text": "move joy before that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "bring pink mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "move yellow pit to fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "clone this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 81,
+   "text": "swap yellow drum with blue urge",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "swap bomb with green van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "move yellow queen after funk sun",
+   "vocabulary": "code"
+  },
+  {
+   "id": 84,
+   "text": "bring red lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 85,
+   "text": "swap red cap with pink gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 86,
+   "text": "swap red air with arg green north",
+   "vocabulary": "code"
+  },
+  {
+   "id": 87,
+   "text": "clone imp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 88,
+   "text": "swap arg this with funk blue yard",
+   "vocabulary": "code"
+  },
+  {
+   "id": 89,
+   "text": "bring that after lex",
+   "vocabulary": "code"
+  },
+  {
+   "id": 90,
+   "text": "swap statement red mike with line red joy",
+   "vocabulary": "code"
+  },
+  {
+   "id": 91,
+   "text": "move yellow elm to blue gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 92,
+   "text": "move pink trap after queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 93,
+   "text": "move this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 94,
+   "text": "bring funk that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 95,
+   "text": "move green mike before statement this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 96,
+   "text": "swap red van with yellow van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 97,
+   "text": "bring green hush",
+   "vocabulary": "code"
+  },
+  {
+   "id": 98,
+   "text": "move block this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 99,
+   "text": "clone blue elm",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 100,
+   "text": "clone blue ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "move this to that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "move blue imp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 103,
+   "text": "bring that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "move statement red imp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 105,
+   "text": "pour red ox",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "swap pink web with green drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "drink line pink lex",
+   "vocabulary": "code"
+  },
+  {
+   "id": 108,
+   "text": "swap green van with yellow web",
+   "vocabulary": "code"
+  },
+  {
+   "id": 109,
+   "text": "drink this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 110,
+   "text": "clone green lamp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 111,
+   "text": "bring pink joy to crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 112,
+   "text": "drink funk green queen",
+   "vocabulary": "code"
+  },
+  {
+   "id": 113,
+   "text": "swap green zone with queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 114,
+   "text": "bring green trap before red queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 115,
+   "text": "drink pink north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "swap pink drum with green lamp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 117,
+   "text": "swap pink queen with blue pit",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "swap blue cap with red ox",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 119,
+   "text": "clone block pink imp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 120,
+   "text": "move red van",
+   "vocabulary": "code"
+  }
+ ]
+}

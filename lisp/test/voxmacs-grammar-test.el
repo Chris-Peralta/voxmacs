@@ -6,6 +6,14 @@
 (defconst voxmacs-test--conformance
   (expand-file-name "../grammar/conformance.json" voxmacs-grammar--lisp-dir))
 
+(defun voxmacs-test--expect->target (expect)
+  (append (list :scope (alist-get 'scope expect))
+          (if (alist-get 'mark expect)
+              (list :mark (alist-get 'mark expect))
+            (list :color (alist-get 'color expect) :letter (alist-get 'letter expect)))
+          (when-let* ((m (alist-get 'modifier expect))) (list :modifier m))
+          (when-let* ((end (alist-get 'end expect))) (list :end (voxmacs-test--expect->target end)))))
+
 (defun voxmacs-test--expect->plist (expect)
   (cond
    ((null expect) nil)
@@ -13,11 +21,11 @@
    ((alist-get 'text expect)
     (list :command "dictate" :formatter (alist-get 'formatter expect) :text (alist-get 'text expect)))
    ((alist-get 'command expect) (list :command (alist-get 'command expect)))
-   ((alist-get 'mark expect)
-    (list :action (alist-get 'action expect) :scope (alist-get 'scope expect)
-          :mark (alist-get 'mark expect)))
-   (t (list :action (alist-get 'action expect) :scope (alist-get 'scope expect)
-            :color (alist-get 'color expect) :letter (alist-get 'letter expect)))))
+   (t (append (list :action (alist-get 'action expect))
+              (voxmacs-test--expect->target expect)
+              (when-let* ((dest (alist-get 'destination expect)))
+                (list :position (alist-get 'position expect)
+                      :destination (voxmacs-test--expect->target dest)))))))
 
 (ert-deftest voxmacs-grammar-conformance ()
   (let* ((conf (json-parse-string
@@ -67,7 +75,10 @@
                                   :object-type 'alist :array-type 'list))
         (asleep (json-parse-string (json-serialize (voxmacs-grammar-protocol-vocabulary 'asleep))
                                    :object-type 'alist :array-type 'list)))
-    (should (member "<action> [<color>] <letter>" (alist-get 'templates awake)))
+    (should (member "<action> <target>" (alist-get 'templates awake)))
+    (should (member "[<modifier>] <mark>" (alist-get 'primitive (alist-get 'rules awake))))
+    (should (alist-get 'position (alist-get 'slots awake)))
     (should (= 26 (length (alist-get 'letter (alist-get 'slots awake)))))
     (should (equal (alist-get 'templates asleep) '("voxmacs resume")))
-    (should (null (alist-get 'slots asleep)))))
+    (should (null (alist-get 'slots asleep)))
+    (should (null (alist-get 'rules asleep)))))

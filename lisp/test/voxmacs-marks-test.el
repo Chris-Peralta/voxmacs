@@ -99,6 +99,6 @@
     (should (equal (buffer-string) "(defun one (a)\n\n(defun two (b)\n  (+ b 2))\n"))
     (search-forward "+ b")
     (voxmacs-test-from-timer "take funk this")
-    (should (equal (voxmacs-test--selection) "(defun two (b)\n  (+ b 2))\n"))))
+    (should (equal (voxmacs-test--selection) "(defun two (b)\n  (+ b 2))"))))
 
 (provide 'voxmacs-marks-test)

@@ -97,19 +97,57 @@ waits its turn."
            (voxmacs--report text 'failed "no prompt to %s" key)))
         (`(:command "dictate" :formatter ,formatter :text ,words)
          (voxmacs--act text 'insert (cons formatter words)))
-        (`(:action ,action :scope ,scope . ,mark)
-         (let ((region (voxmacs--mark-region mark)))
-           (when (consp region)
-             (setq region (condition-case err
-                              (voxmacs--region (voxmacs-scopes-apply scope (cursorfree-make-target region)))
-                            (user-error (cadr err)))))
-           (cond ((stringp region) (voxmacs--report text 'failed "%s" region))
-                 ((and (= (car region) (cdr region)) (member action '("take" "chuck" "bring")))
-                  (voxmacs--report text 'failed "nothing to %s here" action))
-                 (t (voxmacs--act text (intern action)
-                                  (if (equal action "chuck")
-                                      (voxmacs-scopes-removal scope region)
-                                    region))))))))))
+        (`(:action ,action . ,spec) (voxmacs--run-action text action spec))))))
+
+(defconst voxmacs--needs-content '("take" "chuck" "bring" "move" "swap" "clone")
+  "Actions that refuse an empty target.")
+
+(defun voxmacs--run-action (text action spec)
+  "Resolve the targets in SPEC, a parsed action plist, and run ACTION."
+  (let* ((source (voxmacs--target spec))
+         (dest-spec (plist-get spec :destination))
+         (dest (and dest-spec (voxmacs--target dest-spec))))
+    (cond
+     ((stringp source) (voxmacs--report text 'failed "%s" source))
+     ((stringp dest) (voxmacs--report text 'failed "%s" dest))
+     ((and (member action voxmacs--needs-content)
+           (let ((r (cursorfree-content-region source))) (= (car r) (cdr r))))
+      (voxmacs--report text 'failed "nothing to %s here" action))
+     ((equal action "chuck")
+      (let ((region (voxmacs-scopes-removal (plist-get spec :scope) (voxmacs--region source))))
+        (voxmacs--act text 'chuck (list (cursorfree-make-target region)) region)))
+     (t (voxmacs--act text (intern action)
+                      (if dest
+                          (list source (plist-get spec :position) dest)
+                        (list source))
+                      (when (member action '("change" "move"))
+                        (voxmacs--region source)))))))
+
+(defun voxmacs--target (spec)
+  "Cursorfree target that SPEC names, or a string saying why there is none.
+A range covers SPEC through its :end."
+  (let ((start (voxmacs--primitive spec))
+        (end (and (plist-get spec :end) (voxmacs--primitive (plist-get spec :end)))))
+    (cond ((stringp start) start)
+          ((stringp end) end)
+          (end (cursorfree-past start end))
+          (t start))))
+
+(defun voxmacs--primitive (spec)
+  "Target for one end of SPEC: a hat or mark, widened by scope and modifier."
+  (let ((region (voxmacs--mark-region
+                 (if (plist-get spec :letter)
+                     (list :color (plist-get spec :color) :letter (plist-get spec :letter))
+                   (list :mark (plist-get spec :mark))))))
+    (if (stringp region)
+        region
+      (condition-case err
+          (let ((target (voxmacs-scopes-apply (plist-get spec :scope) (cursorfree-make-target region))))
+            (pcase (plist-get spec :modifier)
+              ("head" (cursorfree-line-left target))
+              ("tail" (cursorfree-line-right target))
+              (_ target)))
+        (user-error (cadr err))))))
 
 (defvar-local voxmacs--that nil
   "Markers (BEG . END) around what the last voice command acted on.")
@@ -133,10 +171,12 @@ waits its turn."
   (let ((r (cursorfree-region-content-region target)))
     (cons (marker-position (car r)) (marker-position (cdr r)))))
 
-(defun voxmacs--act (text action target)
-  (if (and (memq action '(chuck change)) (> voxmacs-flash-duration 0))
+(defun voxmacs--act (text action args &optional flash)
+  "Run ACTION on ARGS as one voice command, after highlighting FLASH.
+FLASH is a region (BEG . END) about to be removed, or nil."
+  (if (and flash (> voxmacs-flash-duration 0))
       (let ((buffer (current-buffer))
-            (ov (make-overlay (car target) (cdr target))))
+            (ov (make-overlay (car flash) (cdr flash))))
         (overlay-put ov 'face 'voxmacs-flash)
         (setq voxmacs--busy t)
         (run-at-time voxmacs-flash-duration nil
@@ -144,15 +184,14 @@ waits its turn."
                        (unwind-protect
                            (when (buffer-live-p buffer)
                              (with-current-buffer buffer
-                               (let ((target (cons (overlay-start ov) (overlay-end ov))))
-                                 (delete-overlay ov)
-                                 (voxmacs--record text action target))))
+                               (delete-overlay ov)
+                               (voxmacs--record text action args)))
                          (setq voxmacs--busy nil)
                          (voxmacs--drain)))))
-    (voxmacs--record text action target)))
+    (voxmacs--record text action args)))
 
-(defun voxmacs--record (text action target)
-  "Run ACTION on TARGET as one undo step and remember it for voice undo."
+(defun voxmacs--record (text action args)
+  "Run ACTION on ARGS as one undo step and remember it for voice undo."
   (if (eq buffer-undo-list t)
       (voxmacs--report text 'failed "undo is disabled in this buffer")
     (let ((state (list (point) (copy-marker (mark t)) mark-active))
@@ -162,7 +201,7 @@ waits its turn."
       (unwind-protect
           (progn
             (activate-change-group group)
-            (voxmacs--do action target)
+            (voxmacs--do action args)
             (setq ok t))
         (if ok (accept-change-group group) (cancel-change-group group)))
       (undo-amalgamate-change-group group)
@@ -174,31 +213,60 @@ waits its turn."
         (setq voxmacs--tick (buffer-chars-modified-tick))
         (voxmacs--report text 'executed)))))
 
-(defun voxmacs--do (action region)
-  "Run ACTION on REGION and remember what \"that\" names afterwards.
-For `insert', REGION is (FORMATTER . WORDS) instead."
-  (if (eq action 'insert)
-      (setq voxmacs--that (voxmacs-dictate-insert (car region) (cdr region)))
-    (voxmacs--act-on-region action region)))
+(defun voxmacs--markers (region)
+  "Markers around REGION that grow with text inserted at its end."
+  (cons (copy-marker (car region)) (copy-marker (cdr region) t)))
 
-(defun voxmacs--act-on-region (action region)
-  (let ((target (cursorfree-make-target region))
-        (that (cons (copy-marker (car region)) (copy-marker (cdr region) t))))
+(defun voxmacs--do (action args)
+  "Run ACTION on ARGS and remember what \"that\" names afterwards.
+For `insert', ARGS is (FORMATTER . WORDS); otherwise it is (TARGET) or
+\(SOURCE POSITION DESTINATION) of cursorfree targets."
+  (setq voxmacs--that
+        (if (eq action 'insert)
+            (voxmacs-dictate-insert (car args) (cdr args))
+          (apply #'voxmacs--act-on action args))))
+
+(defun voxmacs--act-on (action target &optional position dest)
+  "Run ACTION on TARGET, or TARGET to DEST.  Return what \"that\" names."
+  (let ((that (voxmacs--markers (cursorfree-content-region target))))
     (pcase action
       ('take
        (cursorfree-select target)
        (activate-mark)
        (setq deactivate-mark nil))
-      ('pre (deactivate-mark) (goto-char (car region)))
-      ('post (deactivate-mark) (goto-char (cdr region)))
+      ('pre (deactivate-mark) (goto-char (car that)))
+      ('post (deactivate-mark) (goto-char (cdr that)))
       ('change (deactivate-mark) (cursorfree-change target))
       ('chuck (save-excursion (cursorfree-delete target)))
-      ('bring
-       (let ((at (if (use-region-p) (region-beginning) (point)))
-             (to (if (use-region-p) (region-end) (point))))
-         (setq that (cons (copy-marker at) (copy-marker to t)))
-         (cursorfree-bring-here target))))
-    (setq voxmacs--that that)))
+      ((or 'bring 'move)
+       (setq that (voxmacs--put target position (or dest (cursorfree-this))))
+       (when (eq action 'move)
+         (save-excursion (cursorfree-delete target))))
+      ('swap
+       (setq that (voxmacs--markers (cursorfree-content-region dest)))
+       (cursorfree-swap target dest))
+      ('clone (setq that (voxmacs--put target "after" target)))
+      ((or 'drink 'pour)
+       (deactivate-mark)
+       (if (eq action 'drink) (cursorfree-drink target) (cursorfree-pour target))
+       (when (derived-mode-p 'prog-mode) (indent-according-to-mode))
+       (setq that (voxmacs--markers (cons (point) (point))))))
+    that))
+
+(defun voxmacs--put (source position dest)
+  "Copy SOURCE to DEST, replacing it or POSITION \"after\" or \"before\" it.
+Return markers around the copy."
+  (let* ((content (cursorfree-get source))
+         (dest-region (cursorfree-content-region dest))
+         (at (copy-marker (if (equal position "after") (cdr dest-region) (car dest-region))))
+         (end (copy-marker at t)))
+    (pcase position
+      ("after" (cursorfree-put-after dest content))
+      ("before" (cursorfree-put-before dest content))
+      (_ (cursorfree-put dest content)))
+    (if (equal position "after")
+        (cons (copy-marker (- end (length content))) end)
+      (cons at (copy-marker (+ at (length content)) t)))))
 
 (defun voxmacs--nope (text)
   (cond

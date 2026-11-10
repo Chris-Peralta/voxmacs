@@ -1,17 +1,33 @@
 package grammar
 
-// Command is the semantic reading of a matched phrase, shared with the Elisp parser.
-type Command struct {
-	Command   string `json:"command,omitempty"`
-	Action    string `json:"action,omitempty"`
-	Scope     string `json:"scope,omitempty"`
-	Color     string `json:"color,omitempty"`
-	Letter    string `json:"letter,omitempty"`
-	Mark      string `json:"mark,omitempty"`
-	Name      string `json:"name,omitempty"`
-	Formatter string `json:"formatter,omitempty"`
-	Text      string `json:"text,omitempty"`
+// Target is what an action acts on: a hat (color and letter) or a mark,
+// optionally widened to a scope and by a modifier such as "head". A range
+// ("air past bomb") runs from the target through End.
+type Target struct {
+	Modifier string  `json:"modifier,omitempty"`
+	Scope    string  `json:"scope,omitempty"`
+	Color    string  `json:"color,omitempty"`
+	Letter   string  `json:"letter,omitempty"`
+	Mark     string  `json:"mark,omitempty"`
+	End      *Target `json:"end,omitempty"`
 }
+
+// Command is the semantic reading of a matched phrase, shared with the
+// Elisp parser. An action's first target is inline; a second one, as in
+// "bring air after bomb", is the Destination.
+type Command struct {
+	Command string `json:"command,omitempty"`
+	Action  string `json:"action,omitempty"`
+	Target
+	Position    string  `json:"position,omitempty"`
+	Destination *Target `json:"destination,omitempty"`
+	Name        string  `json:"name,omitempty"`
+	Formatter   string  `json:"formatter,omitempty"`
+	Text        string  `json:"text,omitempty"`
+}
+
+// actionSlots name the action word of a template that takes targets.
+var actionSlots = []string{"action", "transfer", "exchange"}
 
 // Parser reads a phrase in one vocabulary into a Command.
 type Parser struct {
@@ -21,8 +37,7 @@ type Parser struct {
 }
 
 func NewParser(f *File, vocabulary, wake string) (*Parser, error) {
-	slots, templates := f.Vocabulary(vocabulary, wake)
-	m, err := NewMatcher(slots, templates)
+	m, err := NewMatcher(f.Vocabulary(vocabulary, wake))
 	if err != nil {
 		return nil, err
 	}
@@ -36,17 +51,10 @@ func (p *Parser) Parse(text string) (Command, bool) {
 	if !ok {
 		return Command{}, false
 	}
-	if action, ok := m.Slots["action"]; ok {
-		cmd := Command{Action: action, Scope: m.Slots["scope"]}
-		if letter, ok := m.Slots["letter"]; ok {
-			cmd.Color, cmd.Letter = m.Slots["color"], letter
-			if cmd.Color == "" {
-				cmd.Color = "default"
-			}
-		} else if cmd.Mark = m.Slots["mark"]; cmd.Mark == "" {
-			cmd.Mark = "this"
+	for _, slot := range actionSlots {
+		if action, ok := m.Slots[slot]; ok {
+			return actionCommand(action, m.Bindings), true
 		}
-		return cmd, true
 	}
 	if text, ok := m.Slots[FreeSlot]; ok {
 		return Command{Command: "dictate", Formatter: m.Slots["formatter"], Text: text}, true
@@ -63,4 +71,70 @@ func (p *Parser) Parse(text string) (Command, bool) {
 		}
 	}
 	return Command{}, false
+}
+
+func actionCommand(action string, bs []Binding) Command {
+	cmd := Command{Action: action}
+	var targets []Target
+	for _, b := range bs {
+		switch b.Name {
+		case "target":
+			targets = append(targets, target(b.Sub))
+		case "position":
+			cmd.Position = b.Value
+		}
+	}
+	cmd.Target = targets[0]
+	if len(targets) > 1 {
+		cmd.Destination = &targets[1]
+	}
+	return cmd
+}
+
+// target reads a target rule's bindings: one primitive, or two around
+// "past", the first defaulting to "this".
+func target(bs []Binding) Target {
+	var ends []Target
+	ranged := false
+	for _, b := range bs {
+		switch b.Name {
+		case "primitive":
+			ends = append(ends, primitive(b.Sub))
+		case "range":
+			ranged = true
+			if len(ends) == 0 {
+				ends = append(ends, Target{Mark: "this"})
+			}
+		}
+	}
+	t := ends[0]
+	if ranged {
+		t.End = &ends[1]
+	}
+	return t
+}
+
+func primitive(bs []Binding) Target {
+	var t Target
+	for _, b := range bs {
+		switch b.Name {
+		case "modifier":
+			t.Modifier = b.Value
+		case "scope":
+			t.Scope = b.Value
+		case "color":
+			t.Color = b.Value
+		case "letter":
+			t.Letter = b.Value
+		case "mark":
+			t.Mark = b.Value
+		}
+	}
+	switch {
+	case t.Letter != "" && t.Color == "":
+		t.Color = "default"
+	case t.Letter == "" && t.Mark == "":
+		t.Mark = "this"
+	}
+	return t
 }

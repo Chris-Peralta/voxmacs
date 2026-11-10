@@ -89,7 +89,7 @@
 (defun voxmacs-grammar-normalize (text)
   (string-join (split-string (downcase text)) " "))
 
-;;;; Template expansion
+;;;; Templates
 
 (defun voxmacs-grammar--tokenize (template)
   (split-string (replace-regexp-in-string "\\([][]\\)" " \\1 " (downcase template))))
@@ -111,98 +111,145 @@
          (t (push (list :word tok) nodes)))))
     (cons (nreverse nodes) tokens)))
 
-(defun voxmacs-grammar--expand (nodes slots)
-  "Expand NODES into a list of (WORDS . BINDINGS)."
-  (let ((out (list (cons nil nil))))
-    (dolist (node nodes out)
-      (let ((alts (pcase node
-                    (`(:optional ,inner)
-                     (cons (cons nil nil) (voxmacs-grammar--expand inner slots)))
-                    (`(:slot ,name)
-                     (mapcar (lambda (w) (cons (list w) (list (cons name w))))
-                             (alist-get name slots nil nil #'equal)))
-                    (`(:word ,w) (list (cons (list w) nil))))))
-        (setq out (mapcan (lambda (a)
-                            (mapcar (lambda (b)
-                                      (cons (append (car a) (car b))
-                                            (append (cdr a) (cdr b))))
-                                    alts))
-                          out))))))
+(defun voxmacs-grammar--parse-template (template)
+  (pcase-let ((`(,nodes . ,rest) (voxmacs-grammar--parse-seq (voxmacs-grammar--tokenize template))))
+    (when rest (error "Unexpected %S in template %S" (car rest) template))
+    nodes))
 
-(defun voxmacs-grammar-phrases (slots templates)
-  "Hash table from each phrase TEMPLATES can produce to its slot bindings.
-A template ending in <text> adds its phrases as (:free . PHRASE) keys:
-any words may follow them."
-  (let ((table (make-hash-table :test #'equal)))
-    (dolist (tm templates table)
-      (pcase-let ((`(,nodes . ,rest) (voxmacs-grammar--parse-seq (voxmacs-grammar--tokenize tm))))
-        (when rest (error "Unexpected %S in template %S" (car rest) tm))
-        (let ((free (equal (car (last nodes)) '(:slot "text"))))
-          (dolist (e (voxmacs-grammar--expand (if free (butlast nodes) nodes) slots))
-            (let ((phrase (string-join (car e) " ")))
-              (puthash (if free (cons :free phrase) phrase) (cdr e) table))))))))
+(defun voxmacs-grammar-rules (vocabulary)
+  "Rules of VOCABULARY as an alist of (NAME-STRING . ALTERNATIVES)."
+  (mapcar (lambda (r) (cons (symbol-name (car r)) (cdr r)))
+          (alist-get vocabulary (voxmacs-grammar--get 'rules))))
 
-(defun voxmacs-grammar--lookup (text table)
-  "Slot bindings for TEXT in TABLE, with free words bound to \"text\", or `none'."
-  (let ((bindings (gethash text table 'none))
-        (words (split-string text)))
-    (cl-loop for i downfrom (1- (length words)) above 0
-             while (eq bindings 'none)
-             do (let ((prefix (gethash (cons :free (string-join (seq-take words i) " ")) table 'none)))
-                  (unless (eq prefix 'none)
-                    (setq bindings (cons (cons "text" (string-join (nthcdr i words) " ")) prefix)))))
-    bindings))
+(defun voxmacs-grammar--compile (vocabulary)
+  "Parsed templates, rules and slots of VOCABULARY, as a plist."
+  (list :templates (mapcar #'voxmacs-grammar--parse-template (voxmacs-grammar-templates vocabulary))
+        :rules (mapcar (lambda (r) (cons (car r) (mapcar #'voxmacs-grammar--parse-template (cdr r))))
+                       (voxmacs-grammar-rules vocabulary))
+        :slots (mapcar (lambda (s) (cons (car s) (mapcar #'split-string (cdr s))))
+                       (voxmacs-grammar-slots))))
 
-(defvar voxmacs-grammar--phrase-cache nil)
+(defvar voxmacs-grammar--compiled-cache nil)
 
-(defun voxmacs-grammar--table (vocabulary)
+(defun voxmacs-grammar--compiled (vocabulary)
   (voxmacs-grammar-vocabulary)
   (let ((key (list (car voxmacs-grammar--cache) vocabulary (voxmacs-grammar-wake-phrase)
                    voxmacs-grammar--runtime-tick)))
-    (or (cdr (assoc key voxmacs-grammar--phrase-cache))
-        (let ((table (voxmacs-grammar-phrases (voxmacs-grammar-slots)
-                                              (voxmacs-grammar-templates vocabulary))))
-          (setq voxmacs-grammar--phrase-cache
-                (cons (cons key table) (seq-take voxmacs-grammar--phrase-cache 7)))
-          table))))
+    (or (cdr (assoc key voxmacs-grammar--compiled-cache))
+        (let ((g (voxmacs-grammar--compile vocabulary)))
+          (setq voxmacs-grammar--compiled-cache
+                (cons (cons key g) (seq-take voxmacs-grammar--compiled-cache 7)))
+          g))))
+
+(defun voxmacs-grammar--match (g nodes words bindings k)
+  "Call K with (REST BINDINGS) for every way NODES match a prefix of WORDS.
+BINDINGS are newest first; a rule binds (NAME . SUB-BINDINGS) in order."
+  (if (null nodes)
+      (funcall k words bindings)
+    (let ((next (lambda (rest bs) (voxmacs-grammar--match g (cdr nodes) rest bs k))))
+      (pcase (car nodes)
+        (`(:optional ,inner)
+         (voxmacs-grammar--match g inner words bindings next)
+         (funcall next words bindings))
+        ('(:slot "text")
+         (when words
+           (funcall k nil (cons (cons "text" (string-join words " ")) bindings))))
+        (`(:slot ,name)
+         (if-let* ((alts (cdr (assoc name (plist-get g :rules)))))
+             (dolist (alt alts)
+               (voxmacs-grammar--match
+                g alt words nil
+                (lambda (rest sub) (funcall next rest (cons (cons name (reverse sub)) bindings)))))
+           (dolist (entry (cdr (assoc name (plist-get g :slots))))
+             (let ((n (length entry)))
+               (when (and (> n 0) (equal (seq-take words n) entry))
+                 (funcall next (nthcdr n words) (cons (cons name (string-join entry " ")) bindings)))))))
+        (`(:word ,w)
+         (when (equal (car words) w)
+           (funcall next (cdr words) bindings)))))))
+
+(defun voxmacs-grammar--bindings (text vocabulary)
+  "Bindings of the best full parse of TEXT, in order, or `none'.
+A parse without free words beats one with them, and among those the
+one with the fewest free words wins."
+  (let ((g (voxmacs-grammar--compiled vocabulary))
+        (words (split-string text))
+        (best 'none) best-free)
+    (catch 'exact
+      (dolist (tm (plist-get g :templates))
+        (voxmacs-grammar--match
+         g tm words nil
+         (lambda (rest bs)
+           (unless rest
+             (let ((free (if (equal (caar bs) "text") (length (split-string (cdar bs))) 0)))
+               (when (or (eq best 'none) (< free best-free))
+                 (setq best (reverse bs) best-free free))))))
+        (when (eql best-free 0) (throw 'exact nil))))
+    best))
 
 ;;;; Parsing
 
+(defun voxmacs-grammar--primitive (bindings)
+  "Target plist from a primitive rule's BINDINGS."
+  (let ((get (lambda (k) (cdr (assoc k bindings)))))
+    (append (list :scope (funcall get "scope"))
+            (if (funcall get "letter")
+                (list :color (or (funcall get "color") "default") :letter (funcall get "letter"))
+              (list :mark (or (funcall get "mark") "this")))
+            (when-let* ((m (funcall get "modifier"))) (list :modifier m)))))
+
+(defun voxmacs-grammar--target (bindings)
+  "Target plist from a target rule's BINDINGS: a primitive, with :end
+the primitive after \"past\" for a range."
+  (let ((ends (mapcar (lambda (b) (voxmacs-grammar--primitive (cdr b)))
+                      (seq-filter (lambda (b) (equal (car b) "primitive")) bindings))))
+    (cond
+     ((not (assoc "range" bindings)) (car ends))
+     ((cdr ends) (append (car ends) (list :end (cadr ends))))
+     (t (list :scope nil :mark "this" :end (car ends))))))
+
+(defconst voxmacs-grammar--action-slots '("action" "transfer" "exchange"))
+
 (defun voxmacs-grammar-parse (text vocabulary)
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
-The result is (:action A :scope S :color C :letter L) for a hat, or
+An action is (:action A :scope S :color C :letter L) for a hat, or
 (:action A :scope S :mark M) for \"this\" or \"that\", with S nil when
-no scope was spoken; (:command \"dictate\" :formatter F :text WORDS) for
-dictation; (:command \"run\" :name SPOKEN) for an Emacs
-command, or (:command NAME) for the other commands, such as \"undo\"."
+no scope was spoken.  A second target follows as :position P
+:destination TARGET, with P nil for \"swap\".  Dictation is
+(:command \"dictate\" :formatter F :text WORDS); an Emacs command
+\(:command \"run\" :name SPOKEN); the other commands (:command NAME),
+such as \"undo\"."
   (let* ((text (voxmacs-grammar-normalize text))
-         (bindings (voxmacs-grammar--lookup text (voxmacs-grammar--table vocabulary))))
+         (bindings (voxmacs-grammar--bindings text vocabulary))
+         (get (lambda (k) (cdr (assoc k bindings)))))
     (cond
      ((eq bindings 'none) nil)
-     ((assoc "action" bindings)
-      (append (list :action (cdr (assoc "action" bindings))
-                    :scope (cdr (assoc "scope" bindings)))
-              (if (assoc "letter" bindings)
-                  (list :color (or (cdr (assoc "color" bindings)) "default")
-                        :letter (cdr (assoc "letter" bindings)))
-                (list :mark (or (cdr (assoc "mark" bindings)) "this")))))
-     ((assoc "text" bindings)
-      (list :command "dictate" :formatter (cdr (assoc "formatter" bindings))
-            :text (cdr (assoc "text" bindings))))
-     ((assoc "emacs" bindings) (list :command "run" :name (cdr (assoc "emacs" bindings))))
+     ((seq-some (lambda (b) (member (car b) voxmacs-grammar--action-slots)) bindings)
+      (let ((targets (mapcar #'cdr (seq-filter (lambda (b) (equal (car b) "target")) bindings))))
+        (append (list :action (cdr (seq-find (lambda (b) (member (car b) voxmacs-grammar--action-slots))
+                                             bindings)))
+                (voxmacs-grammar--target (car targets))
+                (when (cdr targets)
+                  (list :position (funcall get "position")
+                        :destination (voxmacs-grammar--target (cadr targets)))))))
+     ((funcall get "text")
+      (list :command "dictate" :formatter (funcall get "formatter") :text (funcall get "text")))
+     ((funcall get "emacs") (list :command "run" :name (funcall get "emacs")))
      ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
      (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))
           (list :command (symbol-name (car cmd))))))))
 
 (defun voxmacs-grammar-protocol-vocabulary (vocabulary)
   "Grammar object for a `set_vocabulary' message for VOCABULARY."
-  (let ((templates (voxmacs-grammar-templates vocabulary)))
-    `((slots . ,(let ((used (seq-filter (lambda (s)
-                                          (seq-some (lambda (tm) (string-search (format "<%s>" (car s)) tm))
-                                                    templates))
-                                        (voxmacs-grammar-slots))))
-                  (or (mapcar (lambda (s) (cons (intern (car s)) (vconcat (cdr s)))) used)
-                      (make-hash-table))))
+  (let* ((templates (voxmacs-grammar-templates vocabulary))
+         (rules (voxmacs-grammar-rules vocabulary))
+         (text (string-join (append templates (mapcan (lambda (r) (copy-sequence (cdr r))) rules)) " "))
+         (used (seq-filter (lambda (s) (string-search (format "<%s>" (car s)) text))
+                           (voxmacs-grammar-slots))))
+    `((slots . ,(or (mapcar (lambda (s) (cons (intern (car s)) (vconcat (cdr s)))) used)
+                    (make-hash-table)))
+      ,@(when rules
+          `((rules . ,(mapcar (lambda (r) (cons (intern (car r)) (vconcat (cdr r)))) rules))))
       (templates . ,(vconcat templates)))))
 
 (provide 'voxmacs-grammar)

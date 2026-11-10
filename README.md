@@ -4,7 +4,8 @@ Emacs native voice editing and dictation based on [Cursorless](https://www.curso
 [Talon](https://talonvoice.com/) with the engines running in Go.
 
 Hats come from [hatty.el](https://github.com/ErikPrantare/hatty.el);
-actions from [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el).
+actions from [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el);
+several cursors from [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el).
 `M-x voxmacs-tutorial` to get started.
 
 Status: prototype, Linux only.
@@ -79,7 +80,8 @@ tools/check.sh                   # go vet/test, ERT, regression, end to end
 
 - [Emacs](https://www.gnu.org/software/emacs/) 29+, for built-in tree-sitter.
 - [hatty.el](https://github.com/ErikPrantare/hatty.el): allocates and draws the hats.
-- [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el) (cursorfree-core only): the take, chuck and bring actions.
+- [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el) (cursorfree-core only): the editing actions, such as take, chuck, bring, move and swap.
+- [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el): a cursor per target for lists and "every", as in "take air and bomb".
 - [Sherpa-ONNX Go bindings](https://github.com/k2-fsa/sherpa-onnx-go) (Apache-2.0):
   the recognizer, keyword spotter, VAD and the TTS used to make test audio.
 - [malgo](https://github.com/gen2brain/malgo): microphone capture through

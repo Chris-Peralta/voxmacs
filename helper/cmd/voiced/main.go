@@ -173,7 +173,7 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 			case "shutdown":
 				return 0
 			case "set_vocabulary":
-				err := rec.SetVocabulary(recognizer.Vocabulary{Seq: m.Seq, Name: m.Name, Slots: m.Grammar.Slots, Templates: m.Grammar.Templates})
+				err := rec.SetVocabulary(recognizer.Vocabulary{Seq: m.Seq, Name: m.Name, Grammar: m.Grammar})
 				if err != nil {
 					out.Send(protocol.Out{Type: "error", Code: "bad_vocabulary", Seq: protocol.Int(m.Seq), Message: err.Error()})
 					continue

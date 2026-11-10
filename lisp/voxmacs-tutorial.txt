@@ -83,6 +83,39 @@ Only hats in the current buffer count; a word in another window cannot
 be named yet.
 
 
+* TWO TARGETS
+=============
+
+        one three two
+        apple banana
+
+>> Say "swap", the hat of "three", "with", and the hat of "two".
+
+   Expect: the line reads "one two three".
+
+>> Say "bring", the hat of "one", "after", and the hat of "three".
+
+   Expect: "one two three one".  "before" puts the copy in front of the
+   second word instead, and "to" replaces the second word with it.
+
+>> Say "move", the hat of "apple", "after", and the hat of "banana".
+
+   Expect: "banana apple": move is bring that also removes the original.
+
+>> Say "clone" and the hat of "apple".
+
+   Expect: "banana apple apple".
+
+>> Say "pour" and the hat of "banana".
+
+   Expect: an empty line opens below "banana apple apple" with the
+   cursor on it.  "drink" opens one above instead.
+
+In code, the separator follows the scope: "clone line ..." copies the
+line onto a new line below, "bring funk ... after funk ..." leaves a
+blank line between the functions.
+
+
 * PRE, POST AND CHANGE
 ======================
 
@@ -280,6 +313,12 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   take [color] <letter>             select a word
   chuck [color] <letter>            delete a word
   bring [color] <letter>            copy a word to point
+  bring <target> to / after /       copy a word over, after or before
+    before <target>                 another
+  move <target> [to ... <target>]   the same, removing the original
+  swap <target> with <target>       exchange two words
+  clone <target>                    copy a word after itself
+  drink / pour <target>             open a line above / below a word
   pre / post [color] <letter>       put the cursor before / after a word
   change [color] <letter>           delete a word, leaving the cursor there
   <action> this / that              the selection or word at the cursor /

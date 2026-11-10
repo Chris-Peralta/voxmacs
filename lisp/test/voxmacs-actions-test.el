@@ -100,3 +100,75 @@
       (should (equal (buffer-string) "beta\n"))
       (let ((last-command nil)) (undo))
       (should (equal (buffer-string) "beta gamma\n")))))
+
+(ert-deftest voxmacs-bring-to-a-destination ()
+  (dolist (c '(("bring air after gust" "alpha beta gamma alpha\n")
+               ("bring gust before air" "gamma alpha beta gamma\n")
+               ("bring air to blue bomb" "alpha alpha gamma\n")))
+    (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+      (voxmacs-test-from-timer (car c))
+      (should (equal (list (car c) (buffer-string)) c))
+      (should (= (point) (point-max))))))
+
+(ert-deftest voxmacs-move-removes-the-source ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "move air after gust")
+    (should (equal (buffer-string) "beta gamma alpha\n"))
+    (voxmacs-test-from-timer "scratch that")
+    (should (equal (buffer-string) voxmacs-test--text))))
+
+(ert-deftest voxmacs-move-without-destination-goes-to-point ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "move air")
+    (should (equal (buffer-string) "beta gamma\nalpha"))))
+
+(ert-deftest voxmacs-swap-exchanges-two-targets ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "swap air with gust")
+    (should (equal (buffer-string) "gamma beta alpha\n"))))
+
+(ert-deftest voxmacs-clone-copies-after-itself ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "clone blue bomb")
+    (should (equal (buffer-string) "alpha beta beta gamma\n"))))
+
+(ert-deftest voxmacs-that-is-the-copy-a-bring-made ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "bring air after gust" "chuck that")
+    (should (equal (buffer-string) voxmacs-test--text))))
+
+(ert-deftest voxmacs-drink-and-pour-open-a-line ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "drink gust")
+    (should (equal (buffer-string) "\nalpha beta gamma\n"))
+    (should (= (point) 1)))
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (goto-char 1)
+    (voxmacs-test-from-timer "pour air")
+    (should (equal (buffer-string) "alpha beta gamma\n\n"))
+    (should (= (line-number-at-pos) 2))))
+
+(ert-deftest voxmacs-missing-destination-changes-nothing ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "bring air after pink gust" "swap air with that")
+    (should (equal (buffer-string) voxmacs-test--text))))
+
+(ert-deftest voxmacs-ranges-and-line-ends ()
+  (dolist (c '(("chuck air past blue bomb" "gamma\n")
+               ("chuck tail blue bomb" "alpha\n")
+               ("bring air past blue bomb after gust" "alpha beta gamma alpha beta\n")))
+    (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+      (voxmacs-test-from-timer (car c))
+      (should (equal (list (car c) (buffer-string)) c)))))
+
+(ert-deftest voxmacs-head-runs-from-the-line-start ()
+  (voxmacs-test-with-buffer "one\n  alpha beta gamma\n" '(("blue" ?b (2 . 8)))
+    (voxmacs-test-from-timer "chuck head blue bomb")
+    (should (equal (buffer-string) "one\n  gamma\n"))))
+
+(ert-deftest voxmacs-past-alone-starts-at-point ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (transient-mark-mode 1)
+    (goto-char 1)
+    (voxmacs-test-from-timer "take past blue bomb")
+    (should (equal (buffer-substring (region-beginning) (region-end)) "alpha beta"))))
