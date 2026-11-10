@@ -79,8 +79,10 @@ Hats move whenever text changes: read them again before each command.
    Expect: "green" is copied to point, giving "My favorite color:green".
    The original "green" stays where it was.
 
-Only hats in the current buffer count; a word in another window cannot
-be named yet.
+Hats in other windows count too: "bring" and a hat there copies that
+word here.  Edits happen where the hat is, without leaving this window;
+actions that place the cursor, like "take" and "change", move you to
+the hat's window.
 
 
 * TWO TARGETS

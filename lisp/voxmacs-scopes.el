@@ -78,6 +78,10 @@ separated by SEPARATION: `line', `paragraph' or `list'."
 (defun voxmacs-scopes-apply (scope target)
   "Widen cursorfree TARGET to SCOPE, a scope word or nil.
 Signal `user-error' when the scope does not apply here."
+  (with-current-buffer (cursorfree-buffer target)
+    (voxmacs-scopes--apply scope target)))
+
+(defun voxmacs-scopes--apply (scope target)
   (pcase scope
     ('nil target)
     ("line" (cursorfree-line target))
@@ -100,19 +104,23 @@ Signal `user-error' when the scope does not apply here."
     (_ (error "Unknown scope %S" scope))))
 
 (defun voxmacs-scopes-removal (scope region)
-  "REGION, a (START . END) cons, widened to what deleting SCOPE removes.
+  "REGION, markers (START . END), widened to what deleting SCOPE removes.
 An argument takes one neighboring comma with it: the one before, or
 for a first argument the one after."
   (if (not (equal scope "arg"))
       region
-    (save-excursion
-      (goto-char (car region))
-      (if (looking-back "[ \t]*,[ \t]*" (line-beginning-position))
-          (cons (match-beginning 0) (cdr region))
-        (goto-char (cdr region))
-        (if (looking-at "[ \t]*,[ \t]*")
-            (cons (car region) (match-end 0))
-          region)))))
+    (with-current-buffer (marker-buffer (car region))
+      (voxmacs-scopes--arg-removal region))))
+
+(defun voxmacs-scopes--arg-removal (region)
+  (save-excursion
+    (goto-char (car region))
+    (if (looking-back "[ \t]*,[ \t]*" (line-beginning-position))
+        (cons (copy-marker (match-beginning 0)) (cdr region))
+      (goto-char (cdr region))
+      (if (looking-at "[ \t]*,[ \t]*")
+          (cons (car region) (copy-marker (match-end 0)))
+        region))))
 
 ;;;; Every
 
@@ -121,6 +129,10 @@ for a first argument the one after."
 that holds SCOPE around TARGET: the argument list for arg, the
 enclosing block for statement, the paragraph for line, and the buffer
 for block and funk.  Signal `user-error' when there are none."
+  (with-current-buffer (cursorfree-buffer target)
+    (voxmacs-scopes--every scope target within)))
+
+(defun voxmacs-scopes--every (scope target within)
   (let* ((region (cursorfree-region-content-region target))
          (region (if within
                      (cons (marker-position (car region)) (marker-position (cdr region)))

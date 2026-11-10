@@ -18,9 +18,17 @@ HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
                  (voxmacs-flash-duration 0)
                  (voxmacs-state 'awake)
                  (voxmacs--queue nil)
-                 (voxmacs--busy nil))
+                 (voxmacs--busy nil)
+                 (voxmacs--history nil)
+                 (voxmacs--that nil))
              ,@body))
        (kill-buffer buf))))
+
+(defun voxmacs-test-region (region)
+  "REGION, markers, as (BUFFER-NAME BEG . END)."
+  (when region
+    (cons (buffer-name (marker-buffer (car region)))
+          (cons (marker-position (car region)) (marker-position (cdr region))))))
 
 (defun voxmacs-test-from-timer (&rest commands)
   "Run COMMANDS through `voxmacs-execute' from timers, as a process filter would."

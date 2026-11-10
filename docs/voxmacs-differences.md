@@ -40,9 +40,8 @@ any new commands have been chosen to limit mishearings and performance.
 
 | | Cursorless / Talon | voxmacs |
 |---|---|---|
-| scratch that | undoes the last thing you dictated | undoes the last voice command, and won't do anything if you've typed in the buffer since |
+| scratch that | undoes the last thing you dictated | undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since |
 | dictation | has a dictation mode | no dictation mode, say a formatter first ("say hello world") |
-| hats | any visible editor | only the selected window, for now |
 | code scopes like "funk" | any language with a parser | only in `prog-mode` buffers, for now |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 

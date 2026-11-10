@@ -4,9 +4,11 @@
 
 ;;; Commentary:
 
-;; Runs parsed commands against the selected window's buffer.  Commands
-;; may arrive from a process filter, outside the command loop, so undo
-;; boundaries, voice undo and the region are handled explicitly.
+;; Runs parsed commands from the selected window's buffer.  Targets may
+;; be in any visible window: edits happen there without moving focus,
+;; while actions that place the cursor select the target's window.
+;; Commands may arrive from a process filter, outside the command loop,
+;; so undo boundaries, voice undo and the region are handled explicitly.
 
 ;;; Code:
 
@@ -45,9 +47,13 @@ nil picks `code' in programming modes and `awake' elsewhere.")
   "Functions called with (TEXT RESULT) after each command is handled.
 RESULT is `executed', `ignored', `rejected' or `failed'.")
 
-(defvar-local voxmacs--history nil
-  "Voice commands that can be undone, newest first.
-Each entry is (UNDO-ENTRIES POINT MARK MARK-ACTIVE).")
+(defvar voxmacs--history nil
+  "Voice commands that can be undone, newest first, in every buffer.
+Each entry is (WINDOW . CHANGES): the window selected before the
+command, and for each buffer it touched (BUFFER UNDO-ENTRIES POINT MARK
+MARK-ACTIVE BUFFER-WINDOW).")
+
+(defconst voxmacs--history-length 100)
 
 (defvar-local voxmacs--tick nil
   "`buffer-chars-modified-tick' after the last voice edit or voice undo.")
@@ -103,6 +109,9 @@ waits its turn."
 (defconst voxmacs--needs-content '("take" "chuck" "bring" "move" "swap" "clone")
   "Actions that refuse an empty target.")
 
+(defconst voxmacs--cursor-actions '("take" "front" "post" "change" "drink" "pour")
+  "Actions that leave cursors on their targets, in the targets' window.")
+
 (defun voxmacs--run-action (text action spec)
   "Resolve the targets in SPEC, a parsed action plist, and run ACTION."
   (let* ((source (voxmacs--pieces spec))
@@ -115,6 +124,9 @@ waits its turn."
      ((and (member action voxmacs--needs-content)
            (seq-some (lambda (tg) (let ((r (voxmacs--region tg))) (= (car r) (cdr r)))) targets))
       (voxmacs--report text 'failed "nothing to %s here" action))
+     ((and (member action voxmacs--cursor-actions)
+           (cdr (delete-dups (mapcar #'cursorfree-buffer targets))))
+      (voxmacs--report text 'failed "cursors can't span buffers"))
      ((equal action "chuck")
       (let ((regions (voxmacs--merge
                       (mapcar (lambda (p) (voxmacs-scopes-removal (car p) (voxmacs--region (cdr p))))
@@ -128,8 +140,14 @@ waits its turn."
                         (mapcar #'voxmacs--region targets)))))))
 
 (defun voxmacs--merge (regions)
-  "REGIONS in order, joining those that overlap or have only whitespace
-between them, so that they are removed as one."
+  "REGIONS, marker pairs, in order per buffer, joining those that overlap
+or have only whitespace between them, so that they are removed as one."
+  (mapcan (lambda (buffer)
+            (with-current-buffer buffer
+              (voxmacs--merge-1 (seq-filter (lambda (r) (eq (marker-buffer (car r)) buffer)) regions))))
+          (delete-dups (mapcar (lambda (r) (marker-buffer (car r))) regions))))
+
+(defun voxmacs--merge-1 (regions)
   (let (out)
     (dolist (r (sort (copy-sequence regions) #'car-less-than-car) (nreverse out))
       (if (and out (or (<= (car r) (cdar out))
@@ -165,7 +183,11 @@ the removal of the target."
         starts
       (let ((ends (voxmacs--primitive end)))
         (when (cdr ends) (user-error "a range ends at one place"))
-        (mapcar (lambda (start) (cursorfree-past start (car ends))) starts)))))
+        (mapcar (lambda (start)
+                  (unless (eq (cursorfree-buffer start) (cursorfree-buffer (car ends)))
+                    (user-error "a range stays in one buffer"))
+                  (cursorfree-past start (car ends)))
+                starts)))))
 
 (defun voxmacs--primitive (spec)
   "Targets for one end of SPEC: a hat or mark, widened by scope and modifier."
@@ -180,18 +202,20 @@ the removal of the target."
                (list :color (plist-get spec :color) :letter (plist-get spec :letter))
              (list :mark (plist-get spec :mark))))))
 
-(defvar-local voxmacs--that nil
+(defvar voxmacs--that nil
   "Marker pairs (BEG . END) around what the last voice command acted on.")
 
 (defun voxmacs--mark-regions (mark)
-  "Regions (BEG . END) that MARK names."
+  "Marker pairs (BEG . END) for the regions MARK names."
   (pcase mark
     (`(:color ,color :letter ,letter)
      (list (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter))
                (user-error "no %s hat on %s" color letter))))
-    ('(:mark "this") (voxmacs--this-regions))
+    ('(:mark "this")
+     (mapcar (lambda (r) (cons (copy-marker (car r)) (copy-marker (cdr r)))) (voxmacs--this-regions)))
     ('(:mark "that")
-     (or (mapcar (lambda (m) (cons (marker-position (car m)) (marker-position (cdr m)))) voxmacs--that)
+     (or (mapcan (lambda (m) (when (marker-buffer (car m)) (list (cons (copy-marker (car m)) (copy-marker (cdr m))))))
+                 voxmacs--that)
          (user-error "nothing to call that yet")))))
 
 (defun voxmacs--this-regions ()
@@ -213,15 +237,15 @@ the removal of the target."
 
 (defun voxmacs--region (target)
   (let ((r (cursorfree-region-content-region target)))
-    (cons (marker-position (car r)) (marker-position (cdr r)))))
+    (cons (copy-marker (car r)) (copy-marker (cdr r)))))
 
 (defun voxmacs--act (text action args &optional flash)
   "Run ACTION on ARGS as one voice command, after highlighting FLASH.
-FLASH is a list of regions (BEG . END) about to be removed."
+FLASH is a list of marker pairs (BEG . END) about to be removed."
   (if (and flash (> voxmacs-flash-duration 0))
       (let ((buffer (current-buffer))
             (overlays (mapcar (lambda (r)
-                                (let ((ov (make-overlay (car r) (cdr r))))
+                                (let ((ov (make-overlay (car r) (cdr r) (marker-buffer (car r)))))
                                   (overlay-put ov 'face 'voxmacs-flash)
                                   ov))
                               flash)))
@@ -238,27 +262,47 @@ FLASH is a list of regions (BEG . END) about to be removed."
     (voxmacs--record text action args)))
 
 (defun voxmacs--record (text action args)
-  "Run ACTION on ARGS as one undo step and remember it for voice undo."
-  (if (eq buffer-undo-list t)
-      (voxmacs--report text 'failed "undo is disabled in this buffer")
-    (let ((state (list (point) (copy-marker (mark t)) mark-active))
-          (group (progn (undo-boundary) (prepare-change-group)))
-          (head buffer-undo-list)
-          (ok nil))
-      (unwind-protect
-          (progn
-            (activate-change-group group)
-            (voxmacs--do action args)
-            (setq ok t))
-        (if ok (accept-change-group group) (cancel-change-group group)))
-      (undo-amalgamate-change-group group)
-      (let ((entries (cl-loop for tail on buffer-undo-list
-                              until (eq tail head)
-                              when (car tail) collect (car tail))))
-        (undo-boundary)
-        (push (cons entries state) voxmacs--history)
-        (setq voxmacs--tick (buffer-chars-modified-tick))
+  "Run ACTION on ARGS as one undo step in each buffer it touches, and
+remember it for voice undo."
+  (let ((buffers (delete-dups
+                  (cons (current-buffer)
+                        (unless (eq action 'insert)
+                          (mapcar #'cursorfree-buffer (append (car args) (nth 2 args))))))))
+    (if-let* ((off (seq-find (lambda (b) (eq (buffer-local-value 'buffer-undo-list b) t)) buffers)))
+        (voxmacs--report text 'failed "undo is disabled in %s" (buffer-name off))
+      (let* ((window (selected-window))
+             (states (mapcar #'voxmacs--cursor-state buffers))
+             (group (mapcan (lambda (b) (with-current-buffer b (undo-boundary) (prepare-change-group)))
+                            buffers))
+             (heads (mapcar (lambda (b) (buffer-local-value 'buffer-undo-list b)) buffers))
+             (ok nil))
+        (unwind-protect
+            (progn
+              (activate-change-group group)
+              (voxmacs--do action args)
+              (setq ok t))
+          (if ok (accept-change-group group) (cancel-change-group group)))
+        (undo-amalgamate-change-group group)
+        (push (cons window
+                    (cl-mapcar (lambda (buffer head state)
+                                 (with-current-buffer buffer
+                                   (prog1 (cons buffer (cons (cl-loop for tail on buffer-undo-list
+                                                                      until (eq tail head)
+                                                                      when (car tail) collect (car tail))
+                                                             state))
+                                     (undo-boundary)
+                                     (setq voxmacs--tick (buffer-chars-modified-tick)))))
+                               buffers heads states))
+              voxmacs--history)
+        (when (nthcdr voxmacs--history-length voxmacs--history)
+          (setcdr (nthcdr (1- voxmacs--history-length) voxmacs--history) nil))
         (voxmacs--report text 'executed)))))
+
+(defun voxmacs--cursor-state (buffer)
+  "(POINT MARK MARK-ACTIVE WINDOW) of BUFFER, POINT as its window shows it."
+  (with-current-buffer buffer
+    (let ((window (get-buffer-window buffer)))
+      (list (if window (window-point window) (point)) (copy-marker (mark t)) mark-active window))))
 
 (defun voxmacs--markers (region)
   "Markers around REGION that grow with text inserted at its end."
@@ -282,9 +326,10 @@ For `insert', ARGS is (FORMATTER . WORDS); otherwise it is (SOURCES) or
 Return markers around each region \"that\" names afterwards."
   (let ((target (voxmacs--parallel sources))
         (that (mapcar (lambda (s) (voxmacs--markers (voxmacs--region s))) sources)))
-    (when (and (memq action '(take front post change drink pour))
-               (bound-and-true-p multiple-cursors-mode))
-      (multiple-cursors-mode 0))
+    (when (member (symbol-name action) voxmacs--cursor-actions)
+      (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0))
+      (voxmacs--focus (cursorfree-buffer (car sources)))
+      (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0)))
     (pcase action
       ('take
        (cursorfree-select target)
@@ -315,6 +360,14 @@ Return markers around each region \"that\" names afterwards."
        (setq that (list (voxmacs--markers (cons (point) (point)))))))
     that))
 
+(defun voxmacs--focus (buffer)
+  "Select a window showing BUFFER and make it current."
+  (unless (eq buffer (window-buffer))
+    (if-let* ((window (get-buffer-window buffer)))
+        (select-window window)
+      (switch-to-buffer buffer)))
+  (set-buffer buffer))
+
 (defun voxmacs--here ()
   "Targets at each cursor, for bringing text to."
   (let ((this (cursorfree-this)))
@@ -337,32 +390,51 @@ Return markers around each region \"that\" names afterwards."
          ("after" (cursorfree-put-after dest content))
          ("before" (cursorfree-put-before dest content))
          (_ (cursorfree-put dest content)))
-       (if (equal position "after")
-           (cons (copy-marker (- end (length content))) end)
-         (cons at (copy-marker (+ at (length content)) t)))))
+       (with-current-buffer (marker-buffer at)
+         (if (equal position "after")
+             (cons (copy-marker (- end (length content))) end)
+           (cons at (copy-marker (+ at (length content)) t))))))
    dests))
 
 (defun voxmacs--nope (text)
-  (cond
-   ((null voxmacs--history)
-    (voxmacs--report text 'failed "nothing to undo"))
-   ((/= voxmacs--tick (buffer-chars-modified-tick))
-    (voxmacs--report text 'failed "buffer was edited since the last voice command"))
-   (t
-    (pcase-let ((`(,entries ,pt ,mk ,active) (pop voxmacs--history)))
-      (undo-boundary)
-      (when entries
-        (let ((undo-in-progress t))
-          (primitive-undo 1 (copy-sequence entries))))
-      (undo-boundary)
-      (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0))
-      (deactivate-mark)
-      (set-marker (mark-marker) mk)
-      (goto-char pt)
-      (when active (activate-mark))
-      (setq deactivate-mark nil)
-      (setq voxmacs--tick (buffer-chars-modified-tick))
-      (voxmacs--report text 'executed)))))
+  "Undo the newest voice command, in every buffer it changed."
+  (let* ((changes (cdar voxmacs--history))
+         (edited (seq-filter (lambda (c) (nth 1 c)) changes)))
+    (cond
+     ((null voxmacs--history)
+      (voxmacs--report text 'failed "nothing to undo"))
+     ((seq-some (lambda (c) (not (buffer-live-p (car c)))) edited)
+      (pop voxmacs--history)
+      (voxmacs--report text 'failed "a buffer the last voice command changed was killed"))
+     ((seq-some (lambda (c) (with-current-buffer (car c)
+                              (/= voxmacs--tick (buffer-chars-modified-tick))))
+                edited)
+      (voxmacs--report text 'failed "buffer was edited since the last voice command"))
+     (t
+      (let ((window (car (pop voxmacs--history))))
+        (pcase-dolist (`(,buffer ,entries ,pt ,mk ,active ,buffer-window) changes)
+          (when (buffer-live-p buffer)
+            (with-current-buffer buffer
+              (voxmacs--restore entries pt mk active)
+              (when (and (window-live-p buffer-window) (eq (window-buffer buffer-window) buffer))
+                (set-window-point buffer-window pt)))))
+        (when (window-live-p window) (select-window window))
+        (setq deactivate-mark nil)
+        (voxmacs--report text 'executed))))))
+
+(defun voxmacs--restore (entries pt mk active)
+  "Undo ENTRIES in this buffer and put point and mark back."
+  (undo-boundary)
+  (when entries
+    (let ((undo-in-progress t))
+      (primitive-undo 1 (copy-sequence entries))))
+  (undo-boundary)
+  (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0))
+  (deactivate-mark)
+  (set-marker (mark-marker) mk)
+  (goto-char pt)
+  (when active (activate-mark))
+  (setq voxmacs--tick (buffer-chars-modified-tick)))
 
 (provide 'voxmacs-actions)
 ;;; voxmacs-actions.el ends here
