@@ -1,4 +1,4 @@
-;;; voxmacs-marks-test.el --- this, that, pre, post and change -*- lexical-binding: t -*-
+;;; voxmacs-marks-test.el --- this, that, front, post and change -*- lexical-binding: t -*-
 
 (require 'voxmacs-test-helpers)
 
@@ -23,9 +23,9 @@
 (defun voxmacs-test--selection ()
   (and (region-active-p) (buffer-substring (region-beginning) (region-end))))
 
-(ert-deftest voxmacs-pre-and-post-move-point-around-the-target ()
+(ert-deftest voxmacs-front-and-post-move-point-around-the-target ()
   (voxmacs-test-with-words
-    (voxmacs-test-from-timer "pre blue bomb")
+    (voxmacs-test-from-timer "front blue bomb")
     (should (= (point) 7))
     (voxmacs-test-from-timer "post blue bomb")
     (should (= (point) 11))

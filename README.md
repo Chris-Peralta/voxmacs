@@ -41,18 +41,7 @@ practice text.
 
 ### Differences from Cursorless and Talon
 
-Say "run" and a command's name, with its hyphens as spaces, opens `M-x`
-with that command filled in: "run save buffer" gives `M-x save-buffer`.
-Say "go ahead" to press RET in a prompt, or "cancel" for C-g. The names come
-from every interactive command Emacs has loaded, so nothing is listed by
-hand. Names with digits or punctuation can't be said. For parts that are
-said differently from how they're spelled, set
-`voxmacs-command-spellings`, for example `(("goto" . "go to"))`.
-
-The alphabet. Due to the above feature and using different
-models, the alphabet has been changed but you can try using the standard
-[Talon alphabet](https://github.com/talonhub/community). The alphabet and any new commands have been chosen to
-limit mishearings and performance.
+See [docs/voxmacs-differences.md](docs/voxmacs-differences.md).
 
 ## Layout
 

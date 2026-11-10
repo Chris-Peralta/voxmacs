@@ -43,12 +43,12 @@
   },
   {
    "id": 9,
-   "text": "pre red web",
+   "text": "front red web",
    "vocabulary": "awake"
   },
   {
    "id": 10,
-   "text": "pre that",
+   "text": "front that",
    "vocabulary": "awake"
   },
   {
@@ -108,7 +108,7 @@
   },
   {
    "id": 22,
-   "text": "pre red imp",
+   "text": "front red imp",
    "vocabulary": "awake"
   },
   {
@@ -118,7 +118,7 @@
   },
   {
    "id": 24,
-   "text": "pre yellow ram",
+   "text": "front yellow ram",
    "vocabulary": "awake"
   },
   {
@@ -128,12 +128,12 @@
   },
   {
    "id": 26,
-   "text": "pre arg",
+   "text": "front arg",
    "vocabulary": "code"
   },
   {
    "id": 27,
-   "text": "pre that",
+   "text": "front that",
    "vocabulary": "awake"
   },
   {
@@ -218,7 +218,7 @@
   },
   {
    "id": 44,
-   "text": "pre statement",
+   "text": "front statement",
    "vocabulary": "code"
   },
   {
@@ -233,7 +233,7 @@
   },
   {
    "id": 47,
-   "text": "pre blue elm",
+   "text": "front blue elm",
    "vocabulary": "awake"
   },
   {
@@ -268,12 +268,12 @@
   },
   {
    "id": 54,
-   "text": "pre that",
+   "text": "front that",
    "vocabulary": "awake"
   },
   {
    "id": 55,
-   "text": "pre funk that",
+   "text": "front funk that",
    "vocabulary": "code"
   },
   {
@@ -308,7 +308,7 @@
   },
   {
    "id": 62,
-   "text": "pre yellow trap",
+   "text": "front yellow trap",
    "vocabulary": "awake"
   },
   {
@@ -328,17 +328,17 @@
   },
   {
    "id": 66,
-   "text": "pre this",
+   "text": "front this",
    "vocabulary": "awake"
   },
   {
    "id": 67,
-   "text": "pre line",
+   "text": "front line",
    "vocabulary": "code"
   },
   {
    "id": 68,
-   "text": "pre north",
+   "text": "front north",
    "vocabulary": "awake"
   },
   {
@@ -353,7 +353,7 @@
   },
   {
    "id": 71,
-   "text": "pre block",
+   "text": "front block",
    "vocabulary": "code"
   },
   {
@@ -393,7 +393,7 @@
   },
   {
    "id": 79,
-   "text": "pre blue lamp",
+   "text": "front blue lamp",
    "vocabulary": "awake"
   },
   {
@@ -438,7 +438,7 @@
   },
   {
    "id": 88,
-   "text": "pre this",
+   "text": "front this",
    "vocabulary": "awake"
   },
   {
@@ -458,7 +458,7 @@
   },
   {
    "id": 92,
-   "text": "pre yellow elm",
+   "text": "front yellow elm",
    "vocabulary": "awake"
   },
   {
@@ -473,7 +473,7 @@
   },
   {
    "id": 95,
-   "text": "pre this",
+   "text": "front this",
    "vocabulary": "awake"
   },
   {
@@ -493,7 +493,7 @@
   },
   {
    "id": 99,
-   "text": "pre yellow zone",
+   "text": "front yellow zone",
    "vocabulary": "awake"
   },
   {
@@ -508,7 +508,7 @@
   },
   {
    "id": 102,
-   "text": "pre that",
+   "text": "front that",
    "vocabulary": "awake"
   },
   {
@@ -528,7 +528,7 @@
   },
   {
    "id": 106,
-   "text": "pre funk",
+   "text": "front funk",
    "vocabulary": "code"
   },
   {
@@ -548,7 +548,7 @@
   },
   {
    "id": 110,
-   "text": "pre green lex",
+   "text": "front green lex",
    "vocabulary": "awake"
   },
   {
@@ -628,17 +628,17 @@
   },
   {
    "id": 126,
-   "text": "pre pit",
+   "text": "front pit",
    "vocabulary": "awake"
   },
   {
    "id": 127,
-   "text": "pre yellow yard",
+   "text": "front yellow yard",
    "vocabulary": "awake"
   },
   {
    "id": 128,
-   "text": "pre this",
+   "text": "front this",
    "vocabulary": "awake"
   },
   {
@@ -683,7 +683,7 @@
   },
   {
    "id": 137,
-   "text": "pre funk that",
+   "text": "front funk that",
    "vocabulary": "code"
   },
   {

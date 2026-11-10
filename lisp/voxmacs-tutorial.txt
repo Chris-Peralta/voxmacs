@@ -125,7 +125,7 @@ blank line between the functions.
 
    Expect: the cursor moves to just after "cold"; the text is unchanged.
 
->> Say "pre" and the hat of "weather".
+>> Say "front" and the hat of "weather".
 
    Expect: the cursor moves to just before "weather".
 
@@ -253,7 +253,7 @@ The formatters, shown for the words "user name":
    Expect: nothing happens.  Asleep, voxmacs only listens for the wake
    phrase, so you can talk to people freely.
 
->> Say "voxmacs resume", pause for a moment, then repeat the chuck.
+>> Say "wake up", pause for a moment, then repeat the chuck.
 
    Expect: Vox:AWAKE after the wake phrase, then the word disappears.
    A command said right on top of the wake phrase is sometimes missed,
@@ -356,13 +356,13 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   swap <target> with <target>       exchange two words
   clone <target>                    copy a word after itself
   drink / pour <target>             open a line above / below a word
-  pre / post [color] <letter>       put the cursor before / after a word
+  front / post [color] <letter>     put the cursor before / after a word
   change [color] <letter>           delete a word, leaving the cursor there
   <action> this / that              the selection or word at the cursor /
                                     the last target
   <target> past <target>            from one target through another
   <target> and <target>             up to four targets at once, with a
-                                    cursor each for take, pre, post, change
+                                    cursor each for take, front, post, change
   head / tail <target>              from the line start / to the line end
   <action> <scope> [color] <letter> in code: line, block, funk, arg,
                                     statement
@@ -374,7 +374,7 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   snake / dash / camel / pascal /   type words as an identifier
   constant <words>
   scratch that                      undo the last voice command
-  sleep now / voxmacs resume        sleep and wake
+  sleep now / wake up               sleep and wake
   run <command name>                open M-x with that command
   go ahead / cancel                 RET / C-g in a prompt
 

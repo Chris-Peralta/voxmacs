@@ -117,11 +117,11 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (voxmacs-test--say-on "plums" "chuck head")
     (should (equal (buffer-string) "        figs\n        two four"))))
 
-(ert-deftest voxmacs-tutorial-pre-post-change-exercise ()
+(ert-deftest voxmacs-tutorial-front-post-change-exercise ()
   (voxmacs-test-tutorial voxmacs-tutorial "The weather" "The weather"
     (voxmacs-test--say-on "cold" "post")
     (should (looking-back "cold" nil))
-    (voxmacs-test--say-on "weather" "pre")
+    (voxmacs-test--say-on "weather" "front")
     (should (looking-at "weather"))
     (voxmacs-test--say-on "cold" "change")
     (insert "warm")

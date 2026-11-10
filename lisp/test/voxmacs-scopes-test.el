@@ -124,7 +124,7 @@
 (ert-deftest voxmacs-every-line-in-a-paragraph-or-a-scope ()
   (voxmacs-test-with-code voxmacs-test--elisp '(("blue" ?l (2 . 3)))
     (goto-char 1)
-    (voxmacs-test-from-timer "pre every line")
+    (voxmacs-test-from-timer "front every line")
     (should (equal (voxmacs-test-selections) '(1 18)))
     (voxmacs-test-from-timer "chuck every line funk blue lamp")
     (should (equal (buffer-string) "(defun two (b)\n  (+ b 2))\n"))))

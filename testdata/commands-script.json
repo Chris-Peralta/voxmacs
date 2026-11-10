@@ -3,7 +3,7 @@
  "commands": [
   {
    "id": 1,
-   "text": "pre pink sun",
+   "text": "front pink sun",
    "vocabulary": "awake"
   },
   {
@@ -13,7 +13,7 @@
   },
   {
    "id": 3,
-   "text": "pre yellow van",
+   "text": "front yellow van",
    "vocabulary": "awake"
   },
   {
@@ -38,7 +38,7 @@
   },
   {
    "id": 8,
-   "text": "pre blue urge",
+   "text": "front blue urge",
    "vocabulary": "awake"
   },
   {
@@ -63,7 +63,7 @@
   },
   {
    "id": 13,
-   "text": "pre green drum",
+   "text": "front green drum",
    "vocabulary": "awake"
   },
   {
@@ -123,7 +123,7 @@
   },
   {
    "id": 25,
-   "text": "pre air",
+   "text": "front air",
    "vocabulary": "awake"
   },
   {
@@ -153,7 +153,7 @@
   },
   {
    "id": 31,
-   "text": "pre air",
+   "text": "front air",
    "vocabulary": "awake"
   },
   {
@@ -168,7 +168,7 @@
   },
   {
    "id": 34,
-   "text": "pre blue drum",
+   "text": "front blue drum",
    "vocabulary": "awake"
   },
   {
@@ -203,7 +203,7 @@
   },
   {
    "id": 41,
-   "text": "pre green sun",
+   "text": "front green sun",
    "vocabulary": "awake"
   },
   {
@@ -298,7 +298,7 @@
   },
   {
    "id": 60,
-   "text": "pre green drum",
+   "text": "front green drum",
    "vocabulary": "awake"
   },
   {
@@ -313,7 +313,7 @@
   },
   {
    "id": 63,
-   "text": "pre red lamp",
+   "text": "front red lamp",
    "vocabulary": "awake"
   },
   {
@@ -353,7 +353,7 @@
   },
   {
    "id": 71,
-   "text": "pre yellow sun",
+   "text": "front yellow sun",
    "vocabulary": "awake"
   },
   {
@@ -403,7 +403,7 @@
   },
   {
    "id": 81,
-   "text": "pre blue pit",
+   "text": "front blue pit",
    "vocabulary": "awake"
   },
   {
@@ -443,7 +443,7 @@
   },
   {
    "id": 89,
-   "text": "pre urge",
+   "text": "front urge",
    "vocabulary": "awake"
   },
   {
@@ -503,12 +503,12 @@
   },
   {
    "id": 101,
-   "text": "pre blue lamp",
+   "text": "front blue lamp",
    "vocabulary": "awake"
   },
   {
    "id": 102,
-   "text": "pre blue north",
+   "text": "front blue north",
    "vocabulary": "awake"
   },
   {
@@ -533,7 +533,7 @@
   },
   {
    "id": 107,
-   "text": "pre green gust",
+   "text": "front green gust",
    "vocabulary": "awake"
   },
   {
@@ -553,7 +553,7 @@
   },
   {
    "id": 111,
-   "text": "pre green crunch",
+   "text": "front green crunch",
    "vocabulary": "awake"
   },
   {
@@ -573,12 +573,12 @@
   },
   {
    "id": 115,
-   "text": "pre red fine",
+   "text": "front red fine",
    "vocabulary": "awake"
   },
   {
    "id": 116,
-   "text": "pre pink drum",
+   "text": "front pink drum",
    "vocabulary": "awake"
   },
   {
@@ -743,7 +743,7 @@
   },
   {
    "id": 149,
-   "text": "pre pink imp",
+   "text": "front pink imp",
    "vocabulary": "awake"
   },
   {
@@ -758,7 +758,7 @@
   },
   {
    "id": 152,
-   "text": "pre yard",
+   "text": "front yard",
    "vocabulary": "awake"
   },
   {
@@ -803,7 +803,7 @@
   },
   {
    "id": 161,
-   "text": "pre yellow yard",
+   "text": "front yellow yard",
    "vocabulary": "awake"
   },
   {
@@ -933,7 +933,7 @@
   },
   {
    "id": 187,
-   "text": "pre pink ram",
+   "text": "front pink ram",
    "vocabulary": "awake"
   },
   {
@@ -953,7 +953,7 @@
   },
   {
    "id": 191,
-   "text": "pre lex",
+   "text": "front lex",
    "vocabulary": "awake"
   },
   {
@@ -963,7 +963,7 @@
   },
   {
    "id": 193,
-   "text": "pre blue gust",
+   "text": "front blue gust",
    "vocabulary": "awake"
   },
   {
@@ -1003,7 +1003,7 @@
   },
   {
    "id": 201,
-   "text": "pre blue gust",
+   "text": "front blue gust",
    "vocabulary": "awake"
   },
   {
@@ -1048,7 +1048,7 @@
   },
   {
    "id": 210,
-   "text": "pre red hush",
+   "text": "front red hush",
    "vocabulary": "awake"
   },
   {
@@ -1113,7 +1113,7 @@
   },
   {
    "id": 223,
-   "text": "pre red north",
+   "text": "front red north",
    "vocabulary": "awake"
   },
   {
@@ -1128,7 +1128,7 @@
   },
   {
    "id": 226,
-   "text": "pre blue elm",
+   "text": "front blue elm",
    "vocabulary": "awake"
   },
   {
@@ -1218,7 +1218,7 @@
   },
   {
    "id": 244,
-   "text": "pre pink fine",
+   "text": "front pink fine",
    "vocabulary": "awake"
   },
   {
@@ -1243,7 +1243,7 @@
   },
   {
    "id": 249,
-   "text": "pre hush",
+   "text": "front hush",
    "vocabulary": "awake"
   },
   {
@@ -1263,7 +1263,7 @@
   },
   {
    "id": 253,
-   "text": "pre green hush",
+   "text": "front green hush",
    "vocabulary": "awake"
   },
   {
@@ -1318,7 +1318,7 @@
   },
   {
    "id": 264,
-   "text": "pre blue queen",
+   "text": "front blue queen",
    "vocabulary": "awake"
   },
   {
@@ -1338,7 +1338,7 @@
   },
   {
    "id": 268,
-   "text": "pre pink queen",
+   "text": "front pink queen",
    "vocabulary": "awake"
   },
   {
@@ -1363,7 +1363,7 @@
   },
   {
    "id": 273,
-   "text": "pre blue joy",
+   "text": "front blue joy",
    "vocabulary": "awake"
   },
   {
@@ -1388,7 +1388,7 @@
   },
   {
    "id": 278,
-   "text": "pre mike",
+   "text": "front mike",
    "vocabulary": "awake"
   },
   {
@@ -1443,7 +1443,7 @@
   },
   {
    "id": 289,
-   "text": "pre pink trap",
+   "text": "front pink trap",
    "vocabulary": "awake"
   },
   {
@@ -1458,7 +1458,7 @@
   },
   {
    "id": 292,
-   "text": "pre yellow drum",
+   "text": "front yellow drum",
    "vocabulary": "awake"
   },
   {
@@ -1500,6 +1500,46 @@
    "id": 300,
    "text": "bring red ox",
    "vocabulary": "awake"
+  },
+  {
+   "id": 301,
+   "text": "wake up",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 302,
+   "text": "wake up",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 303,
+   "text": "wake up",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 304,
+   "text": "wake up",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 305,
+   "text": "wake up",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 306,
+   "text": "wake up",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 307,
+   "text": "wake up",
+   "vocabulary": "asleep"
+  },
+  {
+   "id": 308,
+   "text": "wake up",
+   "vocabulary": "asleep"
   }
  ]
 }

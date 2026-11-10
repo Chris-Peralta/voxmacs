@@ -85,7 +85,7 @@
     (voxmacs-test-from-timer "sleep now" "chuck air" "scratch that")
     (should (eq voxmacs-state 'asleep))
     (should (equal (buffer-string) voxmacs-test--text))
-    (voxmacs-test-from-timer "voxmacs resume" "chuck air")
+    (voxmacs-test-from-timer "wake up" "chuck air")
     (should (eq voxmacs-state 'awake))
     (should (equal (buffer-string) "beta gamma\n"))))
 
@@ -198,9 +198,9 @@
     (voxmacs-test-from-timer "chuck this")
     (should (equal (buffer-string) "beta\n"))))
 
-(ert-deftest voxmacs-pre-and-post-a-list ()
+(ert-deftest voxmacs-front-and-post-a-list ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
-    (voxmacs-test-from-timer "pre air and gust")
+    (voxmacs-test-from-timer "front air and gust")
     (should (equal (voxmacs-test-selections) '(1 12)))
     (voxmacs-test-from-timer "post blue bomb")
     (should (equal (voxmacs-test-selections) '(11)))))

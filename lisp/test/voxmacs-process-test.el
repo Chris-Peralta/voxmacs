@@ -72,7 +72,7 @@ Inside BODY, `received' returns the messages the helper got."
   ;; A phrase stamped with seq 1 is stale even though seq 3 is also "awake".
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
                                   (voxmacs-test--phrase "sleep now") '((wait_vocab . 2))
-                                  (voxmacs-test--phrase "voxmacs resume") '((wait_vocab . 3))
+                                  (voxmacs-test--phrase "wake up") '((wait_vocab . 3))
                                   (voxmacs-test--phrase "chuck blue bomb" 1)
                                   (voxmacs-test--phrase "chuck air" 2)
                                   '((emit . ((type . "partial") (text . "chuck gust") (seq . "current"))))

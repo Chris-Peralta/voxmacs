@@ -53,12 +53,12 @@
   },
   {
    "id": 11,
-   "text": "pre yellow hush past yellow lamp and yellow pit past yellow gust",
+   "text": "front yellow hush past yellow lamp and yellow pit past yellow gust",
    "vocabulary": "awake"
   },
   {
    "id": 12,
-   "text": "pre tail",
+   "text": "front tail",
    "vocabulary": "awake"
   },
   {
@@ -88,7 +88,7 @@
   },
   {
    "id": 18,
-   "text": "pre past head this",
+   "text": "front past head this",
    "vocabulary": "awake"
   },
   {
@@ -168,7 +168,7 @@
   },
   {
    "id": 34,
-   "text": "pre blue web and blue mike",
+   "text": "front blue web and blue mike",
    "vocabulary": "awake"
   },
   {
@@ -178,7 +178,7 @@
   },
   {
    "id": 36,
-   "text": "pre past funk red pit",
+   "text": "front past funk red pit",
    "vocabulary": "code"
   },
   {
@@ -218,7 +218,7 @@
   },
   {
    "id": 44,
-   "text": "pre head",
+   "text": "front head",
    "vocabulary": "awake"
   },
   {
@@ -233,7 +233,7 @@
   },
   {
    "id": 47,
-   "text": "pre tail",
+   "text": "front tail",
    "vocabulary": "awake"
   },
   {
@@ -253,7 +253,7 @@
   },
   {
    "id": 51,
-   "text": "pre pink ox",
+   "text": "front pink ox",
    "vocabulary": "awake"
   },
   {
@@ -263,7 +263,7 @@
   },
   {
    "id": 53,
-   "text": "pre tail",
+   "text": "front tail",
    "vocabulary": "awake"
   },
   {
@@ -413,7 +413,7 @@
   },
   {
    "id": 83,
-   "text": "pre blue north past tail green imp and head joy and this",
+   "text": "front blue north past tail green imp and head joy and this",
    "vocabulary": "awake"
   },
   {
@@ -428,7 +428,7 @@
   },
   {
    "id": 86,
-   "text": "pre tail",
+   "text": "front tail",
    "vocabulary": "code"
   },
   {
@@ -453,7 +453,7 @@
   },
   {
    "id": 91,
-   "text": "pre statement pink elm",
+   "text": "front statement pink elm",
    "vocabulary": "code"
   },
   {
@@ -553,12 +553,12 @@
   },
   {
    "id": 111,
-   "text": "pre tail",
+   "text": "front tail",
    "vocabulary": "awake"
   },
   {
    "id": 112,
-   "text": "pre past red north",
+   "text": "front past red north",
    "vocabulary": "awake"
   },
   {

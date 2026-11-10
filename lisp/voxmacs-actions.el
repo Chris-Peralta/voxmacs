@@ -282,7 +282,7 @@ For `insert', ARGS is (FORMATTER . WORDS); otherwise it is (SOURCES) or
 Return markers around each region \"that\" names afterwards."
   (let ((target (voxmacs--parallel sources))
         (that (mapcar (lambda (s) (voxmacs--markers (voxmacs--region s))) sources)))
-    (when (and (memq action '(take pre post change drink pour))
+    (when (and (memq action '(take front post change drink pour))
                (bound-and-true-p multiple-cursors-mode))
       (multiple-cursors-mode 0))
     (pcase action
@@ -290,10 +290,10 @@ Return markers around each region \"that\" names afterwards."
        (cursorfree-select target)
        (activate-mark)
        (setq deactivate-mark nil))
-      ((or 'pre 'post)
+      ((or 'front 'post)
        (deactivate-mark)
        (cursorfree-on-content-region-cursor-effect target
-         (lambda (r) (goto-char (if (eq action 'pre) (car r) (cdr r))))))
+         (lambda (r) (goto-char (if (eq action 'front) (car r) (cdr r))))))
       ('change (deactivate-mark) (cursorfree-change target))
       ('chuck (save-excursion (cursorfree-delete target)))
       ((or 'bring 'move)

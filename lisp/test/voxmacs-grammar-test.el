@@ -63,14 +63,14 @@
   (should-not (voxmacs-grammar-parse "chuck take air" 'awake)))
 
 (ert-deftest voxmacs-grammar-asleep-accepts-only-wake ()
-  (should (equal (voxmacs-grammar-parse "voxmacs resume" 'asleep) '(:command "wake")))
+  (should (equal (voxmacs-grammar-parse "wake up" 'asleep) '(:command "wake")))
   (should-not (voxmacs-grammar-parse "chuck air" 'asleep))
   (should-not (voxmacs-grammar-parse "sleep now" 'asleep)))
 
 (ert-deftest voxmacs-grammar-custom-wake-phrase ()
   (let ((voxmacs-wake-phrase "hey voxmacs"))
     (should (equal (voxmacs-grammar-parse "hey voxmacs" 'asleep) '(:command "wake")))
-    (should-not (voxmacs-grammar-parse "voxmacs resume" 'asleep))))
+    (should-not (voxmacs-grammar-parse "wake up" 'asleep))))
 
 (ert-deftest voxmacs-grammar-letter-chars ()
   (should (eq (voxmacs-grammar-letter-char "air") ?a))
@@ -86,6 +86,6 @@
     (should (member "[<modifier>] <mark>" (alist-get 'primitive (alist-get 'rules awake))))
     (should (alist-get 'position (alist-get 'slots awake)))
     (should (= 26 (length (alist-get 'letter (alist-get 'slots awake)))))
-    (should (equal (alist-get 'templates asleep) '("voxmacs resume")))
+    (should (equal (alist-get 'templates asleep) '("wake up")))
     (should (null (alist-get 'slots asleep)))
     (should (null (alist-get 'rules asleep)))))

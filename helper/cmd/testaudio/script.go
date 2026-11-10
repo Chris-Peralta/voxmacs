@@ -95,7 +95,7 @@ func writeRunScript() error {
 }
 
 // writeMarksScript covers "this", "that", a scope alone and the actions
-// pre, post and change. "scratch that" is in it because it sounds like
+// front, post and change. "scratch that" is in it because it sounds like
 // "chuck that".
 func writeMarksScript() error {
 	g, err := loadGrammar()
@@ -119,7 +119,7 @@ func writeMarksScript() error {
 		}
 		add(a+" "+pick(g.Slots["scope"])+" "+pick(g.Slots["mark"]), "code", 2)
 	}
-	for _, a := range []string{"pre", "post", "change"} {
+	for _, a := range []string{"front", "post", "change"} {
 		for i := 0; i < 12; i++ {
 			text := a
 			if c := pick(append([]string{""}, g.Slots["color"]...)); c != "" {
