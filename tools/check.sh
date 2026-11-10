@@ -12,7 +12,7 @@ step "go vet / go test"
 step "ERT"
 tools/deps.sh
 loads=(); for f in lisp/test/*-test.el; do loads+=(-l "$f"); done
-"$EMACS" -Q -batch -L lisp -L lisp/test -L .deps/hatty.el -L .deps/cursorfree.el "${loads[@]}" -f ert-run-tests-batch-and-exit 2>&1 \
+"$EMACS" -Q -batch -L lisp -L lisp/test -L .deps/hatty.el -L .deps/cursorfree.el -L .deps/multiple-cursors.el "${loads[@]}" -f ert-run-tests-batch-and-exit 2>&1 \
   | grep -Ev '^   passed' 
 
 step "recognizer regression"

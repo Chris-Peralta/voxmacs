@@ -26,3 +26,10 @@ def greet(name, debug, greeting="Hello"):
 first = 1
 second = 2
 third = 3
+
+
+# >> Say "take every arg" and the hat of "height".
+#    Expect: three cursors, selecting width, height and depth.  Type
+#    "size" and all three change.  C-g goes back to one cursor.
+def volume(width, height, depth):
+    return width * height * depth

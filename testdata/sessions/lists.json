@@ -1,0 +1,20 @@
+{
+  "description": "Lists: chuck two words, bring two after a third, and nope reverts the bring.",
+  "voice": "kokoro:3",
+  "point": "end",
+  "hats": [["blue", "q", [1, 4]], ["default", "f", [1, 16]], ["green", "l", [2, 15]],
+           ["pink", "o", [2, 6]], ["yellow", "d", [2, 20]]],
+  "steps": [
+    {"pause": 1.0},
+    {"say": "chuck fine and pink ox"},
+    {"pause": 1.5},
+    {"say": "bring blue queen and yellow drum after green lamp"},
+    {"pause": 1.5},
+    {"say": "scratch that"},
+    {"pause": 2.0}
+  ],
+  "expect": {
+    "text": "the quick brown\njumps the lazy dog\n",
+    "states": ["awake"]
+  }
+}

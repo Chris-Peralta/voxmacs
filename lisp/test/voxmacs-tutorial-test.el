@@ -105,6 +105,18 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (should (= (line-number-at-pos) 3))
     (should (looking-at "[ \t]*\\'"))))
 
+(ert-deftest voxmacs-tutorial-ranges-and-lists-exercise ()
+  (voxmacs-test-tutorial voxmacs-tutorial "apples pears" "one two three four"
+    (transient-mark-mode 1)
+    (voxmacs-test--say-between "take" "pears" "past" "figs")
+    (should (equal (voxmacs-test-selections) '("pears plums figs")))
+    (voxmacs-test--say-between "chuck" "apples" "and" "dates")
+    (voxmacs-test--say-between "take" "one" "and" "three")
+    (should (equal (voxmacs-test-selections) '("one" "three")))
+    (voxmacs-run-command "chuck this")
+    (voxmacs-test--say-on "plums" "chuck head")
+    (should (equal (buffer-string) "        figs\n        two four"))))
+
 (ert-deftest voxmacs-tutorial-pre-post-change-exercise ()
   (voxmacs-test-tutorial voxmacs-tutorial "The weather" "The weather"
     (voxmacs-test--say-on "cold" "post")
@@ -166,3 +178,10 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (deactivate-mark)
     (voxmacs-test--say-on "second" "chuck block" "second = 2")
     (should-not (string-match-p "^\\(first\\|second\\|third\\) =" (buffer-string)))))
+
+(ert-deftest voxmacs-tutorial-every-exercise ()
+  (skip-unless (and (fboundp 'treesit-language-available-p) (treesit-language-available-p 'python)))
+  (voxmacs-test-tutorial voxmacs-tutorial-code "^def volume" "return width"
+    (transient-mark-mode 1)
+    (voxmacs-test--say-on "height" "take every arg")
+    (should (equal (voxmacs-test-selections) '("width" "height" "depth")))))

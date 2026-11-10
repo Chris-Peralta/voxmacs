@@ -7,12 +7,19 @@
   (expand-file-name "../grammar/conformance.json" voxmacs-grammar--lisp-dir))
 
 (defun voxmacs-test--expect->target (expect)
-  (append (list :scope (alist-get 'scope expect))
-          (if (alist-get 'mark expect)
-              (list :mark (alist-get 'mark expect))
-            (list :color (alist-get 'color expect) :letter (alist-get 'letter expect)))
-          (when-let* ((m (alist-get 'modifier expect))) (list :modifier m))
-          (when-let* ((end (alist-get 'end expect))) (list :end (voxmacs-test--expect->target end)))))
+  (cond
+   ((alist-get 'items expect)
+    (list :items (mapcar #'voxmacs-test--expect->target (alist-get 'items expect))))
+   ((alist-get 'every expect)
+    (cons :every (cons (alist-get 'every expect)
+                       (voxmacs-test--expect->target (assq-delete-all 'every (copy-alist expect))))))
+   (t
+    (append (list :scope (alist-get 'scope expect))
+            (if (alist-get 'mark expect)
+                (list :mark (alist-get 'mark expect))
+              (list :color (alist-get 'color expect) :letter (alist-get 'letter expect)))
+            (when-let* ((m (alist-get 'modifier expect))) (list :modifier m))
+            (when-let* ((end (alist-get 'end expect))) (list :end (voxmacs-test--expect->target end)))))))
 
 (defun voxmacs-test--expect->plist (expect)
   (cond

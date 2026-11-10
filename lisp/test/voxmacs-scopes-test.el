@@ -88,3 +88,49 @@
     (voxmacs-test-from-timer "bring funk blue lamp after funk red pit")
     (should (equal (buffer-string)
                    (concat voxmacs-test--elisp "\n(defun one (a)\n  (list a 1))\n")))))
+
+(defmacro voxmacs-test-with-python (text hats &rest body)
+  (declare (indent 2))
+  `(progn
+     (skip-unless (and (fboundp 'treesit-language-available-p) (treesit-language-available-p 'python)))
+     (voxmacs-test-with-buffer ,text ,hats
+       (python-ts-mode)
+       (setq-local voxmacs-vocabulary 'code)
+       (transient-mark-mode 1)
+       ,@body)))
+
+(ert-deftest voxmacs-every-arg-around-point ()
+  (voxmacs-test-with-python "f(alpha, g(beta), gamma)\n" '(("blue" ?b (1 . 11)))
+    (goto-char 4)
+    (voxmacs-test-from-timer "take every arg")
+    (should (equal (voxmacs-test-selections) '("alpha" "g(beta)" "gamma")))
+    (voxmacs-test-from-timer "chuck every arg blue bomb")
+    (should (equal (buffer-string) "f(alpha, g(), gamma)\n"))
+    (voxmacs-test-from-timer "chuck every arg")
+    (should (equal (buffer-string) "f()\n"))))
+
+(ert-deftest voxmacs-every-statement-in-a-block ()
+  (voxmacs-test-with-python "def one(a):\n    x = a + 1\n    return x\n" '(("blue" ?a (2 . 8)))
+    (voxmacs-test-from-timer "take every statement blue air")
+    (should (equal (voxmacs-test-selections) '("x = a + 1" "return x")))))
+
+(ert-deftest voxmacs-every-funk-in-the-buffer ()
+  (voxmacs-test-with-code voxmacs-test--elisp nil
+    (transient-mark-mode 1)
+    (voxmacs-test-from-timer "take every funk")
+    (should (equal (voxmacs-test-selections)
+                   '("(defun one (a)\n  (list a 1))" "(defun two (b)\n  (+ b 2))")))))
+
+(ert-deftest voxmacs-every-line-in-a-paragraph-or-a-scope ()
+  (voxmacs-test-with-code voxmacs-test--elisp '(("blue" ?l (2 . 3)))
+    (goto-char 1)
+    (voxmacs-test-from-timer "pre every line")
+    (should (equal (voxmacs-test-selections) '(1 18)))
+    (voxmacs-test-from-timer "chuck every line funk blue lamp")
+    (should (equal (buffer-string) "(defun two (b)\n  (+ b 2))\n"))))
+
+(ert-deftest voxmacs-every-arg-without-tree-sitter-uses-sexps ()
+  (voxmacs-test-with-code voxmacs-test--elisp '(("blue" ?l (2 . 3)))
+    (transient-mark-mode 1)
+    (voxmacs-test-from-timer "take every arg blue lamp")
+    (should (equal (voxmacs-test-selections) '("list" "a" "1")))))

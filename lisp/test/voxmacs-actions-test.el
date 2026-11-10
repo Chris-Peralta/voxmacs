@@ -172,3 +172,41 @@
     (goto-char 1)
     (voxmacs-test-from-timer "take past blue bomb")
     (should (equal (buffer-substring (region-beginning) (region-end)) "alpha beta"))))
+
+(ert-deftest voxmacs-actions-on-lists ()
+  (dolist (c '(("chuck air and gust" "beta\n")
+               ("bring air and gust after blue bomb" "alpha beta alpha gamma gamma\n")
+               ("bring air after blue bomb and gust" "alpha beta alpha gamma alpha\n")
+               ("clone air and gust" "alpha alpha beta gamma gamma\n")
+               ("move air and gust" "beta\nalpha gamma")))
+    (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+      (voxmacs-test-from-timer (car c))
+      (should (equal (list (car c) (buffer-string)) c))
+      (voxmacs-test-from-timer "scratch that")
+      (should (equal (buffer-string) voxmacs-test--text)))))
+
+(ert-deftest voxmacs-that-is-every-copy-of-a-list ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "clone air and gust" "chuck that")
+    (should (equal (buffer-string) voxmacs-test--text))))
+
+(ert-deftest voxmacs-take-a-list-makes-a-cursor-for-each ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (transient-mark-mode 1)
+    (voxmacs-test-from-timer "take air and gust")
+    (should (equal (voxmacs-test-selections) '("alpha" "gamma")))
+    (voxmacs-test-from-timer "chuck this")
+    (should (equal (buffer-string) "beta\n"))))
+
+(ert-deftest voxmacs-pre-and-post-a-list ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (voxmacs-test-from-timer "pre air and gust")
+    (should (equal (voxmacs-test-selections) '(1 12)))
+    (voxmacs-test-from-timer "post blue bomb")
+    (should (equal (voxmacs-test-selections) '(11)))))
+
+(ert-deftest voxmacs-scratch-that-drops-the-cursors-a-list-made ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (goto-char 7)
+    (voxmacs-test-from-timer "post air and gust" "scratch that")
+    (should (equal (voxmacs-test-selections) '(7)))))

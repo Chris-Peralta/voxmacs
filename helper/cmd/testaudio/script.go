@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -238,3 +239,89 @@ func writeTransferScript() error {
 }
 
 func joinWords(words []string) string { return strings.Join(words, " ") }
+
+const listsScriptSize = 120
+
+// writeListsScript covers ranges, head and tail, lists and "every".
+func writeListsScript() error {
+	g, err := loadGrammar()
+	if err != nil {
+		return err
+	}
+	r := rand.New(rand.NewSource(*seed))
+	pick := func(s []string) string { return s[r.Intn(len(s))] }
+	primitive := func(code bool) string {
+		var words []string
+		if r.Intn(6) == 0 {
+			words = append(words, pick(g.Slots["modifier"]))
+		}
+		if code && r.Intn(3) == 0 {
+			words = append(words, pick(g.Slots["scope"]))
+		}
+		if r.Intn(6) == 0 {
+			return joinWords(append(words, pick(g.Slots["mark"])))
+		}
+		if c := pick(append([]string{""}, g.Slots["color"]...)); c != "" {
+			words = append(words, c)
+		}
+		return joinWords(append(words, pick(g.Slots["letter"])))
+	}
+	item := func(code bool) string {
+		switch {
+		case code && r.Intn(4) == 0:
+			s := "every " + pick(g.Slots["scope"])
+			if r.Intn(2) == 0 {
+				s += " " + primitive(false)
+			}
+			return s
+		case r.Intn(4) == 0:
+			return primitive(code) + " past " + primitive(code)
+		}
+		return primitive(code)
+	}
+	list := func(code bool) string {
+		items := []string{item(code)}
+		for n := 1 + r.Intn(3); len(items) < n; {
+			items = append(items, item(code))
+		}
+		return strings.Join(items, " and ")
+	}
+	parsers := map[string]*grammar.Parser{}
+	for _, v := range []string{"awake", "code"} {
+		if parsers[v], err = grammar.NewParser(g, v, g.Wake.Phrase); err != nil {
+			return err
+		}
+	}
+	var cmds []testset.Command
+	for len(cmds) < listsScriptSize {
+		code := r.Intn(2) == 0
+		var text string
+		switch r.Intn(6) {
+		case 0:
+			text = pick(g.Slots["action"]) + " past " + primitive(code)
+		case 1:
+			text = pick(g.Slots["action"]) + " " + pick(g.Slots["modifier"])
+		case 2:
+			dest := item(code)
+			if r.Intn(4) == 0 {
+				dest = list(code)
+			}
+			text = pick(g.Slots["transfer"]) + " " + list(code) + " " + pick(g.Slots["position"]) + " " + dest
+		default:
+			text = pick(g.Slots["action"]) + " " + list(code)
+		}
+		vocab := "awake"
+		if code {
+			vocab = "code"
+		}
+		if _, ok := parsers[vocab].Parse(text); !ok {
+			return fmt.Errorf("lists script: %q is not a %s command", text, vocab)
+		}
+		cmds = append(cmds, testset.Command{ID: len(cmds) + 1, Text: text, Vocabulary: vocab})
+	}
+	data, err := json.MarshalIndent(testset.Script{Seed: *seed, Commands: cmds}, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(*root, "testdata", "lists-script.json"), append(data, '\n'), 0o644)
+}

@@ -157,6 +157,39 @@ selected.  "that" is whatever the last voice command acted on.
    Expect: the line reads "Save this line but drop words."
 
 
+* RANGES AND LISTS
+=================
+
+        apples pears plums figs dates
+        one two three four
+
+>> Say "take", the hat of "pears", "past", and the hat of "figs".
+
+   Expect: "pears plums figs" is selected: a range runs from one target
+   through another.
+
+>> Say "chuck", the hat of "apples", "and", the hat of "dates".
+
+   Expect: both words disappear.  "and" joins up to four targets, and
+   the action applies to each.
+
+>> Say "take", the hat of "one", "and", the hat of "three".
+
+   Expect: two cursors, each selecting its word.  Typing now types at
+   both; C-g goes back to one cursor.
+
+>> Say "chuck this".
+
+   Expect: "this" is every cursor's selection, so both words go,
+   leaving "two four".
+
+>> Say "chuck head" and the hat of "plums".
+
+   Expect: everything from the start of the line through "plums" goes,
+   leaving "figs".  "tail" runs from a word to the end of its line, and
+   "chuck tail" alone deletes from the cursor to the line end.
+
+
 * DICTATE
 =========
 
@@ -252,6 +285,10 @@ the word with the blue hat on its "s".
 A scope with no hat means around the cursor: "take funk" selects the
 function you are in, and "chuck line" deletes the current line.
 
+"every" and a scope names each one: "take every arg" puts a cursor on
+each argument of the call around the cursor, and "chuck every line funk
+blue sun" deletes every line of that function.
+
 Scopes are only understood in programming modes: in this buffer,
 "chuck funk ..." does nothing.
 
@@ -323,10 +360,16 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   change [color] <letter>           delete a word, leaving the cursor there
   <action> this / that              the selection or word at the cursor /
                                     the last target
+  <target> past <target>            from one target through another
+  <target> and <target>             up to four targets at once, with a
+                                    cursor each for take, pre, post, change
+  head / tail <target>              from the line start / to the line end
   <action> <scope> [color] <letter> in code: line, block, funk, arg,
                                     statement
   <action> <scope> [this / that]    in code: the scope around the cursor
                                     / the last target
+  <action> every <scope> [<target>] in code: each such scope around or
+                                    inside the target
   say / sentence / title <words>    type words as prose
   snake / dash / camel / pascal /   type words as an identifier
   constant <words>

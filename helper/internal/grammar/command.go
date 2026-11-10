@@ -2,14 +2,18 @@ package grammar
 
 // Target is what an action acts on: a hat (color and letter) or a mark,
 // optionally widened to a scope and by a modifier such as "head". A range
-// ("air past bomb") runs from the target through End.
+// ("air past bomb") runs from the target through End. With Every, it is
+// each instance of that scope in the target. A list ("air and bomb") has
+// only Items.
 type Target struct {
-	Modifier string  `json:"modifier,omitempty"`
-	Scope    string  `json:"scope,omitempty"`
-	Color    string  `json:"color,omitempty"`
-	Letter   string  `json:"letter,omitempty"`
-	Mark     string  `json:"mark,omitempty"`
-	End      *Target `json:"end,omitempty"`
+	Items    []Target `json:"items,omitempty"`
+	Every    string   `json:"every,omitempty"`
+	Modifier string   `json:"modifier,omitempty"`
+	Scope    string   `json:"scope,omitempty"`
+	Color    string   `json:"color,omitempty"`
+	Letter   string   `json:"letter,omitempty"`
+	Mark     string   `json:"mark,omitempty"`
+	End      *Target  `json:"end,omitempty"`
 }
 
 // Command is the semantic reading of a matched phrase, shared with the
@@ -79,7 +83,9 @@ func actionCommand(action string, bs []Binding) Command {
 	for _, b := range bs {
 		switch b.Name {
 		case "target":
-			targets = append(targets, target(b.Sub))
+			targets = append(targets, list(b.Sub))
+		case "span":
+			targets = append(targets, span(b.Sub))
 		case "position":
 			cmd.Position = b.Value
 		}
@@ -91,9 +97,43 @@ func actionCommand(action string, bs []Binding) Command {
 	return cmd
 }
 
-// target reads a target rule's bindings: one primitive, or two around
-// "past", the first defaulting to "this".
-func target(bs []Binding) Target {
+// list reads a target rule's bindings: one item, or several joined by
+// "and".
+func list(bs []Binding) Target {
+	var items []Target
+	for _, b := range bs {
+		switch b.Name {
+		case "item":
+			items = append(items, item(b.Sub))
+		case "span":
+			items = append(items, span(b.Sub))
+		}
+	}
+	if len(items) == 1 {
+		return items[0]
+	}
+	return Target{Items: items}
+}
+
+// item reads a span, or "every <scope>" in a span that defaults to "this".
+func item(bs []Binding) Target {
+	t := Target{Mark: "this"}
+	every := ""
+	for _, b := range bs {
+		switch b.Name {
+		case "span":
+			t = span(b.Sub)
+		case "scope":
+			every = b.Value
+		}
+	}
+	t.Every = every
+	return t
+}
+
+// span reads one primitive, or two around "past", the first defaulting
+// to "this".
+func span(bs []Binding) Target {
 	var ends []Target
 	ranged := false
 	for _, b := range bs {

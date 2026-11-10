@@ -198,9 +198,9 @@ one with the fewest free words wins."
               (list :mark (or (funcall get "mark") "this")))
             (when-let* ((m (funcall get "modifier"))) (list :modifier m)))))
 
-(defun voxmacs-grammar--target (bindings)
-  "Target plist from a target rule's BINDINGS: a primitive, with :end
-the primitive after \"past\" for a range."
+(defun voxmacs-grammar--span (bindings)
+  "Target plist from a span rule's BINDINGS: a primitive, with :end the
+primitive after \"past\" for a range."
   (let ((ends (mapcar (lambda (b) (voxmacs-grammar--primitive (cdr b)))
                       (seq-filter (lambda (b) (equal (car b) "primitive")) bindings))))
     (cond
@@ -208,14 +208,38 @@ the primitive after \"past\" for a range."
      ((cdr ends) (append (car ends) (list :end (cadr ends))))
      (t (list :scope nil :mark "this" :end (car ends))))))
 
+(defun voxmacs-grammar--item (bindings)
+  "Target plist from an item rule's BINDINGS: a span, or (:every SCOPE
+. SPAN) for each instance of SCOPE in the span, by default \"this\"."
+  (let ((span (if-let* ((b (assoc "span" bindings)))
+                  (voxmacs-grammar--span (cdr b))
+                (list :scope nil :mark "this"))))
+    (if-let* ((scope (cdr (assoc "scope" bindings))))
+        (cons :every (cons scope span))
+      span)))
+
+(defun voxmacs-grammar--target (binding)
+  "Target plist from BINDING, a target or span rule.  A list of several
+items is (:items TARGETS)."
+  (if (equal (car binding) "span")
+      (voxmacs-grammar--span (cdr binding))
+    (let ((items (mapcar (lambda (b)
+                           (if (equal (car b) "item")
+                               (voxmacs-grammar--item (cdr b))
+                             (voxmacs-grammar--span (cdr b))))
+                         (cdr binding))))
+      (if (cdr items) (list :items items) (car items)))))
+
 (defconst voxmacs-grammar--action-slots '("action" "transfer" "exchange"))
 
 (defun voxmacs-grammar-parse (text vocabulary)
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
 An action is (:action A :scope S :color C :letter L) for a hat, or
 (:action A :scope S :mark M) for \"this\" or \"that\", with S nil when
-no scope was spoken.  A second target follows as :position P
-:destination TARGET, with P nil for \"swap\".  Dictation is
+no scope was spoken; (:action A :items TARGETS) for a list, and
+\(:action A :every SCOPE ...) for each SCOPE in a target.  A second
+target follows as :position P :destination TARGET, with P nil for
+\"swap\".  Dictation is
 (:command \"dictate\" :formatter F :text WORDS); an Emacs command
 \(:command \"run\" :name SPOKEN); the other commands (:command NAME),
 such as \"undo\"."
@@ -225,7 +249,7 @@ such as \"undo\"."
     (cond
      ((eq bindings 'none) nil)
      ((seq-some (lambda (b) (member (car b) voxmacs-grammar--action-slots)) bindings)
-      (let ((targets (mapcar #'cdr (seq-filter (lambda (b) (equal (car b) "target")) bindings))))
+      (let ((targets (seq-filter (lambda (b) (member (car b) '("target" "span"))) bindings)))
         (append (list :action (cdr (seq-find (lambda (b) (member (car b) voxmacs-grammar--action-slots))
                                              bindings)))
                 (voxmacs-grammar--target (car targets))
