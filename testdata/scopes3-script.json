@@ -1,0 +1,1325 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "take trim every escaped round that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 2,
+   "text": "move tail escaped box yellow gust before green joy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "pour end of escaped quad blue web",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "change previous escaped twin blue bomb",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "chuck section green van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "chuck start of every sub section pink mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "pour third sub sub section",
+   "vocabulary": "code"
+  },
+  {
+   "id": 8,
+   "text": "bring second part before pink cap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "pour chapter",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "chuck fourth paragraph this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 11,
+   "text": "post sub paragraph this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "clone every environment",
+   "vocabulary": "code"
+  },
+  {
+   "id": 13,
+   "text": "pour next command",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "take first element",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "take empty tags",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "bring leading next start tag to that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "clone end tag this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "clone start of next code cell blue cap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 19,
+   "text": "chuck first left paint",
+   "vocabulary": "code"
+  },
+  {
+   "id": 20,
+   "text": "take right paint that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "drink just trim blue urge",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "bring previous unit to blue web",
+   "vocabulary": "code"
+  },
+  {
+   "id": 23,
+   "text": "move selector green queen after red trap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 24,
+   "text": "move attribute that after blue lex",
+   "vocabulary": "code"
+  },
+  {
+   "id": 25,
+   "text": "place escaped twin",
+   "vocabulary": "code"
+  },
+  {
+   "id": 26,
+   "text": "clear language mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "force python",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "force java script",
+   "vocabulary": "code"
+  },
+  {
+   "id": 29,
+   "text": "force type script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "force rust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "force go lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "force c plus plus",
+   "vocabulary": "code"
+  },
+  {
+   "id": 33,
+   "text": "force c sharp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 34,
+   "text": "force java",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "force ruby",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "force lua",
+   "vocabulary": "code"
+  },
+  {
+   "id": 37,
+   "text": "force bash",
+   "vocabulary": "code"
+  },
+  {
+   "id": 38,
+   "text": "force c s s",
+   "vocabulary": "code"
+  },
+  {
+   "id": 39,
+   "text": "force c lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "force h t m l",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "force json",
+   "vocabulary": "code"
+  },
+  {
+   "id": 42,
+   "text": "force yaml",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "force markdown",
+   "vocabulary": "code"
+  },
+  {
+   "id": 44,
+   "text": "force emacs lisp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 45,
+   "text": "bring third escaped round that to this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 46,
+   "text": "change trim first escaped box that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "drink first escaped quad this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "drink first escaped twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "post section red cap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "change trim sub section",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "front sub sub section",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "post empty part",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "chuck content every chapter this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "pour every paragraph that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "place head sub paragraph",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "clone environment",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "take command this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "pour start of previous element this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 59,
+   "text": "front tags yellow crunch",
+   "vocabulary": "code"
+  },
+  {
+   "id": 60,
+   "text": "move leading fifth start tag after green lamp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "chuck end tag lamp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "chuck code cell",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "bring left paint red web after this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 64,
+   "text": "clone right paint yellow pit",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "clone trim trim this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 66,
+   "text": "clone unit",
+   "vocabulary": "code"
+  },
+  {
+   "id": 67,
+   "text": "clone inside every selector this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 68,
+   "text": "place fourth attribute",
+   "vocabulary": "code"
+  },
+  {
+   "id": 69,
+   "text": "place sub paragraph this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "clear language mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "force python",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "force java script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "force type script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "force rust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "force go lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "force c plus plus",
+   "vocabulary": "code"
+  },
+  {
+   "id": 77,
+   "text": "force c sharp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "force java",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "force ruby",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "force lua",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 81,
+   "text": "force bash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "force c s s",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "force c lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 84,
+   "text": "force h t m l",
+   "vocabulary": "code"
+  },
+  {
+   "id": 85,
+   "text": "force json",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 86,
+   "text": "force yaml",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 87,
+   "text": "force markdown",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 88,
+   "text": "force emacs lisp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 89,
+   "text": "place escaped round this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 90,
+   "text": "drink empty escaped box",
+   "vocabulary": "code"
+  },
+  {
+   "id": 91,
+   "text": "take escaped quad red lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 92,
+   "text": "front end of escaped twin",
+   "vocabulary": "code"
+  },
+  {
+   "id": 93,
+   "text": "pour every section this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 94,
+   "text": "front its next sub section fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 95,
+   "text": "pour sub sub section",
+   "vocabulary": "code"
+  },
+  {
+   "id": 96,
+   "text": "drink part that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 97,
+   "text": "chuck previous chapter",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 98,
+   "text": "pour trailing previous paragraph this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 99,
+   "text": "chuck bounds second sub paragraph this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 100,
+   "text": "change environment that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "change every command that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "pour fifth element",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 103,
+   "text": "clone second tags blue sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "move fourth start tag this after this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 105,
+   "text": "drink end tag",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "change code cell this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "change previous left paint",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 108,
+   "text": "bring its every right paint to that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 109,
+   "text": "place tail trim",
+   "vocabulary": "code"
+  },
+  {
+   "id": 110,
+   "text": "clone unit that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 111,
+   "text": "move previous selector this after red urge",
+   "vocabulary": "code"
+  },
+  {
+   "id": 112,
+   "text": "place fifth attribute",
+   "vocabulary": "code"
+  },
+  {
+   "id": 113,
+   "text": "place its end tag that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 114,
+   "text": "clear language mode",
+   "vocabulary": "code"
+  },
+  {
+   "id": 115,
+   "text": "force python",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "force java script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 117,
+   "text": "force type script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "force rust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 119,
+   "text": "force go lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 120,
+   "text": "force c plus plus",
+   "vocabulary": "code"
+  },
+  {
+   "id": 121,
+   "text": "force c sharp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 122,
+   "text": "force java",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 123,
+   "text": "force ruby",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 124,
+   "text": "force lua",
+   "vocabulary": "code"
+  },
+  {
+   "id": 125,
+   "text": "force bash",
+   "vocabulary": "code"
+  },
+  {
+   "id": 126,
+   "text": "force c s s",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 127,
+   "text": "force c lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 128,
+   "text": "force h t m l",
+   "vocabulary": "code"
+  },
+  {
+   "id": 129,
+   "text": "force json",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 130,
+   "text": "force yaml",
+   "vocabulary": "code"
+  },
+  {
+   "id": 131,
+   "text": "force markdown",
+   "vocabulary": "code"
+  },
+  {
+   "id": 132,
+   "text": "force emacs lisp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 133,
+   "text": "post third escaped round that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 134,
+   "text": "clone escaped box green imp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 135,
+   "text": "take escaped quad this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 136,
+   "text": "post third escaped twin red joy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 137,
+   "text": "place head third section mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 138,
+   "text": "change second sub section green gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 139,
+   "text": "post sub sub section",
+   "vocabulary": "code"
+  },
+  {
+   "id": 140,
+   "text": "bring part that before that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 141,
+   "text": "place previous chapter",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 142,
+   "text": "clone paragraph",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 143,
+   "text": "bring head sub paragraph this to red sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 144,
+   "text": "place environment this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 145,
+   "text": "chuck previous command",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 146,
+   "text": "post element pink lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 147,
+   "text": "bring trailing tags that to red imp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 148,
+   "text": "clone start tag this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 149,
+   "text": "chuck first end tag red zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 150,
+   "text": "take its third code cell this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 151,
+   "text": "place tail every left paint",
+   "vocabulary": "code"
+  },
+  {
+   "id": 152,
+   "text": "bring right paint that to yellow elm",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 153,
+   "text": "bring trim red drum before that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 154,
+   "text": "pour its unit pink van",
+   "vocabulary": "code"
+  },
+  {
+   "id": 155,
+   "text": "bring tail selector imp before yellow pit",
+   "vocabulary": "code"
+  },
+  {
+   "id": 156,
+   "text": "move inside fifth attribute before joy",
+   "vocabulary": "code"
+  },
+  {
+   "id": 157,
+   "text": "place next escaped round",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 158,
+   "text": "clear language mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 159,
+   "text": "force python",
+   "vocabulary": "code"
+  },
+  {
+   "id": 160,
+   "text": "force java script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 161,
+   "text": "force type script",
+   "vocabulary": "code"
+  },
+  {
+   "id": 162,
+   "text": "force rust",
+   "vocabulary": "code"
+  },
+  {
+   "id": 163,
+   "text": "force go lang",
+   "vocabulary": "code"
+  },
+  {
+   "id": 164,
+   "text": "force c plus plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 165,
+   "text": "force c sharp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 166,
+   "text": "force java",
+   "vocabulary": "code"
+  },
+  {
+   "id": 167,
+   "text": "force ruby",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 168,
+   "text": "force lua",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 169,
+   "text": "force bash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 170,
+   "text": "force c s s",
+   "vocabulary": "code"
+  },
+  {
+   "id": 171,
+   "text": "force c lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 172,
+   "text": "force h t m l",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 173,
+   "text": "force json",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 174,
+   "text": "force yaml",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 175,
+   "text": "force markdown",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 176,
+   "text": "force emacs lisp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 177,
+   "text": "move empty every escaped round before blue lex",
+   "vocabulary": "code"
+  },
+  {
+   "id": 178,
+   "text": "change every escaped box red van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 179,
+   "text": "move escaped quad green lex to blue elm",
+   "vocabulary": "code"
+  },
+  {
+   "id": 180,
+   "text": "move tail previous escaped twin that after green cap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 181,
+   "text": "clone section that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 182,
+   "text": "change sub section",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 183,
+   "text": "take sub sub section this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 184,
+   "text": "take part that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 185,
+   "text": "move chapter red trap after that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 186,
+   "text": "move every paragraph pink gust to gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 187,
+   "text": "post inside sub paragraph",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 188,
+   "text": "clone inside second environment this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 189,
+   "text": "place content command this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 190,
+   "text": "drink previous element green fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 191,
+   "text": "post tags that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 192,
+   "text": "clone every start tag",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 193,
+   "text": "change end tag yellow ox",
+   "vocabulary": "code"
+  },
+  {
+   "id": 194,
+   "text": "chuck second code cell yellow pit",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 195,
+   "text": "drink previous left paint",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 196,
+   "text": "front right paint",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 197,
+   "text": "take trim this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 198,
+   "text": "front unit that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 199,
+   "text": "move selector this to pink lex",
+   "vocabulary": "code"
+  },
+  {
+   "id": 200,
+   "text": "front every attribute yellow zone",
+   "vocabulary": "code"
+  },
+  {
+   "id": 201,
+   "text": "place trim short block yellow cap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 202,
+   "text": "clear language mode",
+   "vocabulary": "code"
+  },
+  {
+   "id": 203,
+   "text": "force python",
+   "vocabulary": "code"
+  },
+  {
+   "id": 204,
+   "text": "force java script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 205,
+   "text": "force type script",
+   "vocabulary": "code"
+  },
+  {
+   "id": 206,
+   "text": "force rust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 207,
+   "text": "force go lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 208,
+   "text": "force c plus plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 209,
+   "text": "force c sharp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 210,
+   "text": "force java",
+   "vocabulary": "code"
+  },
+  {
+   "id": 211,
+   "text": "force ruby",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 212,
+   "text": "force lua",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 213,
+   "text": "force bash",
+   "vocabulary": "code"
+  },
+  {
+   "id": 214,
+   "text": "force c s s",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 215,
+   "text": "force c lang",
+   "vocabulary": "code"
+  },
+  {
+   "id": 216,
+   "text": "force h t m l",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 217,
+   "text": "force json",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 218,
+   "text": "force yaml",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 219,
+   "text": "force markdown",
+   "vocabulary": "code"
+  },
+  {
+   "id": 220,
+   "text": "force emacs lisp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 221,
+   "text": "take previous escaped round green air",
+   "vocabulary": "code"
+  },
+  {
+   "id": 222,
+   "text": "bring visible escaped box trap after this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 223,
+   "text": "post end of next escaped quad yellow bomb",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 224,
+   "text": "front next escaped twin that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 225,
+   "text": "drink section",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 226,
+   "text": "chuck previous sub section that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 227,
+   "text": "clone next sub sub section green cap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 228,
+   "text": "clone bounds part this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 229,
+   "text": "move chapter after this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 230,
+   "text": "change end of every paragraph that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 231,
+   "text": "move every sub paragraph zone before this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 232,
+   "text": "take first environment blue pit",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 233,
+   "text": "place every command",
+   "vocabulary": "code"
+  },
+  {
+   "id": 234,
+   "text": "move element this after yard",
+   "vocabulary": "code"
+  },
+  {
+   "id": 235,
+   "text": "take fourth tags",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 236,
+   "text": "move just every start tag that before red trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 237,
+   "text": "place end tag yellow air",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 238,
+   "text": "place every code cell ox",
+   "vocabulary": "code"
+  },
+  {
+   "id": 239,
+   "text": "drink next left paint",
+   "vocabulary": "code"
+  },
+  {
+   "id": 240,
+   "text": "change just right paint",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 241,
+   "text": "move trim green imp after that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 242,
+   "text": "post every unit that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 243,
+   "text": "drink first selector yellow urge",
+   "vocabulary": "code"
+  },
+  {
+   "id": 244,
+   "text": "front every attribute fine",
+   "vocabulary": "code"
+  },
+  {
+   "id": 245,
+   "text": "place curly",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 246,
+   "text": "clear language mode",
+   "vocabulary": "code"
+  },
+  {
+   "id": 247,
+   "text": "force python",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 248,
+   "text": "force java script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 249,
+   "text": "force type script",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 250,
+   "text": "force rust",
+   "vocabulary": "code"
+  },
+  {
+   "id": 251,
+   "text": "force go lang",
+   "vocabulary": "code"
+  },
+  {
+   "id": 252,
+   "text": "force c plus plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 253,
+   "text": "force c sharp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 254,
+   "text": "force java",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 255,
+   "text": "force ruby",
+   "vocabulary": "code"
+  },
+  {
+   "id": 256,
+   "text": "force lua",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 257,
+   "text": "force bash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 258,
+   "text": "force c s s",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 259,
+   "text": "force c lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 260,
+   "text": "force h t m l",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 261,
+   "text": "force json",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 262,
+   "text": "force yaml",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 263,
+   "text": "force markdown",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 264,
+   "text": "force emacs lisp",
+   "vocabulary": "awake"
+  }
+ ]
+}

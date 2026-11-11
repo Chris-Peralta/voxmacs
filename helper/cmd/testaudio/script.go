@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"voxmacs/helper/internal/grammar"
@@ -324,4 +325,148 @@ func writeListsScript() error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(*root, "testdata", "lists-script.json"), append(data, '\n'), 0o644)
+}
+
+// scopesWords are the words scopes-script covers, each in at least
+// scopesPerWord commands.
+var scopesWords = []string{
+	"inside", "bounds", "leading", "trailing", "just", "visible", "start of", "end of",
+	"until", "between", "first", "second", "third", "fourth", "fifth", "last", "next", "previous", "grand",
+	"char", "sub", "token", "sentence", "file", "link", "paint", "string",
+	"pair", "round", "box", "curly", "diamond", "quad", "twin", "skis",
+	"class", "call", "comment", "lambda", "list", "map", "item", "key", "value", "name", "type", "condition",
+}
+
+const scopesPerWord = 4
+
+// scopes2Words are the second round of scope and modifier words, in
+// their own set so that scopes-tts stays as measured.
+var scopes2Words = []string{
+	"content", "empty", "its", "slice", "full line", "short block", "short paint", "instance",
+	"funk name", "class name", "params", "identifier", "invoke", "branch", "if state", "regex",
+}
+
+const scopes2PerWord = 6
+
+// scopes3Words are the markup scopes, escaped delimiters, cursorfree's
+// extra forms, "place" and forcing a language; each language word is
+// covered on its own.
+var scopes3Words = []string{
+	"escaped round", "escaped box", "escaped quad", "escaped twin",
+	"section", "sub section", "sub sub section", "part", "chapter", "paragraph", "sub paragraph",
+	"environment", "command", "element", "tags", "start tag", "end tag", "code cell",
+	"left paint", "right paint", "trim", "unit", "selector", "attribute", "place", "clear language mode",
+}
+
+const scopes3PerWord = 6
+
+// writeScopesScript covers modifier chains, scopes, ordinals, relative
+// scopes and range words: perWord commands for each of words, written
+// to testdata/<name>.json.
+func writeScopesScript(name string, words []string, perWord int) error {
+	g, err := loadGrammar()
+	if err != nil {
+		return err
+	}
+	r := rand.New(rand.NewSource(*seed))
+	pick := func(s []string) string { return s[r.Intn(len(s))] }
+	isCode := func(w string) bool { return slices.Contains(g.Slots["codescope"], w) }
+	scopeWord := func(code bool) string {
+		if code && r.Intn(2) == 0 {
+			return pick(g.Slots["codescope"])
+		}
+		return pick(g.Slots["scope"])
+	}
+	scoped := func(scope string) string {
+		switch r.Intn(6) {
+		case 0:
+			return "every " + scope
+		case 1:
+			return pick(g.Slots["ordinal"]) + " " + scope
+		case 2:
+			return pick(g.Slots["relative"]) + " " + scope
+		}
+		return scope
+	}
+	mark := func(chained bool) string {
+		switch r.Intn(3) {
+		case 0:
+			if chained {
+				return ""
+			}
+		case 1:
+			return pick(g.Slots["mark"])
+		}
+		if c := pick(append([]string{"", ""}, g.Slots["color"]...)); c != "" {
+			return c + " " + pick(g.Slots["letter"])
+		}
+		return pick(g.Slots["letter"])
+	}
+	target := func(focus string, code bool) string {
+		var mod string
+		switch {
+		case slices.Contains(g.Slots["modifier"], focus):
+			mod = focus
+			if r.Intn(2) == 0 {
+				mod += " " + scoped(scopeWord(code))
+			}
+		case slices.Contains(g.Slots["ordinal"], focus):
+			mod = focus + " " + pick([]string{"", "last ", "next ", "previous "}) + scopeWord(code)
+		case focus == "last":
+			mod = pick(append([]string{""}, g.Slots["ordinal"]...))
+			mod = strings.TrimSpace(mod+" last") + " " + scopeWord(code)
+		case focus == "next" || focus == "previous":
+			mod = strings.TrimSpace(pick(append([]string{"", ""}, g.Slots["ordinal"]...))+" "+focus) + " " + scopeWord(code)
+		case focus == "grand":
+			mod = "grand " + scopeWord(code)
+		default:
+			mod = scoped(focus)
+		}
+		if r.Intn(4) == 0 {
+			mod = pick(g.Slots["modifier"]) + " " + mod
+		}
+		return strings.TrimSpace(mod + " " + mark(true))
+	}
+	parsers := map[string]*grammar.Parser{}
+	for _, v := range []string{"awake", "code"} {
+		if parsers[v], err = grammar.NewParser(g, v, g.Wake.Phrase); err != nil {
+			return err
+		}
+	}
+	if slices.Contains(words, "clear language mode") {
+		words = append(slices.Clone(words), g.Slots["language"]...)
+	}
+	var cmds []testset.Command
+	for k := 0; k < perWord; k++ {
+		for _, w := range words {
+			code := isCode(w) || r.Intn(3) == 0
+			var text string
+			switch {
+			case w == "clear language mode":
+				text = w
+			case slices.Contains(g.Slots["language"], w):
+				text = "force " + w
+			case w == "place":
+				text = "place " + target(scopeWord(code), code)
+			case w == "its":
+				text = pick(g.Slots["transfer"]) + " " + mark(false) + " " + pick(g.Slots["position"]) + " its " + scopeWord(code)
+			case slices.Contains(g.Slots["range"], w):
+				text = pick(g.Slots["action"]) + " " + mark(false) + " " + w + " " + target(scopeWord(code), code)
+			case r.Intn(5) == 0:
+				text = pick(g.Slots["transfer"]) + " " + target(w, code) + " " + pick(g.Slots["position"]) + " " + mark(false)
+			default:
+				text = pick(g.Slots["action"]) + " " + target(w, code)
+			}
+			vocab := map[bool]string{false: "awake", true: "code"}[code]
+			if _, ok := parsers[vocab].Parse(text); !ok {
+				return fmt.Errorf("scopes script: %q is not a %s command", text, vocab)
+			}
+			cmds = append(cmds, testset.Command{ID: len(cmds) + 1, Text: text, Vocabulary: vocab})
+		}
+	}
+	data, err := json.MarshalIndent(testset.Script{Seed: *seed, Commands: cmds}, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(*root, "testdata", name+".json"), append(data, '\n'), 0o644)
 }

@@ -1,0 +1,945 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "drink inside funk red pit",
+   "vocabulary": "code"
+  },
+  {
+   "id": 2,
+   "text": "post bounds",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "chuck leading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "change trailing",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "drink just blue lex",
+   "vocabulary": "code"
+  },
+  {
+   "id": 6,
+   "text": "move visible every key pink ox to this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 7,
+   "text": "take start of line that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "change start of end of this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "pour green lex until twin that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "chuck blue cap between every curly this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "post first previous skis",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "drink second lambda yellow sun",
+   "vocabulary": "code"
+  },
+  {
+   "id": 13,
+   "text": "chuck third name that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 14,
+   "text": "move fourth next box before this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 15,
+   "text": "take fifth next line that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "take fourth last link",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "pour fourth next arg blue cap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 18,
+   "text": "pour third previous line this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 19,
+   "text": "clone grand type this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 20,
+   "text": "take trailing next char pit",
+   "vocabulary": "code"
+  },
+  {
+   "id": 21,
+   "text": "front previous sub green imp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 22,
+   "text": "clone bounds token",
+   "vocabulary": "code"
+  },
+  {
+   "id": 23,
+   "text": "move sentence that after blue lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "pour file",
+   "vocabulary": "code"
+  },
+  {
+   "id": 25,
+   "text": "clone link van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "front paint yellow crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "change every string mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "move every pair that before that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 29,
+   "text": "pour round this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "move box after this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 31,
+   "text": "move visible curly after hush",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "clone diamond that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 33,
+   "text": "pour next quad",
+   "vocabulary": "code"
+  },
+  {
+   "id": 34,
+   "text": "change visible twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "front head every skis this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "take inside class that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 37,
+   "text": "clone leading previous call",
+   "vocabulary": "code"
+  },
+  {
+   "id": 38,
+   "text": "chuck previous comment",
+   "vocabulary": "code"
+  },
+  {
+   "id": 39,
+   "text": "bring every lambda this before pink sun",
+   "vocabulary": "code"
+  },
+  {
+   "id": 40,
+   "text": "post list this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 41,
+   "text": "drink previous map yellow crunch",
+   "vocabulary": "code"
+  },
+  {
+   "id": 42,
+   "text": "change fourth item this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 43,
+   "text": "bring key that before that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 44,
+   "text": "post value zone",
+   "vocabulary": "code"
+  },
+  {
+   "id": 45,
+   "text": "post name yellow north",
+   "vocabulary": "code"
+  },
+  {
+   "id": 46,
+   "text": "drink type this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 47,
+   "text": "bring second condition blue joy to pink urge",
+   "vocabulary": "code"
+  },
+  {
+   "id": 48,
+   "text": "chuck inside value green bomb",
+   "vocabulary": "code"
+  },
+  {
+   "id": 49,
+   "text": "change bounds every block lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "change leading sub",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "move trailing this after this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "post just quad that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "front visible this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 54,
+   "text": "clone visible start of",
+   "vocabulary": "code"
+  },
+  {
+   "id": 55,
+   "text": "change end of next line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "pour green drum until trailing box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "change blue joy between next value fine",
+   "vocabulary": "code"
+  },
+  {
+   "id": 58,
+   "text": "change first previous string red fine",
+   "vocabulary": "code"
+  },
+  {
+   "id": 59,
+   "text": "move second pair yellow pit to yellow zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "bring third previous pair after that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "post bounds fourth next char that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "move fifth next string to that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "chuck first last sentence",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "front next char blue sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "move second previous token this after this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "pour grand twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "chuck char this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "take previous sub",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "bring just every token to that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 70,
+   "text": "take visible sentence",
+   "vocabulary": "code"
+  },
+  {
+   "id": 71,
+   "text": "pour first file that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "move tail second link to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "pour every paint that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "drink visible third string that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 75,
+   "text": "drink pair that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "drink round",
+   "vocabulary": "code"
+  },
+  {
+   "id": 77,
+   "text": "chuck box this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 78,
+   "text": "pour fourth curly that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "bring every diamond to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "front every quad that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 81,
+   "text": "clone twin urge",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "front skis that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "post third class green urge",
+   "vocabulary": "code"
+  },
+  {
+   "id": 84,
+   "text": "pour call",
+   "vocabulary": "code"
+  },
+  {
+   "id": 85,
+   "text": "clone head every comment that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 86,
+   "text": "move lambda yellow air to this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 87,
+   "text": "clone previous list",
+   "vocabulary": "code"
+  },
+  {
+   "id": 88,
+   "text": "move map before this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 89,
+   "text": "clone trailing every item green zone",
+   "vocabulary": "code"
+  },
+  {
+   "id": 90,
+   "text": "pour every key this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 91,
+   "text": "clone inside next value",
+   "vocabulary": "code"
+  },
+  {
+   "id": 92,
+   "text": "bring bounds name this to this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 93,
+   "text": "take type",
+   "vocabulary": "code"
+  },
+  {
+   "id": 94,
+   "text": "take condition red trap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 95,
+   "text": "change inside first pair red zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 96,
+   "text": "front bounds pink lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 97,
+   "text": "move leading class this to red elm",
+   "vocabulary": "code"
+  },
+  {
+   "id": 98,
+   "text": "take visible trailing",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 99,
+   "text": "front visible just yellow trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 100,
+   "text": "drink visible file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "change start of next sentence air",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "move head end of blue cap before that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 103,
+   "text": "take red joy until third quad",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "change yellow hush between call green air",
+   "vocabulary": "code"
+  },
+  {
+   "id": 105,
+   "text": "bring first sentence after this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "change second previous link this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "bring tail third last sub red hush before this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 108,
+   "text": "change trailing fourth curly yard",
+   "vocabulary": "code"
+  },
+  {
+   "id": 109,
+   "text": "clone fifth comment red trap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 110,
+   "text": "front inside fifth last curly",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 111,
+   "text": "take head fourth next curly yellow lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 112,
+   "text": "bring previous paint zone before green joy",
+   "vocabulary": "code"
+  },
+  {
+   "id": 113,
+   "text": "move grand file pink gust to gust",
+   "vocabulary": "code"
+  },
+  {
+   "id": 114,
+   "text": "front head char",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 115,
+   "text": "drink leading second sub this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "front just token this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 117,
+   "text": "post previous sentence green fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "post file that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 119,
+   "text": "change every link",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 120,
+   "text": "clone paint yellow ox",
+   "vocabulary": "code"
+  },
+  {
+   "id": 121,
+   "text": "clone second string yellow pit",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 122,
+   "text": "clone previous pair",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 123,
+   "text": "take round",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 124,
+   "text": "post box this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 125,
+   "text": "post fourth curly pink zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 126,
+   "text": "take inside diamond this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 127,
+   "text": "pour previous quad this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 128,
+   "text": "chuck twin green joy",
+   "vocabulary": "code"
+  },
+  {
+   "id": 129,
+   "text": "change trailing previous skis yellow pit",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 130,
+   "text": "front class that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 131,
+   "text": "take call green elm",
+   "vocabulary": "code"
+  },
+  {
+   "id": 132,
+   "text": "post trailing every comment",
+   "vocabulary": "code"
+  },
+  {
+   "id": 133,
+   "text": "take lambda that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 134,
+   "text": "change every list",
+   "vocabulary": "code"
+  },
+  {
+   "id": 135,
+   "text": "take next map yellow bomb",
+   "vocabulary": "code"
+  },
+  {
+   "id": 136,
+   "text": "drink start of next item that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 137,
+   "text": "change every key ox",
+   "vocabulary": "code"
+  },
+  {
+   "id": 138,
+   "text": "front previous value that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 139,
+   "text": "post next name this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 140,
+   "text": "bring type red crunch after this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 141,
+   "text": "pour condition yellow bomb",
+   "vocabulary": "code"
+  },
+  {
+   "id": 142,
+   "text": "front inside",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 143,
+   "text": "clone bounds that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 144,
+   "text": "move leading imp before trap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 145,
+   "text": "front trailing",
+   "vocabulary": "code"
+  },
+  {
+   "id": 146,
+   "text": "bring just line to red gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 147,
+   "text": "drink visible next block pink cap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 148,
+   "text": "move start of paint that to that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 149,
+   "text": "front bounds end of next line this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 150,
+   "text": "drink ox until inside value mike",
+   "vocabulary": "code"
+  },
+  {
+   "id": 151,
+   "text": "take green queen between third name that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 152,
+   "text": "drink first block",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 153,
+   "text": "move second previous lambda that before green mike",
+   "vocabulary": "code"
+  },
+  {
+   "id": 154,
+   "text": "drink third next line blue ox",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 155,
+   "text": "bring fourth sentence to that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 156,
+   "text": "chuck fifth previous char red joy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 157,
+   "text": "drink second last skis",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 158,
+   "text": "pour next string",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 159,
+   "text": "bring previous pair green web to blue gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 160,
+   "text": "post grand token this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 161,
+   "text": "drink inside char",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 162,
+   "text": "move sub blue lamp before pink lamp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 163,
+   "text": "post tail token",
+   "vocabulary": "code"
+  },
+  {
+   "id": 164,
+   "text": "bring previous sentence this to blue lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 165,
+   "text": "front file that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 166,
+   "text": "clone link fine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 167,
+   "text": "front every paint that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 168,
+   "text": "move second string before yellow imp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 169,
+   "text": "post pair that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 170,
+   "text": "front bounds previous round mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 171,
+   "text": "bring fourth box to joy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 172,
+   "text": "take curly",
+   "vocabulary": "code"
+  },
+  {
+   "id": 173,
+   "text": "pour diamond",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 174,
+   "text": "change every quad this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 175,
+   "text": "bring next twin blue north after cap",
+   "vocabulary": "code"
+  },
+  {
+   "id": 176,
+   "text": "take skis that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 177,
+   "text": "take inside class that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 178,
+   "text": "front bounds every call red mike",
+   "vocabulary": "code"
+  },
+  {
+   "id": 179,
+   "text": "post comment",
+   "vocabulary": "code"
+  },
+  {
+   "id": 180,
+   "text": "drink visible lambda that",
+   "vocabulary": "code"
+  },
+  {
+   "id": 181,
+   "text": "bring fourth list pink joy to yellow bomb",
+   "vocabulary": "code"
+  },
+  {
+   "id": 182,
+   "text": "drink map red lamp",
+   "vocabulary": "code"
+  },
+  {
+   "id": 183,
+   "text": "drink next item red hush",
+   "vocabulary": "code"
+  },
+  {
+   "id": 184,
+   "text": "front next key",
+   "vocabulary": "code"
+  },
+  {
+   "id": 185,
+   "text": "front previous value this",
+   "vocabulary": "code"
+  },
+  {
+   "id": 186,
+   "text": "chuck visible name blue sun",
+   "vocabulary": "code"
+  },
+  {
+   "id": 187,
+   "text": "front just type",
+   "vocabulary": "code"
+  },
+  {
+   "id": 188,
+   "text": "front next condition green elm",
+   "vocabulary": "code"
+  }
+ ]
+}

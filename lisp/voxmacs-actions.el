@@ -21,6 +21,8 @@
 (require 'voxmacs-dictate)
 (require 'voxmacs-hats)
 (require 'voxmacs-scopes)
+(require 'voxmacs-modifiers)
+(require 'voxmacs-languages)
 
 (defcustom voxmacs-flash-duration 0.15
   "Seconds to highlight a target before a destructive action; 0 disables."
@@ -32,10 +34,29 @@
 (defvar-local voxmacs-vocabulary nil
   "Vocabulary used while awake in this buffer, a key of `templates' in the
 vocabulary file.  The `code' vocabulary adds scopes such as funk and arg.
-nil picks `code' in programming modes and `awake' elsewhere.")
+nil picks `code' in programming modes, wherever a tree-sitter parser is
+active, under a forced language and in Org and Markdown buffers with code
+blocks, and `awake' elsewhere.")
 
 (defun voxmacs-buffer-vocabulary ()
-  (or voxmacs-vocabulary (if (derived-mode-p 'prog-mode) 'code 'awake)))
+  (or voxmacs-vocabulary
+      (if (or (derived-mode-p 'prog-mode) (voxmacs-scopes--treesit-p) (voxmacs-languages-code-p)) 'code 'awake)))
+
+(defun voxmacs-awake-vocabulary ()
+  "The vocabulary while awake: that of the selected window's buffer, or
+`code' when another visible window shows code, since hats there can be
+targets.  A prompt keeps the vocabulary of the window it was opened from."
+  (with-current-buffer (window-buffer (or (minibuffer-selected-window) (selected-window)))
+    (let ((own (voxmacs-buffer-vocabulary)))
+      (if (and (eq own 'awake) (not voxmacs-vocabulary)
+               (seq-some (lambda (w) (with-current-buffer (window-buffer w) (eq (voxmacs-buffer-vocabulary) 'code)))
+                         (window-list-1 nil 'nomini 'visible)))
+          'code
+        own))))
+
+(defvar voxmacs-vocabulary-change-hook nil
+  "Hook run when a buffer's vocabulary may have changed, as after
+\"force <language>\".")
 
 (defvar voxmacs-state 'awake
   "Core listening state: `awake' or `asleep'.")
@@ -86,7 +107,7 @@ waits its turn."
 (defun voxmacs--run (text)
   (voxmacs-commands-ensure)
   (with-current-buffer (window-buffer (selected-window))
-    (let ((cmd (voxmacs-grammar-parse text (if (eq voxmacs-state 'asleep) 'asleep (voxmacs-buffer-vocabulary)))))
+    (let ((cmd (voxmacs-grammar-parse text (if (eq voxmacs-state 'asleep) 'asleep (voxmacs-awake-vocabulary)))))
       (pcase cmd
         ('nil (voxmacs--report text (if (eq voxmacs-state 'asleep) 'ignored 'rejected)
                                (unless (eq voxmacs-state 'asleep) "not a command: %S") text))
@@ -102,9 +123,22 @@ waits its turn."
          (if (voxmacs-commands-press (if (equal key "confirm") ?\r ?\C-g))
              (voxmacs--report text 'executed)
            (voxmacs--report text 'failed "no prompt to %s" key)))
+        (`(:command "force" :language ,spoken) (voxmacs--force text spoken))
+        (`(:command "clear") (voxmacs--force text nil))
         (`(:command "dictate" :formatter ,formatter :text ,words)
          (voxmacs--act text 'insert (cons formatter words)))
         (`(:action ,action . ,spec) (voxmacs--run-action text action spec))))))
+
+(defun voxmacs--force (text spoken)
+  "Force the language SPOKEN names in the selected buffer, or with nil
+go back to its major mode's."
+  (let ((name (and spoken (voxmacs-grammar-language spoken))))
+    (if (and name (not (voxmacs-languages-mode name)))
+        (voxmacs--report text 'failed "no mode for %s here" spoken)
+      (with-current-buffer (window-buffer (or (minibuffer-selected-window) (selected-window)))
+        (setq voxmacs-language name))
+      (run-hooks 'voxmacs-vocabulary-change-hook)
+      (voxmacs--report text 'executed))))
 
 (defconst voxmacs--needs-content '("take" "chuck" "bring" "move" "swap" "clone")
   "Actions that refuse an empty target.")
@@ -114,30 +148,55 @@ waits its turn."
 
 (defun voxmacs--run-action (text action spec)
   "Resolve the targets in SPEC, a parsed action plist, and run ACTION."
-  (let* ((source (voxmacs--pieces spec))
+  (let* ((spec (voxmacs--infer-its spec))
+         (targets (voxmacs--pieces spec))
          (dest-spec (plist-get spec :destination))
-         (dest (and dest-spec (voxmacs--pieces dest-spec)))
-         (targets (unless (stringp source) (mapcar #'cdr source))))
+         (dest (and dest-spec (voxmacs--pieces dest-spec))))
     (cond
-     ((stringp source) (voxmacs--report text 'failed "%s" source))
+     ((stringp targets) (voxmacs--report text 'failed "%s" targets))
      ((stringp dest) (voxmacs--report text 'failed "%s" dest))
+     ((equal action "place")
+      (setq voxmacs-scopes-instance-reference (mapcar #'voxmacs--region targets))
+      (voxmacs--report text 'executed))
      ((and (member action voxmacs--needs-content)
-           (seq-some (lambda (tg) (let ((r (voxmacs--region tg))) (= (car r) (cdr r)))) targets))
+           (seq-some (lambda (tg) (and (not (voxmacs-scopes-prop tg :position))
+                                       (not (member (voxmacs-scopes-prop tg :scope) '("line" "full line")))
+                                       (let ((r (voxmacs--region tg))) (= (car r) (cdr r)))))
+                     targets))
       (voxmacs--report text 'failed "nothing to %s here" action))
      ((and (member action voxmacs--cursor-actions)
            (cdr (delete-dups (mapcar #'cursorfree-buffer targets))))
       (voxmacs--report text 'failed "cursors can't span buffers"))
      ((equal action "chuck")
-      (let ((regions (voxmacs--merge
-                      (mapcar (lambda (p) (voxmacs-scopes-removal (car p) (voxmacs--region (cdr p))))
-                              source))))
-        (voxmacs--act text 'chuck (list (mapcar #'cursorfree-make-target regions)) regions)))
+      (let* ((just (seq-filter #'voxmacs--exact-removal-p targets))
+             (regions (voxmacs--merge
+                       (mapcar (lambda (tg) (voxmacs-scopes-removal (voxmacs-scopes-prop tg :scope) (voxmacs--region tg)))
+                               (seq-remove #'voxmacs--exact-removal-p targets))))
+             (exact (mapcar (lambda (tg) (voxmacs-scopes-removal (voxmacs-scopes-prop tg :scope) (voxmacs--region tg)))
+                            just)))
+        (voxmacs--act text 'chuck
+                      (list (append (mapcar #'cursorfree-make-target regions)
+                                    (mapcar (lambda (r) (cursorfree-make-target r :deletion-region r)) exact)))
+                      (append regions exact))))
      (t (voxmacs--act text (intern action)
-                      (if dest
-                          (list targets (plist-get spec :position) (mapcar #'cdr dest))
-                        (list targets))
+                      (if dest (list targets (plist-get spec :position) dest) (list targets))
                       (when (member action '("change" "move"))
                         (mapcar #'voxmacs--region targets)))))))
+
+(defun voxmacs--exact-removal-p (target)
+  "Whether deleting TARGET removes only its text: with \"just\", for a
+blank line, or for delimiters stuck to the text before them, as in
+\"call(x)\"."
+  (or (voxmacs-scopes-prop target :just)
+      (and (member (voxmacs-scopes-prop target :scope) '("line" "full line"))
+           (with-current-buffer (cursorfree-buffer target)
+             (let ((r (voxmacs-scopes-region target)))
+               (string-blank-p (buffer-substring (car r) (cdr r))))))
+      (and (let ((scope (voxmacs-scopes-prop target :scope)))
+             (or (voxmacs-scopes-delimited-p scope) (equal scope "call")))
+           (with-current-buffer (cursorfree-buffer target)
+             (let ((c (char-before (car (voxmacs-scopes-region target)))))
+               (and c (not (memq c '(?\s ?\t ?\n)))))))))
 
 (defun voxmacs--merge (regions)
   "REGIONS, marker pairs, in order per buffer, joining those that overlap
@@ -155,77 +214,137 @@ or have only whitespace between them, so that they are removed as one."
           (setcdr (car out) (max (cdr r) (cdar out)))
         (push (cons (car r) (cdr r)) out)))))
 
+(defun voxmacs--infer-its (spec)
+  "SPEC with each \"its\" replaced by the mark of the target before it,
+in spoken order, as Cursorless infers it: \"bring air after line its\"."
+  (let (previous)
+    (cl-labels ((primitive (p)
+                  (let ((mods (plist-get p :modifiers)))
+                    (if (not (seq-find (lambda (m) (equal (plist-get m :type) "its")) mods))
+                        (progn (setq previous (voxmacs--mark-of p)) p)
+                      (unless previous (user-error "\"its\" needs a target before it"))
+                      (append (list :modifiers (seq-remove (lambda (m) (equal (plist-get m :type) "its")) mods))
+                              previous
+                              (cl-loop for (k v) on p by #'cddr
+                                       unless (memq k '(:modifiers :color :letter :mark)) append (list k v))))))
+                (span (p)
+                  (let ((start (primitive p)))
+                    (if-let* ((end (plist-get p :end)))
+                        (plist-put (copy-sequence start) :end (primitive end))
+                      start)))
+                (target (p)
+                  (if-let* ((items (plist-get p :items)))
+                      (list :items (mapcar #'span items))
+                    (span p))))
+      (let ((main (target (cl-loop for (k v) on spec by #'cddr
+                                   unless (memq k '(:destination :position)) append (list k v)))))
+        (if-let* ((dest (plist-get spec :destination)))
+            (append main (list :position (plist-get spec :position) :destination (target dest)))
+          main)))))
+
+(defun voxmacs--mark-of (spec)
+  (if (plist-get spec :letter)
+      (list :color (plist-get spec :color) :letter (plist-get spec :letter))
+    (list :mark (plist-get spec :mark))))
+
 (defun voxmacs--pieces (spec)
-  "List of (SCOPE . TARGET), a cursorfree target for each region SPEC
-names, or a string saying why there is none.  SCOPE is what decides
-the removal of the target."
+  "Cursorfree targets for the regions SPEC names, or a string saying why
+there are none."
   (condition-case err
-      (mapcan #'voxmacs--item (or (plist-get spec :items) (list spec)))
+      (mapcan #'voxmacs--span (or (plist-get spec :items) (list spec)))
     (user-error (error-message-string err))))
 
-(defun voxmacs--item (spec)
-  "Pieces for one item of a list: a span, or each instance of a scope in it."
-  (if-let* ((scope (plist-get spec :every)))
-      (let ((span (cddr spec)))
-        (mapcan (lambda (anchor)
-                  (mapcar (lambda (tg) (cons scope tg))
-                          (voxmacs-scopes-every scope anchor
-                                                (or (plist-get span :scope) (plist-get span :end)
-                                                    (plist-get span :modifier)))))
-                (voxmacs--span span)))
-    (mapcar (lambda (tg) (cons (plist-get spec :scope) tg)) (voxmacs--span spec))))
-
 (defun voxmacs--span (spec)
-  "Targets SPEC names: one per region of its start, through its :end."
-  (let ((starts (voxmacs--primitive spec))
-        (end (plist-get spec :end)))
+  "Targets SPEC names: one per region of its start, through its :end.
+A leading \"every\" applies to the whole range, and an end without
+modifiers takes the start's scopes, as in Cursorless."
+  (let ((end (plist-get spec :end))
+        (mods (plist-get spec :modifiers)))
     (if (not end)
-        starts
-      (let ((ends (voxmacs--primitive end)))
+        (voxmacs--primitive spec)
+      (let* ((every (when (equal (plist-get (car mods) :type) "every") (car mods)))
+             (mods (if every (cdr mods) mods))
+             (starts (voxmacs--primitive (plist-put (copy-sequence spec) :modifiers mods)))
+             (ends (voxmacs--primitive
+                    (if (plist-get end :modifiers) end
+                      (plist-put (copy-sequence end) :modifiers
+                                 (seq-filter (lambda (m) (equal (plist-get m :type) "containing")) mods))))))
         (when (cdr ends) (user-error "a range ends at one place"))
-        (mapcar (lambda (start)
-                  (unless (eq (cursorfree-buffer start) (cursorfree-buffer (car ends)))
-                    (user-error "a range stays in one buffer"))
-                  (cursorfree-past start (car ends)))
-                starts)))))
+        (let ((ranges (mapcan (lambda (start) (voxmacs--range (plist-get spec :range) start (car ends)))
+                              starts)))
+          (if every (voxmacs-modifiers-apply (list every) ranges) ranges))))))
+
+(defun voxmacs--range (kind start end)
+  "Targets from START to END: one through both for \"past\", up to END
+for \"until\", and between them for \"between\"; for \"slice\", one on
+each line from START's to END's, in START's columns."
+  (unless (eq (cursorfree-buffer start) (cursorfree-buffer end))
+    (user-error "a range stays in one buffer"))
+  (with-current-buffer (cursorfree-buffer start)
+    (let ((a (voxmacs-scopes-region start)) (b (voxmacs-scopes-region end)))
+      (when (> (car a) (car b)) (cl-rotatef a b))
+      (pcase kind
+        ("past" (let ((target (cursorfree-past start end)))
+                  (setf (cursorfree-region-properties target) (list :explicit t))
+                  (list target)))
+        ("until" (list (voxmacs-scopes-target (cons (car a) (car b)) :explicit t)))
+        ("between" (list (voxmacs-scopes-target (cons (cdr a) (max (cdr a) (car b))) :explicit t)))
+        ("slice" (voxmacs--slice (voxmacs-scopes-region start) (voxmacs-scopes-region end)))))))
+
+(defun voxmacs--slice (from to)
+  "Targets in FROM's columns on each line from FROM's to TO's, skipping
+lines with nothing there."
+  (save-excursion
+    (let* ((cols (progn (goto-char (car from)) (cons (current-column) (progn (goto-char (cdr from)) (current-column)))))
+           (lines (sort (list (line-number-at-pos (car from)) (line-number-at-pos (car to))) #'<))
+           out)
+      (goto-char (point-min))
+      (forward-line (1- (car lines)))
+      (dotimes (_ (1+ (- (cadr lines) (car lines))))
+        (let* ((beg (progn (move-to-column (car cols)) (point)))
+               (end (progn (move-to-column (cdr cols)) (point))))
+          (when (< beg end) (push (voxmacs-scopes-target (cons beg end) :explicit t) out)))
+        (forward-line 1))
+      (nreverse out))))
 
 (defun voxmacs--primitive (spec)
-  "Targets for one end of SPEC: a hat or mark, widened by scope and modifier."
-  (mapcar (lambda (region)
-            (let ((target (voxmacs-scopes-apply (plist-get spec :scope) (cursorfree-make-target region))))
-              (pcase (plist-get spec :modifier)
-                ("head" (cursorfree-line-left target))
-                ("tail" (cursorfree-line-right target))
-                (_ target))))
-          (voxmacs--mark-regions
-           (if (plist-get spec :letter)
-               (list :color (plist-get spec :color) :letter (plist-get spec :letter))
-             (list :mark (plist-get spec :mark))))))
+  "Targets for one end of SPEC: a hat or mark, changed by its modifiers."
+  (voxmacs-modifiers-apply
+   (plist-get spec :modifiers)
+   (mapcar (lambda (region) (cursorfree-make-target region))
+           (voxmacs--mark-regions
+            (if (plist-get spec :letter)
+                (list :color (plist-get spec :color) :letter (plist-get spec :letter))
+              (list :mark (plist-get spec :mark)))
+            (plist-get spec :modifiers)))))
 
 (defvar voxmacs--that nil
   "Marker pairs (BEG . END) around what the last voice command acted on.")
 
-(defun voxmacs--mark-regions (mark)
-  "Marker pairs (BEG . END) for the regions MARK names."
+(defun voxmacs--mark-regions (mark &optional bare)
+  "Marker pairs (BEG . END) for the regions MARK names.
+With BARE, \"this\" without a selection is the cursor itself, for a
+modifier to widen, rather than the symbol there."
   (pcase mark
     (`(:color ,color :letter ,letter)
      (list (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter))
                (user-error "no %s hat on %s" color letter))))
     ('(:mark "this")
-     (mapcar (lambda (r) (cons (copy-marker (car r)) (copy-marker (cdr r)))) (voxmacs--this-regions)))
+     (mapcar (lambda (r) (cons (copy-marker (car r)) (copy-marker (cdr r)))) (voxmacs--this-regions bare)))
     ('(:mark "that")
      (or (mapcan (lambda (m) (when (marker-buffer (car m)) (list (cons (copy-marker (car m)) (copy-marker (cdr m))))))
                  voxmacs--that)
          (user-error "nothing to call that yet")))))
 
-(defun voxmacs--this-regions ()
-  "\"This\" at each cursor: its region, else the symbol there, else point."
+(defun voxmacs--this-regions (&optional bare)
+  "\"This\" at each cursor: its region, else the symbol there unless
+BARE, else point."
   (let ((at (lambda (pt mk active)
               (if (and active (/= pt mk))
                   (cons (min pt mk) (max pt mk))
                 (save-excursion
                   (goto-char pt)
-                  (or (bounds-of-thing-at-point 'symbol) (cons pt pt)))))))
+                  (or (unless bare (bounds-of-thing-at-point 'symbol)) (cons pt pt)))))))
     (sort (cons (funcall at (point) (mark t) (use-region-p))
                 (when (bound-and-true-p multiple-cursors-mode)
                   (mapcar (lambda (c)
@@ -332,9 +451,12 @@ Return markers around each region \"that\" names afterwards."
       (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0)))
     (pcase action
       ('take
-       (cursorfree-select target)
-       (activate-mark)
-       (setq deactivate-mark nil))
+       (if (seq-every-p (lambda (s) (voxmacs-scopes-prop s :position)) sources)
+           (progn (deactivate-mark)
+                  (cursorfree-on-content-region-cursor-effect target (lambda (r) (goto-char (car r)))))
+         (cursorfree-select target)
+         (activate-mark)
+         (setq deactivate-mark nil)))
       ((or 'front 'post)
        (deactivate-mark)
        (cursorfree-on-content-region-cursor-effect target

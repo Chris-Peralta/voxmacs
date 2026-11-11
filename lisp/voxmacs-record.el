@@ -19,6 +19,7 @@
   :group 'voxmacs)
 
 (defvar voxmacs--recording nil "Plist of the recording in progress.")
+(defvar voxmacs-mode)
 
 (defun voxmacs--record-event (msg)
   (when voxmacs--recording
@@ -29,12 +30,12 @@
       (append-to-file (point-min) (point-max) (expand-file-name "events.jsonl" (plist-get voxmacs--recording :dir))))))
 
 (defun voxmacs--hat-map ()
-  "Hats in the current buffer as (COLOR CHAR (LINE COLUMN)) lists."
+  "Hats in the current buffer as (COLOR CHAR [LINE COLUMN]) lists."
   (mapcar (lambda (hat)
             (let ((pos (marker-position (hatty--hat-marker hat))))
               (list (symbol-name (hatty--hat-color hat))
                     (string (hatty--hat-character hat))
-                    (save-excursion (goto-char pos) (list (line-number-at-pos) (current-column))))))
+                    (save-excursion (goto-char pos) (vector (line-number-at-pos) (current-column))))))
           (seq-filter (lambda (h) (eq (marker-buffer (hatty--hat-marker h)) (current-buffer)))
                       hatty--hats)))
 
@@ -65,7 +66,7 @@
       (setq voxmacs--recording (list :dir dir :buffer (current-buffer) :args args :start (float-time))
             voxmacs-helper-args (append args (list "-record" (expand-file-name "audio.wav" dir))))
       (add-hook 'voxmacs-event-functions #'voxmacs--record-event)
-      (voxmacs-mode 1)
+      (unless voxmacs-mode (voxmacs-mode 1))
       (voxmacs--start)
       (message "voxmacs: recording to %s; run this command again to stop" dir))))
 

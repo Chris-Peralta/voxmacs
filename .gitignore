@@ -2,6 +2,10 @@
 *-autoloads.el
 /.eask/
 
+# Emacs autosave and lock files
+\#*#
+.#*
+
 # Downloaded test data and models
 /testdata/external/
 /models/

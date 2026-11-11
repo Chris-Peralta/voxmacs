@@ -6,6 +6,7 @@ The scenario is a list of steps:
   {"emit": {...}}       print a message; a "seq" of "current" becomes the last seq received
   {"wait_vocab": N}     wait until N set_vocabulary messages arrived (each is acknowledged)
   {"sleep": SECONDS}
+  {"stderr": TEXT}      print a line to stderr
   {"exit": CODE}
   {"signal": NUMBER}    kill itself with that signal
 Received messages are appended, one per line, to SCENARIO.received.
@@ -42,6 +43,8 @@ for step in scenario:
     elif "wait_vocab" in step:
         with cond:
             cond.wait_for(lambda: vocabs[0] >= step["wait_vocab"], timeout=10)
+    elif "stderr" in step:
+        print(step["stderr"], file=sys.stderr, flush=True)
     elif "sleep" in step:
         time.sleep(step["sleep"])
     elif "signal" in step:

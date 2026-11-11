@@ -1,19 +1,29 @@
 package grammar
 
 // Target is what an action acts on: a hat (color and letter) or a mark,
-// optionally widened to a scope and by a modifier such as "head". A range
-// ("air past bomb") runs from the target through End. With Every, it is
-// each instance of that scope in the target. A list ("air and bomb") has
-// only Items.
+// changed by Modifiers, which apply from the last (nearest the mark) to
+// the first. A range ("air past bomb") runs from the target to End, as
+// Range says. A list ("air and bomb") has only Items.
 type Target struct {
-	Items    []Target `json:"items,omitempty"`
-	Every    string   `json:"every,omitempty"`
-	Modifier string   `json:"modifier,omitempty"`
-	Scope    string   `json:"scope,omitempty"`
-	Color    string   `json:"color,omitempty"`
-	Letter   string   `json:"letter,omitempty"`
-	Mark     string   `json:"mark,omitempty"`
-	End      *Target  `json:"end,omitempty"`
+	Items     []Target   `json:"items,omitempty"`
+	Modifiers []Modifier `json:"modifiers,omitempty"`
+	Color     string     `json:"color,omitempty"`
+	Letter    string     `json:"letter,omitempty"`
+	Mark      string     `json:"mark,omitempty"`
+	Range     string     `json:"range,omitempty"`
+	End       *Target    `json:"end,omitempty"`
+}
+
+// Modifier is one step of a target's chain. Type is "containing",
+// "every", "grand", "ordinal" or "relative" for a scope; otherwise it is
+// the spoken modifier, such as "inside" or "start of". Index counts
+// ordinals from 1, and from the end when negative ("last" is -1). Offset
+// counts relative scopes, negative for "previous".
+type Modifier struct {
+	Type   string `json:"type"`
+	Scope  string `json:"scope,omitempty"`
+	Index  int    `json:"index,omitempty"`
+	Offset int    `json:"offset,omitempty"`
 }
 
 // Command is the semantic reading of a matched phrase, shared with the
@@ -28,6 +38,7 @@ type Command struct {
 	Name        string  `json:"name,omitempty"`
 	Formatter   string  `json:"formatter,omitempty"`
 	Text        string  `json:"text,omitempty"`
+	Language    string  `json:"language,omitempty"`
 }
 
 // actionSlots name the action word of a template that takes targets.
@@ -57,11 +68,14 @@ func (p *Parser) Parse(text string) (Command, bool) {
 	}
 	for _, slot := range actionSlots {
 		if action, ok := m.Slots[slot]; ok {
-			return actionCommand(action, m.Bindings), true
+			return p.actionCommand(action, m.Bindings), true
 		}
 	}
 	if text, ok := m.Slots[FreeSlot]; ok {
 		return Command{Command: "dictate", Formatter: m.Slots["formatter"], Text: text}, true
+	}
+	if language, ok := m.Slots["language"]; ok {
+		return Command{Command: "force", Language: language}, true
 	}
 	if name, ok := m.Slots["emacs"]; ok {
 		return Command{Command: "run", Name: name}, true
@@ -77,15 +91,15 @@ func (p *Parser) Parse(text string) (Command, bool) {
 	return Command{}, false
 }
 
-func actionCommand(action string, bs []Binding) Command {
+func (p *Parser) actionCommand(action string, bs []Binding) Command {
 	cmd := Command{Action: action}
 	var targets []Target
 	for _, b := range bs {
 		switch b.Name {
 		case "target":
-			targets = append(targets, list(b.Sub))
+			targets = append(targets, p.list(b.Sub))
 		case "span":
-			targets = append(targets, span(b.Sub))
+			targets = append(targets, p.span(b.Sub))
 		case "position":
 			cmd.Position = b.Value
 		}
@@ -97,16 +111,13 @@ func actionCommand(action string, bs []Binding) Command {
 	return cmd
 }
 
-// list reads a target rule's bindings: one item, or several joined by
+// list reads a target rule's bindings: one span, or several joined by
 // "and".
-func list(bs []Binding) Target {
+func (p *Parser) list(bs []Binding) Target {
 	var items []Target
 	for _, b := range bs {
-		switch b.Name {
-		case "item":
-			items = append(items, item(b.Sub))
-		case "span":
-			items = append(items, span(b.Sub))
+		if b.Name == "span" {
+			items = append(items, p.span(b.Sub))
 		}
 	}
 	if len(items) == 1 {
@@ -115,53 +126,37 @@ func list(bs []Binding) Target {
 	return Target{Items: items}
 }
 
-// item reads a span, or "every <scope>" in a span that defaults to "this".
-func item(bs []Binding) Target {
-	t := Target{Mark: "this"}
-	every := ""
-	for _, b := range bs {
-		switch b.Name {
-		case "span":
-			t = span(b.Sub)
-		case "scope":
-			every = b.Value
-		}
-	}
-	t.Every = every
-	return t
-}
-
-// span reads one primitive, or two around "past", the first defaulting
-// to "this".
-func span(bs []Binding) Target {
+// span reads one primitive, or two around a range word, the first
+// defaulting to "this".
+func (p *Parser) span(bs []Binding) Target {
 	var ends []Target
-	ranged := false
+	rangeWord := ""
 	for _, b := range bs {
 		switch b.Name {
 		case "primitive":
-			ends = append(ends, primitive(b.Sub))
+			ends = append(ends, p.primitive(b.Sub))
 		case "range":
-			ranged = true
+			rangeWord = b.Value
 			if len(ends) == 0 {
 				ends = append(ends, Target{Mark: "this"})
 			}
 		}
 	}
 	t := ends[0]
-	if ranged {
-		t.End = &ends[1]
+	if rangeWord != "" {
+		t.Range, t.End = rangeWord, &ends[1]
 	}
 	return t
 }
 
-func primitive(bs []Binding) Target {
+func (p *Parser) primitive(bs []Binding) Target {
 	var t Target
 	for _, b := range bs {
 		switch b.Name {
-		case "modifier":
-			t.Modifier = b.Value
-		case "scope":
-			t.Scope = b.Value
+		case "chain":
+			for _, m := range b.Sub {
+				t.Modifiers = append(t.Modifiers, p.modifier(m.Sub))
+			}
 		case "color":
 			t.Color = b.Value
 		case "letter":
@@ -177,4 +172,38 @@ func primitive(bs []Binding) Target {
 		t.Mark = "this"
 	}
 	return t
+}
+
+// modifier reads a mod rule's bindings.
+func (p *Parser) modifier(bs []Binding) Modifier {
+	m := Modifier{Type: "containing"}
+	ordinal, last := 0, false
+	for _, b := range bs {
+		switch b.Name {
+		case "modifier":
+			return Modifier{Type: b.Value}
+		case "kind":
+			m.Scope = b.Sub[0].Value
+		case "every", "grand":
+			m.Type = b.Name
+		case "ordinal":
+			ordinal = p.file.Ordinals[b.Value]
+		case "last":
+			last = true
+		case "relative":
+			m.Type, m.Offset = "relative", 1
+			if b.Value == "previous" {
+				m.Offset = -1
+			}
+		}
+	}
+	switch {
+	case m.Type == "relative":
+		m.Offset *= max(ordinal, 1)
+	case last:
+		m.Type, m.Index = "ordinal", -max(ordinal, 1)
+	case ordinal != 0:
+		m.Type, m.Index = "ordinal", ordinal
+	}
+	return m
 }

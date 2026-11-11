@@ -6,25 +6,26 @@
 (defconst voxmacs-test--conformance
   (expand-file-name "../grammar/conformance.json" voxmacs-grammar--lisp-dir))
 
+(defun voxmacs-test--expect->modifier (m)
+  (let-alist m
+    (append (list :type .type)
+            (when .scope (list :scope .scope))
+            (when .index (list :index .index))
+            (when .offset (list :offset .offset)))))
+
 (defun voxmacs-test--expect->target (expect)
-  (cond
-   ((alist-get 'items expect)
-    (list :items (mapcar #'voxmacs-test--expect->target (alist-get 'items expect))))
-   ((alist-get 'every expect)
-    (cons :every (cons (alist-get 'every expect)
-                       (voxmacs-test--expect->target (assq-delete-all 'every (copy-alist expect))))))
-   (t
-    (append (list :scope (alist-get 'scope expect))
-            (if (alist-get 'mark expect)
-                (list :mark (alist-get 'mark expect))
-              (list :color (alist-get 'color expect) :letter (alist-get 'letter expect)))
-            (when-let* ((m (alist-get 'modifier expect))) (list :modifier m))
-            (when-let* ((end (alist-get 'end expect))) (list :end (voxmacs-test--expect->target end)))))))
+  (let-alist expect
+    (if .items
+        (list :items (mapcar #'voxmacs-test--expect->target .items))
+      (append (list :modifiers (mapcar #'voxmacs-test--expect->modifier .modifiers))
+              (if .mark (list :mark .mark) (list :color .color :letter .letter))
+              (when .end (list :range .range :end (voxmacs-test--expect->target .end)))))))
 
 (defun voxmacs-test--expect->plist (expect)
   (cond
    ((null expect) nil)
    ((alist-get 'name expect) (list :command "run" :name (alist-get 'name expect)))
+   ((alist-get 'language expect) (list :command "force" :language (alist-get 'language expect)))
    ((alist-get 'text expect)
     (list :command "dictate" :formatter (alist-get 'formatter expect) :text (alist-get 'text expect)))
    ((alist-get 'command expect) (list :command (alist-get 'command expect)))
@@ -52,7 +53,7 @@
 
 (ert-deftest voxmacs-grammar-default-color ()
   (should (equal (voxmacs-grammar-parse "take bomb" 'awake)
-                 '(:action "take" :scope nil :color "default" :letter "bomb"))))
+                 '(:action "take" :modifiers nil :color "default" :letter "bomb"))))
 
 (ert-deftest voxmacs-grammar-rejects-partial-and-extra-words ()
   (dolist (s '("chuck blue" "chuck blue air please" "please chuck blue air" "chuck blue air air"))
@@ -83,7 +84,7 @@
         (asleep (json-parse-string (json-serialize (voxmacs-grammar-protocol-vocabulary 'asleep))
                                    :object-type 'alist :array-type 'list)))
     (should (member "<action> <target>" (alist-get 'templates awake)))
-    (should (member "[<modifier>] <mark>" (alist-get 'primitive (alist-get 'rules awake))))
+    (should (member "[<chain>] <mark>" (alist-get 'primitive (alist-get 'rules awake))))
     (should (alist-get 'position (alist-get 'slots awake)))
     (should (= 26 (length (alist-get 'letter (alist-get 'slots awake)))))
     (should (equal (alist-get 'templates asleep) '("wake up")))

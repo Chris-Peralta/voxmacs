@@ -51,4 +51,35 @@ HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
                                   (mc/all-fake-cursors))))
                   #'car-less-than-car))))
 
+(defun voxmacs-test-taken (command)
+  "Run COMMAND, then return what each cursor selects, and put point and
+the region back."
+  (transient-mark-mode 1)
+  (let ((pt (point)))
+    (voxmacs-test-from-timer command)
+    (prog1 (voxmacs-test-selections)
+      (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0))
+      (deactivate-mark)
+      (goto-char pt))))
+
+(defmacro voxmacs-test-at (text pos &rest body)
+  "Run BODY in a text buffer holding TEXT, point at POS (a string to
+find, point before it), with a hat on its first character: blue for the
+word \"bravo\" and default on \"alpha\"."
+  (declare (indent 2))
+  `(voxmacs-test-with-buffer ,text
+       (delq nil (list (when (string-search "alpha" ,text) (list "default" ?a (1+ (string-search "alpha" ,text))))
+                       (when (string-search "bravo" ,text) (list "blue" ?b (1+ (string-search "bravo" ,text))))))
+     (goto-char (1+ (string-search ,pos ,text)))
+     ,@body))
+
+(defmacro voxmacs-test-python (text pos &rest body)
+  (declare (indent 2))
+  `(progn
+     (skip-unless (and (fboundp 'treesit-language-available-p) (treesit-language-available-p 'python)))
+     (voxmacs-test-with-buffer ,text nil
+       (python-ts-mode)
+       (goto-char (1+ (string-search ,pos ,text)))
+       ,@body)))
+
 (provide 'voxmacs-test-helpers)

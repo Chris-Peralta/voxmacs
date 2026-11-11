@@ -37,6 +37,11 @@ release archive unpacked into `user-emacs-directory'."
   :type 'number
   :group 'voxmacs)
 
+(defcustom voxmacs-log-max-size 1000000
+  "Characters kept in *voxmacs-log*; the oldest lines go first."
+  :type 'natnum
+  :group 'voxmacs)
+
 (defcustom voxmacs-macos-check t
   "Non-nil to check on macOS that this Emacs can be granted the microphone."
   :type 'boolean
@@ -53,7 +58,22 @@ release archive unpacked into `user-emacs-directory'."
 (defun voxmacs--log (fmt &rest args)
   (with-current-buffer (get-buffer-create "*voxmacs-log*")
     (goto-char (point-max))
-    (insert (format-time-string "%T.%3N ") (apply #'format fmt args) "\n")))
+    (insert (format-time-string "%T.%3N ") (apply #'format fmt args) "\n")
+    (when (> (buffer-size) voxmacs-log-max-size)
+      (save-excursion
+        (goto-char (- (point-max) voxmacs-log-max-size))
+        (forward-line 1)
+        (delete-region (point-min) (point))))))
+
+(defun voxmacs--lines (proc chunk fn)
+  "Call FN on each whole line PROC has sent, CHUNK being its newest output."
+  (let ((pending (concat (process-get proc 'pending) chunk))
+        (start 0)
+        end)
+    (while (setq end (string-search "\n" pending start))
+      (funcall fn (substring pending start end))
+      (setq start (1+ end)))
+    (process-put proc 'pending (substring pending start))))
 
 (defun voxmacs-running-p ()
   (and voxmacs--process (process-live-p voxmacs--process)))
@@ -69,18 +89,17 @@ release archive unpacked into `user-emacs-directory'."
 (defun voxmacs--send (msg)
   (when (voxmacs-running-p)
     (let ((line (json-serialize msg)))
-      (voxmacs--log "-> %s" line)
+      (voxmacs--log "-> %s" (if (assq 'grammar msg)
+                                (format "%s (grammar: %d bytes)"
+                                        (json-serialize (assq-delete-all 'grammar (copy-alist msg)))
+                                        (string-bytes line))
+                              line))
       (condition-case err
           (process-send-string voxmacs--process (concat line "\n"))
         (error (voxmacs--log "send failed: %s" (error-message-string err)))))))
 
 (defun voxmacs--wanted-vocabulary ()
-  "The vocabulary to listen with.  A prompt keeps the vocabulary of the
-window it was opened from, to avoid a switch while it is open."
-  (if (eq voxmacs-state 'asleep)
-      'asleep
-    (with-current-buffer (window-buffer (or (minibuffer-selected-window) (selected-window)))
-      (voxmacs-buffer-vocabulary))))
+  (if (eq voxmacs-state 'asleep) 'asleep (voxmacs-awake-vocabulary)))
 
 (defun voxmacs--send-vocabulary (&optional force)
   (let* ((vocab (voxmacs--wanted-vocabulary))
@@ -100,6 +119,7 @@ window it was opened from, to avoid a switch while it is open."
   (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
 
 (add-hook 'voxmacs-grammar-change-hook #'voxmacs--on-grammar-change)
+(add-hook 'voxmacs-vocabulary-change-hook #'voxmacs--on-grammar-change)
 
 (defun voxmacs--on-buffer-change (&rest _)
   (when (and (voxmacs-running-p) (eq voxmacs-state 'awake))
@@ -108,13 +128,10 @@ window it was opened from, to avoid a switch while it is open."
 ;;;; Receiving
 
 (defun voxmacs--filter (proc chunk)
-  (let ((pending (concat (process-get proc 'pending) chunk))
-        (start 0)
-        end)
-    (while (setq end (string-search "\n" pending start))
-      (voxmacs--handle-line (substring pending start end))
-      (setq start (1+ end)))
-    (process-put proc 'pending (substring pending start))))
+  (voxmacs--lines proc chunk #'voxmacs--handle-line))
+
+(defun voxmacs--stderr-filter (proc chunk)
+  (voxmacs--lines proc chunk (lambda (line) (voxmacs--log "stderr %s" line))))
 
 (defun voxmacs--handle-line (line)
   (voxmacs--log "<- %s" line)
@@ -220,7 +237,9 @@ which lets every program run from it record")))))
                       :connection-type 'pipe
                       :coding 'utf-8
                       :noquery t
-                      :stderr (get-buffer-create " *voiced-stderr*")
+                      :stderr (make-pipe-process :name "voiced-stderr"
+                                                 :noquery t
+                                                 :filter #'voxmacs--stderr-filter)
                       :filter #'voxmacs--filter
                       :sentinel #'voxmacs--sentinel)))
 

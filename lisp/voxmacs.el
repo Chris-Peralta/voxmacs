@@ -61,7 +61,7 @@
 (defun voxmacs-on ()
   "Start listening: run the helper and accept commands."
   (interactive)
-  (voxmacs-mode 1)
+  (unless voxmacs-mode (voxmacs-mode 1))
   (unless (voxmacs-running-p)
     (voxmacs--start)))
 

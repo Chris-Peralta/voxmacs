@@ -33,3 +33,16 @@ third = 3
 #    "size" and all three change.  C-g goes back to one cursor.
 def volume(width, height, depth):
     return width * height * depth
+
+
+# >> Say "change funk name" and the hat of "width" above.
+#    Expect: "volume" goes and the cursor waits in its place.
+# >> Say "take every branch" and the hat of "zero".
+#    Expect: three cursors, on the if, the elif and the else branch.
+def sign(n):
+    if n > 0:
+        return "positive"
+    elif n < 0:
+        return "negative"
+    else:
+        return "zero"

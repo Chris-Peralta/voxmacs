@@ -264,8 +264,8 @@ The formatters, shown for the words "user name":
 M-x voxmacs-sleep and M-x voxmacs-wake do the same from the keyboard.
 
 
-* SCOPES IN CODE
-================
+* SCOPES
+========
 
 In programming modes, a scope between the action and the hat widens
 the target from the word to something bigger:
@@ -291,8 +291,42 @@ function you are in, and "chuck line" deletes the current line.
 each argument of the call around the cursor, and "chuck every line funk
 blue sun" deletes every line of that function.
 
-Scopes are only understood in programming modes: in this buffer,
-"chuck funk ..." does nothing.
+Code scopes such as funk and arg are understood in programming modes,
+buffers with a tree-sitter parser, and Org and Markdown code blocks,
+where they follow the block's language.  "force python" makes the
+current buffer Python for voice commands; "clear language mode" undoes
+it.  When any visible window shows code, its words work from every
+window.  These work everywhere, this buffer too:
+
+  char, sub, token, sentence, file, link, paint, string, full line
+  short block and short paint (stop at the brackets around them)
+  instance (the same text elsewhere: "take every instance blue sun")
+  round ( )  box [ ]  curly { }  diamond < >  quad " "  twin ' '
+  skis ` `  pair (any of these)
+  escaped round \( \)  escaped box \[ \]  escaped quad \" \"
+  escaped twin \' \'
+  left paint, right paint (from the target to a space on one side)
+  section (Org and Markdown headings; in LaTeX, \section), part,
+  chapter, sub section, sub sub section, paragraph, sub paragraph,
+  environment and command (LaTeX)
+  element, tags, start tag, end tag (XML and HTML)
+  code cell (from one "# %%" line to the next)
+
+        (one [two three] four)
+
+>> Put the cursor on "two" and say "take inside round".
+
+   Expect: "one [two three] four" is selected: everything between
+   ( and ).
+
+Modifiers stack, nearest the hat first: "chuck inside box", "take
+second token", "take last line", "take next token", "post end of
+line", "take grand round" (the round around this one).  "until" and
+"between" make ranges that leave out the end, or both ends, and "slice"
+puts a cursor on each line between two targets, in the first one's
+columns.  "content" and "empty" keep only targets with or without text:
+"chuck empty every line file".  "its" reuses the hat before it: "bring
+blue sun after its line" copies the word below its own line.
 
 
 * RUN EMACS COMMANDS
@@ -366,12 +400,23 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   <target> and <target>             up to four targets at once, with a
                                     cursor each for take, front, post, change
   head / tail <target>              from the line start / to the line end
-  <action> <scope> [color] <letter> in code: line, block, funk, arg,
-                                    statement
-  <action> <scope> [this / that]    in code: the scope around the cursor
-                                    / the last target
-  <action> every <scope> [<target>] in code: each such scope around or
-                                    inside the target
+  <action> <scope> [color] <letter> the scope around a word; code
+                                    scopes (funk, arg, class...) in code
+  <action> <scope> [this / that]    the scope around the cursor / the
+                                    last target
+  <action> every <scope> [<target>] each such scope around or inside
+                                    the target
+  first ... fifth / last / next /   an instance of a scope by position
+    previous / grand <scope>
+  inside / bounds / leading /       modify a target; up to three
+    trailing / just / visible /     modifiers stack
+    start of / end of / content /
+    empty / its / trim
+  <target> until / between <target> a range without its end / ends
+  <target> slice <target>           a cursor on each line between
+  place <target>                    the next "every instance" stays in
+                                    the target, "next instance" starts
+                                    after it
   say / sentence / title <words>    type words as prose
   snake / dash / camel / pascal /   type words as an identifier
   constant <words>
@@ -379,6 +424,8 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   sleep now / wake up               sleep and wake
   run <command name>                open M-x with that command
   go ahead / cancel                 RET / C-g in a prompt
+  force <language> /                set / unset the buffer's language
+    clear language mode
 
   M-x voxmacs-on / voxmacs-off      start and stop listening
   M-x voxmacs-run-command           type a command instead of saying it

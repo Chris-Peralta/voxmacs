@@ -86,6 +86,10 @@
   (when-let* ((s (alist-get (intern word) (voxmacs-grammar--get 'letters))))
     (string-to-char s)))
 
+(defun voxmacs-grammar-language (spoken)
+  "The language name, as Org source blocks use, that SPOKEN names."
+  (alist-get (intern spoken) (voxmacs-grammar--get 'languages)))
+
 (defun voxmacs-grammar-colors ()
   (alist-get "color" (voxmacs-grammar-slots) nil nil #'equal))
 
@@ -192,59 +196,68 @@ one with the fewest free words wins."
 
 ;;;; Parsing
 
+(defun voxmacs-grammar--modifier (bindings)
+  "Modifier plist from a mod rule's BINDINGS: (:type TYPE :scope SCOPE),
+with :index for an ordinal (negative from the end) and :offset for a
+relative scope (negative for \"previous\"), or (:type WORD) for a
+modifier such as \"inside\"."
+  (let ((get (lambda (k) (cdr (assoc k bindings)))))
+    (if-let* ((simple (funcall get "modifier")))
+        (list :type simple)
+      (let ((scope (cdar (funcall get "kind")))
+            (n (alist-get (intern (or (funcall get "ordinal") "")) (voxmacs-grammar--get 'ordinals))))
+        (cond
+         ((funcall get "relative")
+          (list :type "relative" :scope scope
+                :offset (* (or n 1) (if (equal (funcall get "relative") "previous") -1 1))))
+         ((funcall get "last") (list :type "ordinal" :scope scope :index (- (or n 1))))
+         (n (list :type "ordinal" :scope scope :index n))
+         ((funcall get "every") (list :type "every" :scope scope))
+         ((funcall get "grand") (list :type "grand" :scope scope))
+         (t (list :type "containing" :scope scope)))))))
+
 (defun voxmacs-grammar--primitive (bindings)
   "Target plist from a primitive rule's BINDINGS."
   (let ((get (lambda (k) (cdr (assoc k bindings)))))
-    (append (list :scope (funcall get "scope"))
-            (if (funcall get "letter")
-                (list :color (or (funcall get "color") "default") :letter (funcall get "letter"))
-              (list :mark (or (funcall get "mark") "this")))
-            (when-let* ((m (funcall get "modifier"))) (list :modifier m)))))
+    (cons :modifiers
+          (cons (mapcar (lambda (m) (voxmacs-grammar--modifier (cdr m))) (funcall get "chain"))
+                (if (funcall get "letter")
+                    (list :color (or (funcall get "color") "default") :letter (funcall get "letter"))
+                  (list :mark (or (funcall get "mark") "this")))))))
 
 (defun voxmacs-grammar--span (bindings)
-  "Target plist from a span rule's BINDINGS: a primitive, with :end the
-primitive after \"past\" for a range."
+  "Target plist from a span rule's BINDINGS: a primitive, with :range
+and :end the primitive after the range word."
   (let ((ends (mapcar (lambda (b) (voxmacs-grammar--primitive (cdr b)))
-                      (seq-filter (lambda (b) (equal (car b) "primitive")) bindings))))
+                      (seq-filter (lambda (b) (equal (car b) "primitive")) bindings)))
+        (range (cdr (assoc "range" bindings))))
     (cond
-     ((not (assoc "range" bindings)) (car ends))
-     ((cdr ends) (append (car ends) (list :end (cadr ends))))
-     (t (list :scope nil :mark "this" :end (car ends))))))
-
-(defun voxmacs-grammar--item (bindings)
-  "Target plist from an item rule's BINDINGS: a span, or (:every SCOPE
-. SPAN) for each instance of SCOPE in the span, by default \"this\"."
-  (let ((span (if-let* ((b (assoc "span" bindings)))
-                  (voxmacs-grammar--span (cdr b))
-                (list :scope nil :mark "this"))))
-    (if-let* ((scope (cdr (assoc "scope" bindings))))
-        (cons :every (cons scope span))
-      span)))
+     ((not range) (car ends))
+     ((cdr ends) (append (car ends) (list :range range :end (cadr ends))))
+     (t (list :modifiers nil :mark "this" :range range :end (car ends))))))
 
 (defun voxmacs-grammar--target (binding)
   "Target plist from BINDING, a target or span rule.  A list of several
-items is (:items TARGETS)."
+spans is (:items TARGETS)."
   (if (equal (car binding) "span")
       (voxmacs-grammar--span (cdr binding))
-    (let ((items (mapcar (lambda (b)
-                           (if (equal (car b) "item")
-                               (voxmacs-grammar--item (cdr b))
-                             (voxmacs-grammar--span (cdr b))))
-                         (cdr binding))))
+    (let ((items (mapcar (lambda (b) (voxmacs-grammar--span (cdr b)))
+                         (seq-filter (lambda (b) (equal (car b) "span")) (cdr binding)))))
       (if (cdr items) (list :items items) (car items)))))
 
 (defconst voxmacs-grammar--action-slots '("action" "transfer" "exchange"))
 
 (defun voxmacs-grammar-parse (text vocabulary)
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
-An action is (:action A :scope S :color C :letter L) for a hat, or
-(:action A :scope S :mark M) for \"this\" or \"that\", with S nil when
-no scope was spoken; (:action A :items TARGETS) for a list, and
-\(:action A :every SCOPE ...) for each SCOPE in a target.  A second
-target follows as :position P :destination TARGET, with P nil for
-\"swap\".  Dictation is
+An action is (:action A :modifiers MODS :color C :letter L) for a hat,
+or (:action A :modifiers MODS :mark M) for \"this\" or \"that\", where
+MODS apply from the last to the first (see `voxmacs-grammar--modifier');
+a range adds :range R :end TARGET, and a list is (:action A :items
+TARGETS).  A second target follows as :position P :destination TARGET,
+with P nil for \"swap\".  Dictation is
 (:command \"dictate\" :formatter F :text WORDS); an Emacs command
-\(:command \"run\" :name SPOKEN); the other commands (:command NAME),
+\(:command \"run\" :name SPOKEN); a forced language (:command \"force\"
+:language SPOKEN); the other commands (:command NAME),
 such as \"undo\"."
   (let* ((text (voxmacs-grammar-normalize text))
          (bindings (voxmacs-grammar--bindings text vocabulary))
@@ -261,6 +274,7 @@ such as \"undo\"."
                         :destination (voxmacs-grammar--target (cadr targets)))))))
      ((funcall get "text")
       (list :command "dictate" :formatter (funcall get "formatter") :text (funcall get "text")))
+     ((funcall get "language") (list :command "force" :language (funcall get "language")))
      ((funcall get "emacs") (list :command "run" :name (funcall get "emacs")))
      ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
      (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))

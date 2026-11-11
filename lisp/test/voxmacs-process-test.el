@@ -231,6 +231,24 @@ Inside BODY, `received' returns the messages the helper got."
             (should (equal (nreverse seen) '("a" "b" "c"))))
         (delete-process proc)))))
 
+(ert-deftest voxmacs-record-session-keeps-the-running-mode ()
+  (let* ((voxmacs-record-directory (make-temp-file "voxmacs-rec" t))
+         (file (make-temp-file "voxmacs-scenario" nil ".json"
+                               (json-serialize (vector voxmacs-test--hello voxmacs-test--ready))))
+         (voxmacs-helper-program voxmacs-test--fake)
+         (voxmacs-helper-args (list file))
+         (shapes hatty-shapes))
+    (unwind-protect
+        (voxmacs-test-with-buffer "alpha beta\n" nil
+          (voxmacs-mode 1)
+          (voxmacs-record-session)
+          (voxmacs-record-session)
+          (voxmacs-mode -1)
+          (should (equal hatty-shapes shapes)))
+      (voxmacs-mode -1)
+      (setq hatty-shapes shapes)
+      (delete-directory voxmacs-record-directory t))))
+
 (ert-deftest voxmacs-record-session-saves-before-after-and-events ()
   (let* ((voxmacs-record-directory (make-temp-file "voxmacs-rec" t))
          (scenario (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
@@ -240,6 +258,8 @@ Inside BODY, `received' returns the messages the helper got."
          (voxmacs-helper-args (list file)))
     (unwind-protect
         (voxmacs-test-with-buffer "alpha beta gamma\n" '(("blue" ?b 7))
+          (hatty-mode 1)
+          (hatty-reallocate)
           (cl-letf (((symbol-function 'voxmacs-mode) #'ignore))
             (voxmacs-record-session)
             (voxmacs-test--wait (lambda () (equal (buffer-string) "alpha gamma\n")))
@@ -251,5 +271,46 @@ Inside BODY, `received' returns the messages the helper got."
                            "alpha gamma\n"))
             (should (string-match-p "chuck blue bomb"
                                     (with-temp-buffer (insert-file-contents (expand-file-name "events.jsonl" dir)) (buffer-string))))
+            (should (length= (with-temp-buffer (insert-file-contents (expand-file-name "hats.json" dir))
+                                               (json-parse-buffer))
+                             3))
             (should (equal voxmacs-helper-args (list file)))))
       (delete-directory voxmacs-record-directory t))))
+
+;;;; Log
+
+(defun voxmacs-test--log ()
+  (with-current-buffer (get-buffer-create "*voxmacs-log*") (buffer-string)))
+
+(defmacro voxmacs-test-with-fresh-log (&rest body)
+  `(progn (when (get-buffer "*voxmacs-log*") (kill-buffer "*voxmacs-log*"))
+          ,@body))
+
+(ert-deftest voxmacs-log-summarizes-vocabularies ()
+  (voxmacs-test-with-fresh-log
+   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+     (let ((line (seq-find (lambda (l) (string-search "set_vocabulary" l))
+                           (split-string (voxmacs-test--log) "\n"))))
+       (should (string-match-p "\"name\":\"awake\".*grammar: [0-9]+ bytes" line))
+       (should-not (string-search "<emacs>" line))))))
+
+(ert-deftest voxmacs-log-keeps-the-helper-stderr ()
+  (voxmacs-test-with-fresh-log
+   (voxmacs-test-with-helper (list voxmacs-test--hello '((stderr . "model failed to load")) '((exit . 1)))
+     (voxmacs-test--wait (lambda () (not (voxmacs-running-p))))
+     (should (string-search "model failed to load" (voxmacs-test--log))))))
+
+(ert-deftest voxmacs-log-drops-the-oldest-lines ()
+  (voxmacs-test-with-fresh-log
+   (let ((voxmacs-log-max-size 2000))
+     (voxmacs-test-with-helper
+         (append (list voxmacs-test--hello)
+                 (mapcar (lambda (i) `((stderr . ,(format "line %03d %s" i (make-string 40 ?x)))))
+                         (number-sequence 1 200))
+                 '(((exit . 0))))
+       (voxmacs-test--wait (lambda () (string-search "line 200" (voxmacs-test--log))))
+       (let ((log (voxmacs-test--log)))
+         (should (<= (length log) 2000))
+         (should-not (string-search "line 001" log))
+         (should (string-match-p "\\`[0-9:.]+ " log)))))))
