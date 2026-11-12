@@ -1,4 +1,4 @@
 {
-  "config": "ctc-nemo-480",
-  "accuracy": 0.978494623655914
+  "config": "ctc-nemo-480-fp32",
+  "accuracy": 0.989247311827957
 }

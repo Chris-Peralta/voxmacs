@@ -40,6 +40,10 @@ any new commands have been chosen to limit mishearings and performance.
 | force c lang | force c | "c" alone wasn't heard |
 | dash | kebab | kebab kept getting heard as "say" |
 | sleep now | go to sleep | |
+| number | numb | "numb one" mostly wasn't heard at all |
+| meta | alt | Emacs's name; "alt" was dropped more |
+| pound | hash | "hash" was heard as "hush" or not at all |
+| double quote | dub quote | "dub quote" was heard as "web" |
 
 ## Behavior
 
@@ -48,7 +52,14 @@ any new commands have been chosen to limit mishearings and performance.
 | scratch that | undoes the last thing you dictated | undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since |
 | dictation | has a dictation mode | no dictation mode, say a formatter first ("say hello world") |
 | code scopes like "funk" | any language with a parser | need a tree-sitter parser, except funk, arg, statement, string, comment, call, list, map and identifier |
-| ordinals | any, with counts ("first three lines") | first to fifth, no counts yet |
+| ordinal ranges | "first past third funk" | not yet |
+| symbols | several words for most symbols ("paren", "L paren", "left paren") | one each, listed in the tutorial; "-" is only "minus", since "dash" is a formatter |
+| keys | also command, option, keypad keys, f thirteen to f twenty, menu key, print screen | control, shift, meta, super, f one to f twelve |
+| repeat | a bare ordinal repeats ("third" runs it twice more) | ordinals are only Cursorless's scopes |
+| trot, proud, leap | take one word | take any words |
+| abbreviations | a long list | a short one; add yours in `voxmacs-abbreviations` |
+| macros | also macro copy and macro list | record, stop, play and save as |
+| not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike" | |
 | modifier chains | any length | up to three modifiers |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
@@ -64,6 +75,11 @@ any new commands have been chosen to limit mishearings and performance.
 | take left paint | the target and the text before it, up to a space |
 | take right paint | the target and the text after it, up to a space |
 | take trim line | the target without the spaces around it |
+| spell air bomb | types "ab", "ship air bomb" types "AB" |
+| take long row one two five | line 125; "row" is the visible line ending in 25 |
+| take inside car dollar | the inside of the $...$ around the cursor; "outside" with the dollars |
+| bring car dot after air | brings a character; "number five" brings a number |
+| bring clip after air | pastes the last kill; "bring air to clip" copies, "primary" is the X selection |
 
 "run" takes a command's name with its hyphens as spaces. The names come
 from every interactive command Emacs has loaded, so nothing is listed by

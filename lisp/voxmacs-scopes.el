@@ -192,6 +192,13 @@ with symbol characters."
   "Escaped delimiter scopes: name, opening and closing string.  \"pair\"
 does not include them.")
 
+(defun voxmacs-scopes-delimiters (scope)
+  "The opening and closing strings (OPEN . CLOSE) of delimiter SCOPE."
+  (if-let* ((plain (assoc scope voxmacs-scopes--delimiters)))
+      (cons (string (nth 1 plain)) (string (nth 2 plain)))
+    (let ((escaped (assoc scope voxmacs-scopes--escaped-delimiters)))
+      (cons (nth 1 escaped) (nth 2 escaped)))))
+
 (defun voxmacs-scopes-delimited-p (scope)
   "Whether SCOPE is a pair of delimiters or a string."
   (or (member scope '("pair" "string"))
@@ -291,6 +298,14 @@ containing BEG to END."
                                      (voxmacs-scopes--bracket open close beg end))))
                                voxmacs-scopes--delimiters))))
       (car (sort pairs (lambda (a b) (< (- (cdr a) (car a)) (- (cdr b) (car b)))))))))
+
+(defun voxmacs-scopes-char-pair (char beg end)
+  "Smallest pair delimited by CHAR containing BEG to END: a bracket and
+its partner, or two of CHAR on BEG's line."
+  (if-let* ((pair (seq-find (lambda (d) (and (memq char (cdr d)) (not (eq (nth 1 d) (nth 2 d)))))
+                            voxmacs-scopes--delimiters)))
+      (voxmacs-scopes--bracket (nth 1 pair) (nth 2 pair) beg end)
+    (voxmacs-scopes--quotes (string char) beg end)))
 
 (defun voxmacs-scopes--pair-instances (kind beg end)
   "Outermost pairs of KIND inside BEG to END."
@@ -542,9 +557,26 @@ its own mode, with the result moved back to this buffer's positions."
   "Region of the instance of SCOPE containing BEG to END, or nil."
   (voxmacs-scopes--embedded scope beg end (lambda (b e) (voxmacs-scopes--containing-1 scope b e))))
 
+(defvar voxmacs-scopes-glyph nil
+  "The character the glyph scope matches.")
+
+(defun voxmacs-scopes--glyph (beg)
+  "The glyph at BEG, else the nearest one."
+  (let* ((c (or voxmacs-scopes-glyph (user-error "No character for glyph")))
+         (re (regexp-quote (string c))))
+    (if (eq (char-after beg) c)
+        (cons beg (1+ beg))
+      (save-excursion
+        (let ((after (progn (goto-char beg) (and (re-search-forward re nil t) (match-beginning 0))))
+              (before (progn (goto-char beg) (and (re-search-backward re nil t) (point)))))
+          (when-let* ((at (if (and after before) (if (< (- after beg) (- beg before)) after before)
+                            (or after before))))
+            (cons at (1+ at))))))))
+
 (defun voxmacs-scopes--containing-1 (scope beg end)
   (pcase scope
     ("file" (cons (point-min) (point-max)))
+    ("glyph" (voxmacs-scopes--glyph beg))
     ("left paint" (save-excursion (goto-char beg) (skip-chars-backward "^ \t\n") (cons (point) end)))
     ("right paint" (save-excursion (goto-char end) (skip-chars-forward "^ \t\n") (cons beg (point))))
     ((guard (member scope voxmacs-markup-scopes)) (voxmacs-markup-containing scope beg end))
@@ -632,6 +664,13 @@ Signal `user-error' when there is none."
   (pcase-let ((`(,beg . ,end) region))
     (cond
      ((equal scope "file") (list (cons (point-min) (point-max))))
+     ((equal scope "glyph")
+      (let (out (re (regexp-quote (string voxmacs-scopes-glyph))))
+        (save-excursion
+          (goto-char beg)
+          (while (and (re-search-forward re end t) (< (length out) voxmacs-scopes--instance-limit))
+            (push (cons (match-beginning 0) (match-end 0)) out)))
+        (nreverse out)))
      ((member scope voxmacs-markup-scopes) (voxmacs-markup-instances scope region))
      ((and (equal scope "branch") (voxmacs-scopes--treesit-p))
       (seq-filter (lambda (b) (and (>= (car b) beg) (<= (cdr b) end)))
@@ -684,7 +723,7 @@ Signal `user-error' when there is none."
       ((or "char" "sub") (or (voxmacs-scopes--token pos) (cons pos pos)))
       ((guard (member scope voxmacs-markup-scopes)) (voxmacs-markup-iteration scope pos))
       ((or "token" "link" "paint" "short paint" "left paint" "right paint") (voxmacs-scopes--cursorfree #'cursorfree-line (cons pos pos)))
-      ((or "line" "full line" "sentence") (voxmacs-scopes--cursorfree #'cursorfree-block (cons pos pos)))
+      ((or "line" "full line" "sentence" "glyph") (voxmacs-scopes--cursorfree #'cursorfree-block (cons pos pos)))
       ("arg"
        (or (if (voxmacs-scopes--treesit-p)
                (when-let* ((node (treesit-parent-until
@@ -759,38 +798,70 @@ there are none."
             (or (voxmacs-scopes--list scope target (voxmacs-scopes--domain scope target))
                 (user-error "No %s there" scope)))))
 
-(defun voxmacs-scopes-ordinal (scope target index)
-  "The INDEXth SCOPE in TARGET's domain, counting from 1, or from the end
-when INDEX is negative."
+(defun voxmacs-scopes--counted (scope regions every)
+  "Targets for REGIONS of SCOPE: one each with EVERY, else one through
+all of them."
+  (if every
+      (mapcar (lambda (r) (voxmacs-scopes-target r :scope scope :explicit t)) regions)
+    (list (voxmacs-scopes-target (cons (caar regions) (cdar (last regions))) :scope scope :explicit t))))
+
+(defun voxmacs-scopes-ordinal (scope target index &optional count every)
+  "COUNT SCOPEs (default 1) in TARGET's domain from the INDEXth, counting
+from 1, or from the end when INDEX is negative.  They are one target, or
+one each with EVERY."
   (with-current-buffer (cursorfree-buffer target)
-    (let* ((all (voxmacs-scopes--list scope target (voxmacs-scopes--domain scope target)))
-           (r (nth (if (> index 0) (1- index) (+ (length all) index)) all)))
-      (unless (and r (<= (abs index) (length all)))
+    (let* ((count (or count 1))
+           (all (voxmacs-scopes--list scope target (voxmacs-scopes--domain scope target)))
+           (from (if (> index 0) (1- index) (+ (length all) index))))
+      (unless (and (>= from 0) (<= (+ from count) (length all)))
         (user-error "No %s %s there" (if (> index 0) (format "%dth" index) "such") scope))
-      (voxmacs-scopes-target r :scope scope :explicit t))))
+      (voxmacs-scopes--counted scope (seq-subseq all from (+ from count)) every))))
 
 (defconst voxmacs-scopes--relative-window 200000
   "Characters searched on each side of a target for relative instances.")
 
-(defun voxmacs-scopes-relative (scope target offset)
-  "The OFFSETth SCOPE after TARGET's instance of it, or before it when
-OFFSET is negative."
+(defun voxmacs-scopes--around (scope target)
+  "(ANCHOR BEFORE AFTER OWN): the instance of SCOPE at TARGET, or TARGET's
+region when there is none, the instances before it, nearest first, and
+after it, and whether ANCHOR is an instance."
+  (let* ((r (voxmacs-scopes-region target))
+         (own (or (and (equal scope "instance") (voxmacs-scopes--take-reference))
+                  (ignore-errors (voxmacs-scopes-containing scope (car r) (cdr r)))))
+         (anchor (or own r))
+         (embedded (and (voxmacs-scopes--code-scope-p scope) (voxmacs-languages-embedded (car anchor))))
+         (all (voxmacs-scopes--list
+               scope target (if embedded (cons (car embedded) (nth 1 embedded))
+                              (cons (max (point-min) (- (car anchor) voxmacs-scopes--relative-window))
+                                    (min (point-max) (+ (cdr anchor) voxmacs-scopes--relative-window)))))))
+    (list anchor
+          (reverse (seq-filter (lambda (i) (and (<= (cdr i) (car anchor)) (not (equal i anchor)))) all))
+          (seq-filter (lambda (i) (and (>= (car i) (cdr anchor)) (not (equal i anchor)))) all)
+          own)))
+
+(defun voxmacs-scopes-relative (scope target offset &optional count every)
+  "COUNT SCOPEs (default 1) from the OFFSETth after TARGET's instance of
+it, or before it when OFFSET is negative.  They are one target, or one
+each with EVERY."
   (with-current-buffer (cursorfree-buffer target)
-    (let* ((r (voxmacs-scopes-region target))
-           (anchor (or (and (equal scope "instance") (voxmacs-scopes--take-reference))
-                       (ignore-errors (voxmacs-scopes-containing scope (car r) (cdr r)))
-                       r))
-           (embedded (and (voxmacs-scopes--code-scope-p scope) (voxmacs-languages-embedded (car anchor))))
-           (all (voxmacs-scopes--list
-                 scope target (if embedded (cons (car embedded) (nth 1 embedded))
-                                (cons (max (point-min) (- (car anchor) voxmacs-scopes--relative-window))
-                                      (min (point-max) (+ (cdr anchor) voxmacs-scopes--relative-window))))))
-           (found (if (> offset 0)
-                      (nth (1- offset) (seq-filter (lambda (i) (and (>= (car i) (cdr anchor)) (not (equal i anchor)))) all))
-                    (nth (1- (- offset))
-                         (reverse (seq-filter (lambda (i) (and (<= (cdr i) (car anchor)) (not (equal i anchor)))) all))))))
-      (voxmacs-scopes-target (or found (user-error "No %s %s there" (if (> offset 0) "next" "previous") scope))
-                             :scope scope :explicit t))))
+    (pcase-let* ((count (or count 1))
+                 (`(,_ ,before ,after) (voxmacs-scopes--around scope target))
+                 (side (if (> offset 0) after before))
+                 (found (seq-take (nthcdr (1- (abs offset)) side) count)))
+      (unless (= (length found) count)
+        (user-error "No %s %s there" (if (> offset 0) "next" "previous") scope))
+      (voxmacs-scopes--counted scope (if (> offset 0) found (reverse found)) every))))
+
+(defun voxmacs-scopes-count (scope target count &optional every)
+  "TARGET's instance of SCOPE and the ones after it, |COUNT| in all, or
+before it when COUNT is negative.  They are one target, or one each with
+EVERY."
+  (with-current-buffer (cursorfree-buffer target)
+    (pcase-let* ((`(,anchor ,before ,after ,own) (voxmacs-scopes--around scope target))
+                 (more (seq-take (if (> count 0) after before) (1- (abs count)))))
+      (unless own (user-error "No %s there" scope))
+      (unless (= (length more) (1- (abs count)))
+        (user-error "Not %d %ss there" (abs count) scope))
+      (voxmacs-scopes--counted scope (if (> count 0) (cons anchor more) (reverse (cons anchor more))) every))))
 
 ;;;; Removal
 

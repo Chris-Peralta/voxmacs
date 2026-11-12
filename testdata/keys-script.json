@@ -1,0 +1,1880 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "drink dot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "control comma",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "drink outside car semi",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "clone outside car colon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "clone glyph question",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "post glyph bang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "star",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "pound",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "move glyph percent to short block blue left brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "clone glyph at sign",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "bring amper before caret",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "place yellow minus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "take equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "chuck blue plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "move inside car tilde to that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "underscore",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "drink blue left paren",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "right paren",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "place yellow left square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "chuck blue right square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "meta left brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "right brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "left angle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "chuck pink right angle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "clone slash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "clone red backslash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "bring inside car caret after this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "chuck glyph pipe",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "chuck pink quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "move yellow double quote to blue drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "bring inside car grave to that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "clone dollar",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 33,
+   "text": "meta one",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "move pink two before at sign",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "bring inside car three after quad pink left square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "bring red four before this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "super five",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "bring blue six before green double quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 39,
+   "text": "post outside car seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "move yellow eight after green lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "pour red nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "super zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "clone green special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 44,
+   "text": "control pound",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 45,
+   "text": "shift crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "meta right angle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "super backslash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "shift up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "super down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "shift left",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "right",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "meta enter",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "press escape",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "super tab",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "super space",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "wipe",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "shift delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "control forward delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "home",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "end",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "page up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "press shift page down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "press insert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "f one",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "press f two",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "f three",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "f four",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "f five",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "f six",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "super f seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "f eight",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "shift f nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "f ten",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "f eleven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "meta f twelve",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "new line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 77,
+   "text": "double dash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "triple quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "triple grave",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "dot dot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 81,
+   "text": "ellipsis",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "comma and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "arrow",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 84,
+   "text": "dub arrow",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 85,
+   "text": "round",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 86,
+   "text": "box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 87,
+   "text": "curly",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 88,
+   "text": "diamond",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 89,
+   "text": "quad",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 90,
+   "text": "twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 91,
+   "text": "skis",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 92,
+   "text": "escaped round",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 93,
+   "text": "escaped box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 94,
+   "text": "escaped quad",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 95,
+   "text": "escaped twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 96,
+   "text": "front glyph lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 97,
+   "text": "change outside car plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 98,
+   "text": "press trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 99,
+   "text": "spell lamp lamp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 100,
+   "text": "ship ox",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "brief reference",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "macro record",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 103,
+   "text": "macro stop",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "macro play",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 105,
+   "text": "macro save as next user",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "move source before equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "bring nothing to right angle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 108,
+   "text": "move green eight to clip",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 109,
+   "text": "bring primary before chapter pink backslash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 110,
+   "text": "bring car air",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 111,
+   "text": "bring number thirty eight after box green left brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 112,
+   "text": "all cap user",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 113,
+   "text": "all down item value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 114,
+   "text": "dotted next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 115,
+   "text": "dub string get value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "string user",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 117,
+   "text": "dunder item get",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "packed item name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 119,
+   "text": "padded value hello",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 120,
+   "text": "slasher name name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 121,
+   "text": "conga value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 122,
+   "text": "smash world world",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 123,
+   "text": "trot world",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 124,
+   "text": "proud get name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 125,
+   "text": "leap next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 126,
+   "text": "dot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 127,
+   "text": "clone outside car comma",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 128,
+   "text": "place outside car semi",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 129,
+   "text": "clone blue colon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 130,
+   "text": "chuck pink question",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 131,
+   "text": "bang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 132,
+   "text": "take glyph star",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 133,
+   "text": "pound",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 134,
+   "text": "chuck yellow percent",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 135,
+   "text": "move red at sign to full line seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 136,
+   "text": "post green amper",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 137,
+   "text": "clone outside car minus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 138,
+   "text": "move inside car equals after char underscore",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 139,
+   "text": "change glyph plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 140,
+   "text": "control tilde",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 141,
+   "text": "underscore",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 142,
+   "text": "bring outside car left paren to that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 143,
+   "text": "take blue right paren",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 144,
+   "text": "left square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 145,
+   "text": "place green right square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 146,
+   "text": "left brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 147,
+   "text": "drink yellow right brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 148,
+   "text": "left angle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 149,
+   "text": "move right angle to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 150,
+   "text": "front inside car slash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 151,
+   "text": "bring outside car backslash before pink left square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 152,
+   "text": "caret",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 153,
+   "text": "post pipe",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 154,
+   "text": "front glyph quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 155,
+   "text": "double quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 156,
+   "text": "clone inside car grave",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 157,
+   "text": "dollar",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 158,
+   "text": "pour blue one",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 159,
+   "text": "move glyph two after north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 160,
+   "text": "control three",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 161,
+   "text": "meta four",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 162,
+   "text": "change outside car five",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 163,
+   "text": "change green six",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 164,
+   "text": "drink glyph seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 165,
+   "text": "place blue eight",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 166,
+   "text": "clone inside car nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 167,
+   "text": "post glyph zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 168,
+   "text": "front yellow special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 169,
+   "text": "control crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 170,
+   "text": "shift van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 171,
+   "text": "meta comma",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 172,
+   "text": "super question",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 173,
+   "text": "press up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 174,
+   "text": "down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 175,
+   "text": "left",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 176,
+   "text": "press right",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 177,
+   "text": "enter",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 178,
+   "text": "escape",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 179,
+   "text": "tab",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 180,
+   "text": "space",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 181,
+   "text": "super wipe",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 182,
+   "text": "delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 183,
+   "text": "press forward delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 184,
+   "text": "home",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 185,
+   "text": "press control end",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 186,
+   "text": "page up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 187,
+   "text": "control page down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 188,
+   "text": "insert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 189,
+   "text": "control f one",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 190,
+   "text": "meta f two",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 191,
+   "text": "press meta f three",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 192,
+   "text": "press f four",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 193,
+   "text": "shift f five",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 194,
+   "text": "f six",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 195,
+   "text": "press f seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 196,
+   "text": "press f eight",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 197,
+   "text": "press f nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 198,
+   "text": "f ten",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 199,
+   "text": "press f eleven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 200,
+   "text": "f twelve",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 201,
+   "text": "new line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 202,
+   "text": "double dash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 203,
+   "text": "triple quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 204,
+   "text": "triple grave",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 205,
+   "text": "dot dot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 206,
+   "text": "ellipsis",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 207,
+   "text": "comma and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 208,
+   "text": "arrow",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 209,
+   "text": "dub arrow",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 210,
+   "text": "round",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 211,
+   "text": "box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 212,
+   "text": "curly",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 213,
+   "text": "diamond",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 214,
+   "text": "quad",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 215,
+   "text": "twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 216,
+   "text": "skis",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 217,
+   "text": "escaped round",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 218,
+   "text": "escaped box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 219,
+   "text": "escaped quad",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 220,
+   "text": "escaped twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 221,
+   "text": "change glyph bomb",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 222,
+   "text": "chuck outside car at sign",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 223,
+   "text": "press super left brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 224,
+   "text": "spell van sun air zone lamp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 225,
+   "text": "ship lex cap joy drum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 226,
+   "text": "brief request",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 227,
+   "text": "macro record",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 228,
+   "text": "macro stop",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 229,
+   "text": "macro play",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 230,
+   "text": "macro save as next name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 231,
+   "text": "post source",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 232,
+   "text": "bring nothing after that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 233,
+   "text": "bring clip before right paint blue zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 234,
+   "text": "bring primary before that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 235,
+   "text": "take car underscore",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 236,
+   "text": "bring number seventy four before blue plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 237,
+   "text": "all cap world",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 238,
+   "text": "all down user value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 239,
+   "text": "dotted user user",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 240,
+   "text": "dub string get",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 241,
+   "text": "string user",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 242,
+   "text": "dunder get item",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 243,
+   "text": "packed name value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 244,
+   "text": "padded item",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 245,
+   "text": "slasher next user",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 246,
+   "text": "conga value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 247,
+   "text": "smash item",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 248,
+   "text": "trot hello",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 249,
+   "text": "proud name item",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 250,
+   "text": "leap item",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 251,
+   "text": "change outside car dot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 252,
+   "text": "clone red comma",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 253,
+   "text": "move glyph semi to escaped box elm",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 254,
+   "text": "meta colon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 255,
+   "text": "move red question before pink six",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 256,
+   "text": "shift bang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 257,
+   "text": "star",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 258,
+   "text": "take glyph pound",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 259,
+   "text": "shift percent",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 260,
+   "text": "at sign",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 261,
+   "text": "change inside car amper",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 262,
+   "text": "control minus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 263,
+   "text": "move outside car equals to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 264,
+   "text": "clone glyph plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 265,
+   "text": "tilde",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 266,
+   "text": "underscore",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 267,
+   "text": "left paren",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 268,
+   "text": "right paren",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 269,
+   "text": "control left square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 270,
+   "text": "change pink right square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 271,
+   "text": "front green left brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 272,
+   "text": "take red right brace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 273,
+   "text": "bring outside car left angle to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 274,
+   "text": "place yellow right angle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 275,
+   "text": "slash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 276,
+   "text": "drink blue backslash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 277,
+   "text": "pour glyph caret",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 278,
+   "text": "move green pipe before sub dollar",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 279,
+   "text": "control quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 280,
+   "text": "place inside car double quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 281,
+   "text": "move inside car grave before pair three",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 282,
+   "text": "control dollar",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 283,
+   "text": "bring red one before this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 284,
+   "text": "pour inside car two",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 285,
+   "text": "control three",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 286,
+   "text": "super four",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 287,
+   "text": "drink glyph five",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 288,
+   "text": "clone outside car six",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 289,
+   "text": "shift seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 290,
+   "text": "bring outside car eight after sub sub section left angle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 291,
+   "text": "drink blue nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 292,
+   "text": "move outside car zero after sub section blue backslash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 293,
+   "text": "move green special to line red lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 294,
+   "text": "control backslash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 295,
+   "text": "shift queen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 296,
+   "text": "meta pit",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 297,
+   "text": "super ox",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 298,
+   "text": "press control up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 299,
+   "text": "down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 300,
+   "text": "press left",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 301,
+   "text": "control right",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 302,
+   "text": "enter",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 303,
+   "text": "escape",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 304,
+   "text": "press tab",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 305,
+   "text": "space",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 306,
+   "text": "wipe",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 307,
+   "text": "control delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 308,
+   "text": "forward delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 309,
+   "text": "press home",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 310,
+   "text": "end",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 311,
+   "text": "page up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 312,
+   "text": "super page down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 313,
+   "text": "insert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 314,
+   "text": "press f one",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 315,
+   "text": "shift f two",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 316,
+   "text": "f three",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 317,
+   "text": "press f four",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 318,
+   "text": "f five",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 319,
+   "text": "f six",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 320,
+   "text": "f seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 321,
+   "text": "f eight",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 322,
+   "text": "control f nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 323,
+   "text": "control f ten",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 324,
+   "text": "f eleven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 325,
+   "text": "press f twelve",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 326,
+   "text": "new line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 327,
+   "text": "double dash",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 328,
+   "text": "triple quote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 329,
+   "text": "triple grave",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 330,
+   "text": "dot dot",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 331,
+   "text": "ellipsis",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 332,
+   "text": "comma and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 333,
+   "text": "arrow",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 334,
+   "text": "dub arrow",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 335,
+   "text": "round",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 336,
+   "text": "box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 337,
+   "text": "curly",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 338,
+   "text": "diamond",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 339,
+   "text": "quad",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 340,
+   "text": "twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 341,
+   "text": "skis",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 342,
+   "text": "escaped round",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 343,
+   "text": "escaped box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 344,
+   "text": "escaped quad",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 345,
+   "text": "escaped twin",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 346,
+   "text": "chuck glyph colon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 347,
+   "text": "post outside car semi",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 348,
+   "text": "press meta van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 349,
+   "text": "spell pit crunch joy trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 350,
+   "text": "ship queen van urge",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 351,
+   "text": "brief maximum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 352,
+   "text": "macro record",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 353,
+   "text": "macro stop",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 354,
+   "text": "macro play",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 355,
+   "text": "macro save as next user",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 356,
+   "text": "bring source after curly blue pound",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 357,
+   "text": "move nothing before green semi",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 358,
+   "text": "bring clip after that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 359,
+   "text": "bring section left angle to primary",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 360,
+   "text": "chuck token car right square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 361,
+   "text": "bring number five before short block yellow nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 362,
+   "text": "all cap next value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 363,
+   "text": "all down next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 364,
+   "text": "dotted hello",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 365,
+   "text": "dub string user value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 366,
+   "text": "string name value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 367,
+   "text": "dunder name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 368,
+   "text": "packed user name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 369,
+   "text": "padded hello",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 370,
+   "text": "slasher name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 371,
+   "text": "conga next hello",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 372,
+   "text": "smash get next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 373,
+   "text": "trot hello",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 374,
+   "text": "proud item hello",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 375,
+   "text": "leap item",
+   "vocabulary": "awake"
+  }
+ ]
+}

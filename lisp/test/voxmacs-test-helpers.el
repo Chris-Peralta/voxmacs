@@ -37,6 +37,10 @@ HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
       (run-at-time 0 nil (lambda () (unwind-protect (voxmacs-execute c) (setq done t))))
       (while (not done) (accept-process-output nil 0.01)))))
 
+(defun voxmacs-test-buffer-after (command)
+  (voxmacs-test-from-timer command)
+  (buffer-string))
+
 (defun voxmacs-test-selections ()
   "Text each cursor selects, in buffer order, with point for an empty one."
   (let ((at (lambda (pt mk active)

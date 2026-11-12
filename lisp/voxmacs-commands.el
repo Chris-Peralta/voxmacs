@@ -93,5 +93,28 @@ block further input and C-g would not quit, so this queues an event."
     (setq unread-command-events (append unread-command-events (list key)))
     t))
 
+(defconst voxmacs-commands--keys
+  '(("enter" . ?\r) ("escape" . escape) ("tab" . ?\t) ("space" . ?\s) ("wipe" . ?\d) ("delete" . ?\d)
+    ("forward delete" . delete) ("home" . home) ("end" . end) ("page up" . prior) ("page down" . next)
+    ("insert" . insert) ("up" . up) ("down" . down) ("left" . left) ("right" . right))
+  "Events of the key words that are not graphemes.")
+
+(defconst voxmacs-commands--modifiers
+  '(("control" . control) ("shift" . shift) ("meta" . meta) ("super" . super)))
+
+(defun voxmacs-commands-key (words)
+  "The event for a key press: WORDS are its modifier words, then its key
+word.  Shift on a letter types the capital."
+  (let* ((key (car (last words)))
+         (base (or (voxmacs-grammar-letter-char key)
+                   (cdr (assoc key voxmacs-commands--keys))
+                   (and (string-prefix-p "f " key)
+                        (intern (format "f%d" (alist-get (intern (substring key 2))
+                                                         (voxmacs-grammar--get 'numbers)))))))
+         (mods (mapcar (lambda (w) (cdr (assoc w voxmacs-commands--modifiers))) (butlast words))))
+    (when (and (memq 'shift mods) (characterp base) (/= base (upcase base)))
+      (setq base (upcase base) mods (delq 'shift mods)))
+    (event-convert-list (append mods (list base)))))
+
 (provide 'voxmacs-commands)
 ;;; voxmacs-commands.el ends here

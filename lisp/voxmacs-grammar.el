@@ -76,15 +76,33 @@
           (voxmacs-grammar--get 'slots)))
 
 (defun voxmacs-grammar-templates (vocabulary)
-  "Templates of VOCABULARY (a symbol such as `awake'), with <wake> filled in."
-  (let ((wake (voxmacs-grammar-wake-phrase)))
-    (mapcar (lambda (tm) (string-replace "<wake>" wake tm))
+  "Templates of VOCABULARY (a symbol such as `awake'), with <wake> filled
+in.  Commands may end with the drop phrase (\"cancel cancel\"), which
+throws the utterance away."
+  (let ((wake (voxmacs-grammar-wake-phrase))
+        (drop (voxmacs-grammar--get 'commands 'drop)))
+    (mapcar (lambda (tm)
+              (string-replace "<wake>" wake
+                              (if (or (not drop) (equal tm drop) (string-search "<wake>" tm)
+                                      (string-search "<text>" tm))
+                                  tm
+                                (format "%s [%s]" tm drop))))
             (voxmacs-grammar--get 'templates vocabulary))))
 
 (defun voxmacs-grammar-letter-char (word)
-  "Return the character that letter WORD names."
-  (when-let* ((s (alist-get (intern word) (voxmacs-grammar--get 'letters))))
-    (string-to-char s)))
+  "Return the character that grapheme WORD (a letter, digit or symbol
+word) names, or nil for \"special\"."
+  (if-let* ((s (or (alist-get (intern word) (voxmacs-grammar--get 'letters))
+                   (alist-get (intern word) (voxmacs-grammar--get 'symbols)))))
+      (string-to-char s)
+    (when-let* ((n (alist-get (intern word) (voxmacs-grammar--get 'numbers))))
+      (when (< n 10) (+ ?0 n)))))
+
+(defun voxmacs-grammar-graphemes ()
+  "Characters that have a grapheme word."
+  (delq nil (mapcar #'voxmacs-grammar-letter-char
+                    (append (voxmacs-grammar--get 'slots 'letter) (voxmacs-grammar--get 'slots 'symbol)
+                            (voxmacs-grammar--get 'slots 'zero) (voxmacs-grammar--get 'slots 'unit)))))
 
 (defun voxmacs-grammar-language (spoken)
   "The language name, as Org source blocks use, that SPOKEN names."
@@ -128,13 +146,58 @@
   (mapcar (lambda (r) (cons (symbol-name (car r)) (cdr r)))
           (alist-get vocabulary (voxmacs-grammar--get 'rules))))
 
+(defun voxmacs-grammar--first (nodes rules slots)
+  "(WORDS . NULLABLE) for NODES: the words a match can start with, or
+`any', and whether NODES can match nothing."
+  (let (words (nullable t))
+    (while (and nodes nullable (not (eq words 'any)))
+      (pcase-let ((`(,w . ,n)
+                   (pcase (car nodes)
+                     (`(:word ,w) (cons (list w) nil))
+                     ('(:slot "text") (cons 'any nil))
+                     (`(:optional ,inner) (cons (car (voxmacs-grammar--first inner rules slots)) t))
+                     (`(:slot ,name)
+                      (if-let* ((alts (cdr (assoc name rules))))
+                          (let (ws n)
+                            (dolist (alt alts (cons ws n))
+                              (pcase-let ((`(,aw . ,an) (voxmacs-grammar--first alt rules slots)))
+                                (setq ws (if (or (eq ws 'any) (eq aw 'any)) 'any (append aw ws))
+                                      n (or n an)))))
+                        (cons (mapcar #'car (cdr (assoc name slots))) nil))))))
+        (setq words (if (or (eq words 'any) (eq w 'any)) 'any (append w words))
+              nullable n
+              nodes (cdr nodes))))
+    (cons words nullable)))
+
+(defun voxmacs-grammar--starter (nodes rules slots)
+  "A predicate on the next word, nil when NODES may start with any word
+or none."
+  (pcase-let ((`(,words . ,nullable) (voxmacs-grammar--first nodes rules slots)))
+    (unless (or nullable (eq words 'any))
+      (let ((set (make-hash-table :test #'equal)))
+        (dolist (w words) (puthash w t set))
+        set))))
+
 (defun voxmacs-grammar--compile (vocabulary)
-  "Parsed templates, rules and slots of VOCABULARY, as a plist."
-  (list :templates (mapcar #'voxmacs-grammar--parse-template (voxmacs-grammar-templates vocabulary))
-        :rules (mapcar (lambda (r) (cons (car r) (mapcar #'voxmacs-grammar--parse-template (cdr r))))
-                       (voxmacs-grammar-rules vocabulary))
-        :slots (mapcar (lambda (s) (cons (car s) (mapcar #'split-string (cdr s))))
-                       (voxmacs-grammar-slots))))
+  "Parsed templates, rules and slots of VOCABULARY, as a plist.  Rule
+alternatives are (STARTER . NODES), STARTER a set of the words they can
+start with or nil for any; slots are tables from an entry's first word
+to its entries."
+  (let* ((slots (mapcar (lambda (s) (cons (car s) (mapcar #'split-string (cdr s))))
+                        (voxmacs-grammar-slots)))
+         (rules (mapcar (lambda (r) (cons (car r) (mapcar #'voxmacs-grammar--parse-template (cdr r))))
+                        (voxmacs-grammar-rules vocabulary))))
+    (list :templates (mapcar #'voxmacs-grammar--parse-template (voxmacs-grammar-templates vocabulary))
+          :rules (mapcar (lambda (r)
+                           (cons (car r) (mapcar (lambda (alt) (cons (voxmacs-grammar--starter alt rules slots) alt))
+                                                 (cdr r))))
+                         rules)
+          :slots (mapcar (lambda (s)
+                           (let ((index (make-hash-table :test #'equal)))
+                             (dolist (entry (reverse (cdr s)))
+                               (when entry (push entry (gethash (car entry) index))))
+                             (cons (car s) index)))
+                         slots))))
 
 (defvar voxmacs-grammar--compiled-cache nil)
 
@@ -163,14 +226,16 @@ BINDINGS are newest first; a rule binds (NAME . SUB-BINDINGS) in order."
            (funcall k nil (cons (cons "text" (string-join words " ")) bindings))))
         (`(:slot ,name)
          (if-let* ((alts (cdr (assoc name (plist-get g :rules)))))
-             (dolist (alt alts)
-               (voxmacs-grammar--match
-                g alt words nil
-                (lambda (rest sub) (funcall next rest (cons (cons name (reverse sub)) bindings)))))
-           (dolist (entry (cdr (assoc name (plist-get g :slots))))
-             (let ((n (length entry)))
-               (when (and (> n 0) (equal (seq-take words n) entry))
-                 (funcall next (nthcdr n words) (cons (cons name (string-join entry " ")) bindings)))))))
+             (pcase-dolist (`(,starter . ,alt) alts)
+               (when (or (not starter) (and words (gethash (car words) starter)))
+                 (voxmacs-grammar--match
+                  g alt words nil
+                  (lambda (rest sub) (funcall next rest (cons (cons name (reverse sub)) bindings))))))
+           (when-let* ((index (cdr (assoc name (plist-get g :slots)))))
+             (dolist (entry (and words (gethash (car words) index)))
+               (let ((n (length entry)))
+                 (when (equal (seq-take words n) entry)
+                   (funcall next (nthcdr n words) (cons (cons name (string-join entry " ")) bindings))))))))
         (`(:word ,w)
          (when (equal (car words) w)
            (funcall next (cdr words) bindings)))))))
@@ -196,41 +261,88 @@ one with the fewest free words wins."
 
 ;;;; Parsing
 
+(defun voxmacs-grammar--digits (binding)
+  "The digits a small or number rule's BINDING says: \"twenty three\" is
+\"23\", \"one two\" is \"12\", \"one hundred five\" is \"105\"."
+  (let ((value (lambda (w) (alist-get (intern w) (voxmacs-grammar--get 'numbers))))
+        (sub (cdr binding)))
+    (cond
+     ((equal (car binding) "small")
+      (number-to-string (apply #'+ (mapcar (lambda (b) (funcall value (cdr b))) sub))))
+     ((equal (caar sub) "unit")
+      (number-to-string (+ (* 100 (funcall value (cdar sub)))
+                           (if (cdr sub) (string-to-number (voxmacs-grammar--digits (cadr sub))) 0))))
+     (t (mapconcat #'voxmacs-grammar--digits sub "")))))
+
+(defun voxmacs-grammar--number (binding)
+  (string-to-number (voxmacs-grammar--digits binding)))
+
 (defun voxmacs-grammar--modifier (bindings)
   "Modifier plist from a mod rule's BINDINGS: (:type TYPE :scope SCOPE),
-with :index for an ordinal (negative from the end) and :offset for a
-relative scope (negative for \"previous\"), or (:type WORD) for a
-modifier such as \"inside\"."
+with :index for an ordinal (negative from the end), :offset for a
+relative scope (negative for \"previous\"), :count for how many a
+spoken number takes (type \"count\" from the target's own, negative
+backward) and :every t to make them separate targets; or (:type WORD)
+for a modifier such as \"inside\"."
   (let ((get (lambda (k) (cdr (assoc k bindings)))))
-    (if-let* ((simple (funcall get "modifier")))
-        (list :type simple)
-      (let ((scope (cdar (funcall get "kind")))
-            (n (alist-get (intern (or (funcall get "ordinal") "")) (voxmacs-grammar--get 'ordinals))))
+    (cond
+     ((funcall get "modifier") (list :type (funcall get "modifier")))
+     ((funcall get "side") (list :type (funcall get "side") :char (cdar (funcall get "grapheme"))))
+     ((equal (caar (funcall get "kind")) "grapheme")
+      (append (voxmacs-grammar--modifier (cons '("kind" ("scope" . "glyph")) bindings))
+              (list :char (cdr (cadar (funcall get "kind"))))))
+     (t
+      (let* ((scope (or (cdar (funcall get "kind"))
+                        (alist-get (intern (or (cdar (funcall get "pkind")) "")) (voxmacs-grammar--get 'plurals))))
+             (n (alist-get (intern (or (funcall get "ordinal") "")) (voxmacs-grammar--get 'ordinals)))
+             (count (or (when-let* ((small (assoc "small" bindings))) (voxmacs-grammar--number small))
+                        (when (funcall get "direction") 1)))
+             (counted (when count (list :count count)))
+             (every (and count (funcall get "every") '(:every t))))
         (cond
          ((funcall get "relative")
-          (list :type "relative" :scope scope
-                :offset (* (or n 1) (if (equal (funcall get "relative") "previous") -1 1))))
+          (append (list :type "relative" :scope scope
+                        :offset (* (or n 1) (if (equal (funcall get "relative") "previous") -1 1)))
+                  counted every))
+         ((and (funcall get "last") count)
+          (append (list :type "ordinal" :scope scope :index (- count) :count count) every))
          ((funcall get "last") (list :type "ordinal" :scope scope :index (- (or n 1))))
-         (n (list :type "ordinal" :scope scope :index n))
+         (n (append (list :type "ordinal" :scope scope :index n) counted every))
+         (count (append (list :type "count" :scope scope
+                              :count (if (equal (funcall get "direction") "backward") (- count) count))
+                        every))
          ((funcall get "every") (list :type "every" :scope scope))
          ((funcall get "grand") (list :type "grand" :scope scope))
-         (t (list :type "containing" :scope scope)))))))
+         (t (list :type "containing" :scope scope))))))))
 
 (defun voxmacs-grammar--primitive (bindings)
   "Target plist from a primitive rule's BINDINGS."
   (let ((get (lambda (k) (cdr (assoc k bindings)))))
     (cons :modifiers
           (cons (mapcar (lambda (m) (voxmacs-grammar--modifier (cdr m))) (funcall get "chain"))
-                (if (funcall get "letter")
-                    (list :color (or (funcall get "color") "default") :letter (funcall get "letter"))
-                  (list :mark (or (funcall get "mark") "this")))))))
+                (cond
+                 ((funcall get "car")
+                  (list :literal (string (voxmacs-grammar-letter-char (cdar (funcall get "grapheme"))))))
+                 ((funcall get "numb") (list :literal (voxmacs-grammar--digits (assoc "number" bindings))))
+                 ((funcall get "grapheme")
+                  (list :color (or (funcall get "color") "default") :letter (cdar (funcall get "grapheme"))))
+                 ((funcall get "line")
+                  (let ((line (funcall get "line")))
+                    (list :mark (cdar line) :number (voxmacs-grammar--number (cadr line)))))
+                 (t (list :mark (or (funcall get "mark") "this"))))))))
 
 (defun voxmacs-grammar--span (bindings)
   "Target plist from a span rule's BINDINGS: a primitive, with :range
 and :end the primitive after the range word."
-  (let ((ends (mapcar (lambda (b) (voxmacs-grammar--primitive (cdr b)))
-                      (seq-filter (lambda (b) (equal (car b) "primitive")) bindings)))
-        (range (cdr (assoc "range" bindings))))
+  (let* ((line (assoc "line" bindings))
+         (ends (if line
+                   (let ((start (voxmacs-grammar--primitive (seq-take-while (lambda (b) (not (equal (car b) "range")))
+                                                                            bindings))))
+                     (list start (list :modifiers nil :mark (plist-get start :mark)
+                                       :number (voxmacs-grammar--number (assoc "number" bindings)))))
+                 (mapcar (lambda (b) (voxmacs-grammar--primitive (cdr b)))
+                         (seq-filter (lambda (b) (equal (car b) "primitive")) bindings))))
+         (range (cdr (assoc "range" bindings))))
     (cond
      ((not range) (car ends))
      ((cdr ends) (append (car ends) (list :range range :end (cadr ends))))
@@ -264,6 +376,11 @@ such as \"undo\"."
          (get (lambda (k) (cdr (assoc k bindings)))))
     (cond
      ((eq bindings 'none) nil)
+     ((let ((drop (voxmacs-grammar--get 'commands 'drop)))
+        (or (equal text drop) (string-suffix-p (concat " " drop) text)))
+      (list :command "drop"))
+     ((voxmacs-grammar--number-command text bindings))
+     ((voxmacs-grammar--key-command text bindings))
      ((seq-some (lambda (b) (member (car b) voxmacs-grammar--action-slots)) bindings)
       (let ((targets (seq-filter (lambda (b) (member (car b) '("target" "span"))) bindings)))
         (append (list :action (cdr (seq-find (lambda (b) (member (car b) voxmacs-grammar--action-slots))
@@ -279,6 +396,51 @@ such as \"undo\"."
      ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
      (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))
           (list :command (symbol-name (car cmd))))))))
+
+(defun voxmacs-grammar--number-command (text bindings)
+  "\"number <number>\" as (:command \"type\" :text DIGITS), or a repeat as
+\(:command \"repeat\" :count N), N being how many more times the last
+command runs: \"three times\" runs it twice more, \"repeat that three
+times\" three times more."
+  (let ((num (seq-find (lambda (b) (member (car b) '("small" "number"))) bindings))
+        (text (string-remove-suffix (concat " " (voxmacs-grammar--get 'commands 'drop)) text)))
+    (cond
+     ((string-prefix-p "number " text) (list :command "type" :text (voxmacs-grammar--digits num)))
+     ((member text '("twice" "again")) (list :command "repeat" :count 1))
+     ((string-prefix-p "repeat that" text)
+      (list :command "repeat" :count (if num (voxmacs-grammar--number num) 1)))
+     ((and num (string-suffix-p " times" text))
+      (list :command "repeat" :count (1- (voxmacs-grammar--number num)))))))
+
+(defun voxmacs-grammar--key-words (bindings)
+  "A key's modifier and key words, from its BINDINGS."
+  (mapcan (lambda (b) (if (consp (cdr b)) (voxmacs-grammar--key-words (cdr b)) (list (cdr b))))
+          bindings))
+
+(defun voxmacs-grammar--key-command (text bindings)
+  "Key presses as (:command \"key\" :keys KEYS), each key its modifier
+words and then its key word; spelling and typed symbols as (:command
+\"type\" :text STRING); a paired symbol as (:command \"pair\" :name P);
+an abbreviation as (:command \"brief\" :name SPOKEN); a macro command
+as (:command \"macro\" :name WORD), with :text naming a saved macro."
+  (let ((text (string-remove-suffix (concat " " (voxmacs-grammar--get 'commands 'drop)) text))
+        (b (car bindings)))
+    (cond
+     ((string-prefix-p "macro " text)
+      (append (list :command "macro" :name (cadr (split-string text)))
+              (when-let* ((name (or (cdr (assoc "text" bindings)) (cdr (assoc "macro" bindings)))))
+                (list :text name))))
+     ((equal (car b) "abbreviation") (list :command "brief" :name (cdr b)))
+     ((or (string-prefix-p "spell " text) (string-prefix-p "ship " text))
+      (let ((letters (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters))) (cdr b) "")))
+        (list :command "type" :text (if (string-prefix-p "ship " text) (upcase letters) letters))))
+     ((equal (car b) "typed") (list :command "type" :text (alist-get (intern (cdr b)) (voxmacs-grammar--get 'typed))))
+     ((equal (car b) "pair") (list :command "pair" :name (cdr b)))
+     ((equal (car b) "keys")
+      (list :command "key" :keys (mapcar (lambda (k) (voxmacs-grammar--key-words (cdr k))) (cdr b))))
+     ((equal (car b) "mods") (list :command "key" :keys (list (voxmacs-grammar--key-words bindings))))
+     ((member (car b) '("letter" "symbol" "arrow" "specialkey" "fkey"))
+      (list :command "key" :keys (list (list (cdr b))))))))
 
 (defun voxmacs-grammar-protocol-vocabulary (vocabulary)
   "Grammar object for a `set_vocabulary' message for VOCABULARY."

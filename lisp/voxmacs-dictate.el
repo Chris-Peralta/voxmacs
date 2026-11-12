@@ -11,7 +11,7 @@
 
 (require 'subr-x)
 
-(defconst voxmacs-dictate--prose '("say" "sentence" "title")
+(defconst voxmacs-dictate--prose '("say" "sentence" "title" "trot" "proud" "leap")
   "Formatters for prose, which follow punctuation with a space.")
 
 (defun voxmacs-dictate--initial (word)
@@ -29,6 +29,20 @@
       ("constant" (upcase (string-join words "_")))
       ("camel" (concat (car words) (mapconcat #'voxmacs-dictate--initial (cdr words) "")))
       ("pascal" (mapconcat #'voxmacs-dictate--initial words ""))
+      ("all cap" (upcase (string-join words " ")))
+      ("all down" (downcase (string-join words " ")))
+      ("dotted" (string-join words "."))
+      ("dub string" (format "\"%s\"" (string-join words " ")))
+      ("string" (format "'%s'" (string-join words " ")))
+      ("dunder" (string-join words "__"))
+      ("packed" (string-join words "::"))
+      ("padded" (format " %s " (string-join words " ")))
+      ("slasher" (concat "/" (string-join words "/")))
+      ("conga" (string-join words "/"))
+      ("smash" (string-join words ""))
+      ("trot" (concat (string-join words " ") " "))
+      ("proud" (voxmacs-dictate--initial (string-join words " ")))
+      ("leap" (concat (voxmacs-dictate--initial (string-join words " ")) " "))
       (_ (error "Unknown formatter %S" formatter)))))
 
 (defun voxmacs-dictate--joins-p (char prose)

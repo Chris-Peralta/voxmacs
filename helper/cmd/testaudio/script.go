@@ -470,3 +470,278 @@ func writeScopesScript(name string, words []string, perWord int) error {
 	}
 	return os.WriteFile(filepath.Join(*root, "testdata", name+".json"), append(data, '\n'), 0o644)
 }
+
+// spokenNumber says n (0 to 99) as the grammar's small rule does.
+func spokenNumber(g *grammar.File, n int) string {
+	byValue := map[int]string{}
+	for w, v := range g.Numbers {
+		byValue[v] = w
+	}
+	if n < 20 || n%10 == 0 {
+		return byValue[n]
+	}
+	return byValue[n-n%10] + " " + byValue[n%10]
+}
+
+const countsPerWord = 3
+
+// writeCountsScript covers counts with plural scopes, ordinals past
+// fifth, line marks, numbers and repeating: countsPerWord commands for
+// each new word, written to testdata/counts-script.json.
+func writeCountsScript() error {
+	g, err := loadGrammar()
+	if err != nil {
+		return err
+	}
+	r := rand.New(rand.NewSource(*seed))
+	pick := func(s []string) string { return s[r.Intn(len(s))] }
+	parsers := map[string]*grammar.Parser{}
+	for _, v := range []string{"awake", "code"} {
+		if parsers[v], err = grammar.NewParser(g, v, g.Wake.Phrase); err != nil {
+			return err
+		}
+	}
+	codePlural := func(w string) bool { return slices.Contains(g.Slots["codeplural"], w) }
+	mark := func() string {
+		switch r.Intn(4) {
+		case 0:
+			return ""
+		case 1:
+			return " " + pick(g.Slots["mark"])
+		}
+		if c := pick(append([]string{"", ""}, g.Slots["color"]...)); c != "" {
+			return " " + c + " " + pick(g.Slots["letter"])
+		}
+		return " " + pick(g.Slots["letter"])
+	}
+	small := func() string { return spokenNumber(g, 2+r.Intn(r.Intn(98)+1)) }
+	plural := func(code bool) string {
+		if code && r.Intn(2) == 0 {
+			return pick(g.Slots["codeplural"])
+		}
+		return pick(g.Slots["plural"])
+	}
+	counted := func(p, n string) string {
+		switch r.Intn(6) {
+		case 0:
+			return "first " + n + " " + p
+		case 1:
+			return "last " + n + " " + p
+		case 2:
+			return pick(g.Slots["relative"]) + " " + n + " " + p
+		case 3:
+			return n + " " + p + " " + pick(g.Slots["direction"])
+		case 4:
+			return "every " + n + " " + p
+		}
+		return n + " " + p
+	}
+	line := func(n string) string {
+		w := pick(append(g.Slots["row"], g.Slots["longrow"]...))
+		if r.Intn(4) == 0 {
+			return w + " " + n + " " + pick(g.Slots["range"][:2]) + " " + small()
+		}
+		return w + " " + n
+	}
+	action := func(target string) string {
+		if r.Intn(5) == 0 {
+			dest := ""
+			for dest == "" {
+				dest = mark()
+			}
+			return pick(g.Slots["transfer"]) + " " + target + " " + pick(g.Slots["position"]) + dest
+		}
+		return pick(g.Slots["action"]) + " " + target
+	}
+	var focus []string
+	focus = append(focus, g.Slots["plural"]...)
+	focus = append(focus, g.Slots["codeplural"]...)
+	focus = append(focus, g.Slots["ordinal"][5:]...)
+	for _, s := range []string{"zero", "unit", "teen", "tens", "direction", "row", "longrow"} {
+		focus = append(focus, g.Slots[s]...)
+	}
+	focus = append(focus, "hundred", "number", "times", "repeat that", "twice", "again")
+	var cmds []testset.Command
+	for k := 0; k < countsPerWord; k++ {
+		for _, w := range focus {
+			code := codePlural(w) || r.Intn(3) == 0
+			var text string
+			switch {
+			case slices.Contains(g.Slots["plural"], w) || codePlural(w):
+				text = action(counted(w, small()) + mark())
+			case slices.Contains(g.Slots["ordinal"], w):
+				text = action(w + " " + pick([]string{"", "last "}) + pick(g.Slots["scope"]) + mark())
+			case slices.Contains(g.Slots["direction"], w):
+				text = action(small() + " " + plural(code) + " " + w + mark())
+			case slices.Contains(g.Slots["row"], w) || w == "long row":
+				text = action(w + " " + small())
+				if r.Intn(4) == 0 {
+					text = action(w + " " + small() + " " + pick(g.Slots["range"][:2]) + " " + small())
+				}
+			case w == "hundred":
+				text = "number " + pick(g.Slots["unit"]) + " hundred " + small()
+			case w == "number":
+				text = "number " + small()
+			case w == "times":
+				text = small() + " times"
+			case w == "repeat that":
+				text = w + pick([]string{"", " " + small() + " times"})
+			case w == "twice" || w == "again":
+				text = w
+			default:
+				n := w
+				if slices.Contains(g.Slots["tens"], w) && r.Intn(2) == 0 {
+					n += " " + pick(g.Slots["unit"])
+				}
+				switch r.Intn(3) {
+				case 0:
+					text = "number " + n
+				case 1:
+					text = action(line(n))
+				default:
+					text = action(counted(plural(code), n) + mark())
+				}
+			}
+			vocab := map[bool]string{false: "awake", true: "code"}[code]
+			if _, ok := parsers[vocab].Parse(text); !ok {
+				return fmt.Errorf("counts script: %q is not a %s command", text, vocab)
+			}
+			cmds = append(cmds, testset.Command{ID: len(cmds) + 1, Text: text, Vocabulary: vocab})
+		}
+	}
+	data, err := json.MarshalIndent(testset.Script{Seed: *seed, Commands: cmds}, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(*root, "testdata", "counts-script.json"), append(data, '\n'), 0o644)
+}
+
+const keysPerWord = 3
+
+// writeKeysScript covers graphemes, glyphs, keys, spelling, symbols,
+// paired symbols, formatters, abbreviations, macros, marks and
+// literals: keysPerWord commands for each new word, written to
+// testdata/keys-script.json.
+func writeKeysScript() error {
+	g, err := loadGrammar()
+	if err != nil {
+		return err
+	}
+	r := rand.New(rand.NewSource(*seed))
+	pick := func(s []string) string { return s[r.Intn(len(s))] }
+	parser, err := grammar.NewParser(g, "awake", g.Wake.Phrase)
+	if err != nil {
+		return err
+	}
+	graphemes := append(append(append(slices.Clone(g.Slots["letter"]), g.Slots["unit"]...), g.Slots["symbol"]...), "zero")
+	hat := func(gr string) string {
+		if c := pick(append([]string{"", ""}, g.Slots["color"]...)); c != "" {
+			return c + " " + gr
+		}
+		return gr
+	}
+	target := func() string {
+		switch r.Intn(3) {
+		case 0:
+			return pick(g.Slots["mark"][:2])
+		case 1:
+			return pick(g.Slots["scope"]) + " " + hat(pick(graphemes))
+		}
+		return hat(pick(graphemes))
+	}
+	action := func(t string) string {
+		if r.Intn(4) == 0 {
+			return pick(g.Slots["transfer"]) + " " + t + " " + pick(g.Slots["position"]) + " " + target()
+		}
+		return pick(g.Slots["action"]) + " " + t
+	}
+	key := func(k string) string {
+		if r.Intn(3) == 0 {
+			return pick(g.Slots["modkey"]) + " " + k
+		}
+		return k
+	}
+	text := func() string {
+		words := []string{"hello", "world", "user", "name", "get", "value", "next", "item"}
+		return strings.Join([]string{pick(words), pick(words)}[:1+r.Intn(2)], " ")
+	}
+	var focus []string
+	for _, s := range []string{"symbol", "unit", "zero", "special", "modkey", "arrow", "specialkey", "fkey", "typed", "pair"} {
+		focus = append(focus, g.Slots[s]...)
+	}
+	focus = append(focus, "glyph", "outside", "press", "spell", "ship", "brief", "macro record", "macro stop",
+		"macro play", "macro save as", "source", "nothing", "clip", "primary", "car", "number")
+	focus = append(focus, g.Slots["formatter"][slices.Index(g.Slots["formatter"], "all cap"):]...)
+	var cmds []testset.Command
+	for k := 0; k < keysPerWord; k++ {
+		for _, w := range focus {
+			var t string
+			switch {
+			case slices.Contains(g.Slots["symbol"], w) || slices.Contains(g.Slots["unit"], w) || w == "zero":
+				switch r.Intn(3) {
+				case 0:
+					t = action(hat(w))
+				case 1:
+					t = key(w)
+					if w == "zero" || slices.Contains(g.Slots["unit"], w) {
+						t = pick(g.Slots["modkey"]) + " " + w
+					}
+				default:
+					t = action(pick([]string{"glyph ", "inside car ", "outside car "}) + w)
+				}
+			case w == "special":
+				t = action(hat(w))
+			case slices.Contains(g.Slots["modkey"], w):
+				t = w + " " + pick(append(slices.Clone(g.Slots["letter"]), g.Slots["symbol"]...))
+			case slices.Contains(g.Slots["arrow"], w) || slices.Contains(g.Slots["specialkey"], w) || slices.Contains(g.Slots["fkey"], w):
+				t = key(w)
+				if r.Intn(4) == 0 {
+					t = "press " + t
+				}
+			case slices.Contains(g.Slots["typed"], w) || slices.Contains(g.Slots["pair"], w):
+				t = w
+			case w == "glyph" || w == "outside":
+				t = action(map[string]string{"glyph": "glyph ", "outside": "outside car "}[w] + pick(graphemes))
+			case w == "press":
+				t = "press " + key(pick(graphemes))
+				if r.Intn(2) == 0 {
+					t += " " + key(pick(append(slices.Clone(g.Slots["letter"]), g.Slots["specialkey"]...)))
+				}
+			case w == "spell" || w == "ship":
+				t = w
+				for n := 1 + r.Intn(5); n > 0; n-- {
+					t += " " + pick(g.Slots["letter"])
+				}
+			case w == "brief":
+				t = "brief " + pick(g.Slots["abbreviation"])
+			case w == "macro save as":
+				t = w + " " + text()
+			case strings.HasPrefix(w, "macro"):
+				t = w
+			case slices.Contains(g.Slots["mark"], w):
+				t = action(w)
+				if w == "clip" || w == "primary" {
+					t = pick([]string{"bring ", "move "}) + target() + " to " + w
+					if r.Intn(2) == 0 {
+						t = "bring " + w + " " + pick(g.Slots["position"]) + " " + target()
+					}
+				}
+			case w == "car":
+				t = pick([]string{"bring car ", "take car ", "chuck token car "}) + pick(graphemes)
+			case w == "number":
+				t = "bring number " + spokenNumber(g, r.Intn(100)) + " " + pick(g.Slots["position"]) + " " + target()
+			default:
+				t = w + " " + text()
+			}
+			if _, ok := parser.Parse(t); !ok {
+				return fmt.Errorf("keys script: %q is not a command", t)
+			}
+			cmds = append(cmds, testset.Command{ID: len(cmds) + 1, Text: t, Vocabulary: "awake"})
+		}
+	}
+	data, err := json.MarshalIndent(testset.Script{Seed: *seed, Commands: cmds}, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(*root, "testdata", "keys-script.json"), append(data, '\n'), 0o644)
+}

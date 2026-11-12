@@ -82,7 +82,7 @@ first.
    ```
 
 2. `M-x voxmacs-install-helper` downloads the helper with its libraries and
-   models for your platform (about 115 MB; Linux x86_64, macOS Apple
+   models for your platform (about 440 MB; Linux x86_64, macOS Apple
    Silicon or Intel), checks it against the release's `SHA256SUMS` and
    unpacks it into `~/.emacs.d/voxmacs-helper/`. It asks whether to add
    the optional dictation model (470 MB, 1 GB of memory). It needs `curl`

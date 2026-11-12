@@ -53,18 +53,23 @@ Cursorless: \"head funk air\" runs from the function's start to air."
             (voxmacs-markup-tags (voxmacs-scopes-region element)))))
 
 (defun voxmacs-modifiers--one-1 (modifier target)
-  (let ((scope (plist-get modifier :scope)))
+  (let ((scope (plist-get modifier :scope))
+        (voxmacs-scopes-glyph (when-let* ((c (plist-get modifier :char))) (voxmacs-grammar-letter-char c))))
     (with-current-buffer (cursorfree-buffer target)
       (pcase (plist-get modifier :type)
         ("containing" (list (voxmacs-scopes-apply scope target)))
         ("every" (voxmacs-scopes-every scope target))
         ("grand" (list (voxmacs-scopes-grand scope target)))
-        ("ordinal" (list (voxmacs-scopes-ordinal scope target (plist-get modifier :index))))
-        ("relative" (list (voxmacs-scopes-relative scope target (plist-get modifier :offset))))
+        ("ordinal" (voxmacs-scopes-ordinal scope target (plist-get modifier :index)
+                                           (plist-get modifier :count) (plist-get modifier :every)))
+        ("relative" (voxmacs-scopes-relative scope target (plist-get modifier :offset)
+                                             (plist-get modifier :count) (plist-get modifier :every)))
+        ("count" (voxmacs-scopes-count scope target (plist-get modifier :count) (plist-get modifier :every)))
         ("head" (list (voxmacs-modifiers--explicit (cursorfree-line-left target))))
         ("tail" (list (voxmacs-modifiers--explicit (cursorfree-line-right target))))
-        ("inside" (list (voxmacs-scopes-target (voxmacs-scopes-interior (voxmacs-modifiers--pair target))
+        ("inside" (list (voxmacs-scopes-target (voxmacs-scopes-interior (voxmacs-modifiers--pair target modifier))
                                                :explicit t)))
+        ("outside" (list (voxmacs-scopes-target (voxmacs-modifiers--pair target modifier) :explicit t)))
         ("bounds" (let* ((pair (voxmacs-modifiers--pair target))
                          (inside (voxmacs-scopes-interior pair)))
                     (list (voxmacs-scopes-target (cons (car pair) (car inside)) :explicit t :just t)
@@ -91,14 +96,18 @@ Cursorless: \"head funk air\" runs from the function's start to air."
   (setf (cursorfree-region-properties target) (list :explicit t))
   target)
 
-(defun voxmacs-modifiers--pair (target)
-  "The delimited region TARGET is, or the smallest pair around it."
+(defun voxmacs-modifiers--pair (target &optional modifier)
+  "The delimited region TARGET is, or the smallest pair around it, of the
+character MODIFIER names when it names one."
   (let ((r (voxmacs-scopes-region target))
         (scope (voxmacs-scopes-prop target :scope)))
-    (if (voxmacs-scopes-delimited-p scope)
-        r
-      (or (voxmacs-scopes-containing "pair" (car r) (cdr r))
-          (user-error "No paired delimiters around the target")))))
+    (cond
+     ((plist-get modifier :char)
+      (or (and voxmacs-scopes-glyph (voxmacs-scopes-char-pair voxmacs-scopes-glyph (car r) (cdr r)))
+          (user-error "No %s pair around the target" (plist-get modifier :char))))
+     ((voxmacs-scopes-delimited-p scope) r)
+     ((voxmacs-scopes-containing "pair" (car r) (cdr r)))
+     (t (user-error "No paired delimiters around the target")))))
 
 (defun voxmacs-modifiers--delimiter (target leading)
   "The whitespace, and for a list element the comma, before TARGET when

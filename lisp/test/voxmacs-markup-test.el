@@ -9,10 +9,6 @@
      (let ((pt (point))) (delay-mode-hooks (funcall ,mode)) (goto-char pt))
      ,@body))
 
-(defun voxmacs-test-buffer-after (command)
-  (voxmacs-test-from-timer command)
-  (buffer-string))
-
 ;;;; Sections
 
 (defconst voxmacs-test--org "* One\nintro\n** Sub\nbravo here\n* Two\nend\n")

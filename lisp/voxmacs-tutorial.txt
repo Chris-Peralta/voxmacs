@@ -329,6 +329,63 @@ columns.  "content" and "empty" keep only targets with or without text:
 blue sun after its line" copies the word below its own line.
 
 
+* NUMBERS, KEYS AND SYMBOLS
+===========================
+
+Numbers count scopes, from the one at the target on: "take three lines"
+selects this line and the next two, "take two lines backward" this one
+and the one above.  "first two args", "last three tokens" and "next two
+lines" count from the start, the end or the next one, and "every three
+lines" puts a cursor on each.  Ordinals go up to twentieth.
+
+Lines have marks of their own: "row five" is the visible line whose
+number ends in 05, "long row one two five" is line 125, and "up three"
+and "down two" count from the cursor's line.  "take row five past ten"
+selects lines 5 to 10.
+
+        Order total: $
+
+>> Put the cursor after the $ and say "number forty two", then "twice".
+
+   Expect: "Order total: $4242".  Say "scratch that" twice to undo both.
+
+"twice" and "again" run the last command once more, "three times" twice
+more, and "repeat that four times" four more times.  Saying "cancel
+cancel" at the end of any command throws it away.
+
+Saying a key presses it: a letter word, a symbol word, "enter",
+"escape", "tab", "space", "wipe" (backspace), "forward delete", "home",
+"end", "page up", "page down", "up", "down", "left", "right", or "f
+one" to "f twelve".  Modifiers go first: "control air", "meta shift
+fine".  "press" takes several: "press control lex control sun".
+"spell air bomb" types "ab" and "ship air bomb" "AB".
+
+  dot .  comma ,  semi ;  colon :  question ?  bang !  star *  pound #
+  percent %  at sign @  amper &  minus -  equals =  plus +  tilde ~
+  underscore _  slash /  backslash \  caret ^  pipe |  quote '
+  double quote "  grave `  dollar $  left paren (  right paren )
+  left square [  right square ]  left brace {  right brace }
+  left angle <  right angle >
+
+Hats sit on digits and symbols too: "take blue dot", "chuck five", and
+"special" for a symbol with no word.  "new line", "double dash",
+"triple quote", "triple grave", "dot dot", "ellipsis", "comma and",
+"arrow" and "dub arrow" type what they say, and a delimiter's name
+("round", "quad") types the pair with the cursor inside.  "inside car
+dollar" is the inside of the $...$ around the cursor, "outside car
+pipe" the |...| with its pipes, and "glyph dollar" one $.
+
+"car dot" and "number five" are text to bring: "bring car dot after air".
+"clip" is the last kill and "primary" the X selection: "bring clip
+after air" pastes, "bring air to clip" copies.  "source" is what the
+last bring or move copied from, and "take nothing" deselects.
+
+"macro record", then commands, then "macro stop" makes a voice macro;
+"macro play" runs it and "macro save as <name>" keeps it for "macro
+play <name>".  "brief <word>" types an abbreviation ("brief argument"
+types arg); add your own in voxmacs-abbreviations.
+
+
 * RUN EMACS COMMANDS
 ===================
 
@@ -406,8 +463,8 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
                                     last target
   <action> every <scope> [<target>] each such scope around or inside
                                     the target
-  first ... fifth / last / next /   an instance of a scope by position
-    previous / grand <scope>
+  first ... twentieth / last /      an instance of a scope by position
+    next / previous / grand <scope>
   inside / bounds / leading /       modify a target; up to three
     trailing / just / visible /     modifiers stack
     start of / end of / content /
@@ -417,9 +474,27 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   place <target>                    the next "every instance" stays in
                                     the target, "next instance" starts
                                     after it
+  <n> <scopes> [backward]           n scopes from the target's on
+  first / last / next <n> <scopes>  n scopes by position
+  row / up / down <n>, long row <n> a line by number or from the cursor
+  <key>, <modifiers> <key>,         press keys
+    press <keys>
+  number <n>, spell / ship <letters>  type a number, letters, capitals
+  <symbol phrase>, <delimiter>      type "->", "()" and so on
+  twice / again / <n> times /       run the last command again
+    repeat that [<n> times]
+  macro record / stop / play /      voice macros
+    save as <name>
+  brief <word>                      type an abbreviation
+  <command> cancel cancel           do nothing
   say / sentence / title <words>    type words as prose
+  trot / proud / leap <words>       as prose, with a space after /
+                                    capitalized / both
   snake / dash / camel / pascal /   type words as an identifier
-  constant <words>
+  constant / all cap / all down /
+  dotted / dub string / string /
+  dunder / packed / padded /
+  slasher / conga / smash <words>
   scratch that                      undo the last voice command
   sleep now / wake up               sleep and wake
   run <command name>                open M-x with that command

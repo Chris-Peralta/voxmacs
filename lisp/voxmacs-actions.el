@@ -79,6 +79,32 @@ MARK-ACTIVE BUFFER-WINDOW).")
 (defvar-local voxmacs--tick nil
   "`buffer-chars-modified-tick' after the last voice edit or voice undo.")
 
+(defvar voxmacs--last-command nil
+  "Text of the last command that \"repeat that\" would run again.")
+
+(defvar voxmacs--macro nil
+  "Commands of the last voice macro, in order.")
+
+(defvar voxmacs--recording nil
+  "Commands recorded since \"macro record\", newest first, or nil when
+not recording.  Recording starts with the list (record).")
+
+(defvar voxmacs--macros nil
+  "Saved voice macros: (SPOKEN-NAME . COMMANDS).")
+
+(defcustom voxmacs-abbreviations nil
+  "Abbreviations \"brief <spoken>\" types, as (SPOKEN . TEXT), added to
+and overriding those in `voxmacs-vocabulary-file'."
+  :type '(alist :key-type string :value-type string)
+  :group 'voxmacs
+  :initialize #'custom-initialize-default
+  :set (lambda (symbol value)
+         (set-default symbol value)
+         (voxmacs-grammar-set-runtime-slot
+          "abbreviation" (delete-dups (append (mapcar #'car value)
+                                              (mapcar (lambda (a) (symbol-name (car a)))
+                                                      (voxmacs-grammar--get 'abbreviations)))))))
+
 (defvar voxmacs--queue nil)
 (defvar voxmacs--busy nil)
 
@@ -114,6 +140,17 @@ waits its turn."
         (`(:command "wake") (voxmacs-set-state 'awake) (voxmacs--report text 'executed))
         (`(:command "sleep") (voxmacs-set-state 'asleep) (voxmacs--report text 'executed))
         (`(:command "undo") (voxmacs--nope text))
+        (`(:command "drop") (voxmacs--report text 'ignored))
+        (`(:command "repeat" :count ,n) (voxmacs--repeat text n))
+        (`(:command "type" :text ,string) (voxmacs--act text 'type string))
+        (`(:command "brief" :name ,spoken)
+         (voxmacs--act text 'type (or (cdr (assoc spoken voxmacs-abbreviations))
+                                      (alist-get (intern spoken) (voxmacs-grammar--get 'abbreviations)))))
+        (`(:command "macro" :name ,name . ,rest) (voxmacs--macro-command text name (plist-get rest :text)))
+        (`(:command "pair" :name ,name) (voxmacs--act text 'pair name))
+        (`(:command "key" :keys ,keys)
+         (setq unread-command-events (append unread-command-events (mapcar #'voxmacs-commands-key keys)))
+         (voxmacs--report text 'executed))
         (`(:command "run" :name ,name)
          (if (active-minibuffer-window)
              (voxmacs--report text 'failed "finish the current prompt first")
@@ -127,7 +164,38 @@ waits its turn."
         (`(:command "clear") (voxmacs--force text nil))
         (`(:command "dictate" :formatter ,formatter :text ,words)
          (voxmacs--act text 'insert (cons formatter words)))
-        (`(:action ,action . ,spec) (voxmacs--run-action text action spec))))))
+        (`(:action ,action . ,spec) (voxmacs--run-action text action spec)))
+      (unless (member (plist-get cmd :command) '(nil "repeat" "drop" "wake" "sleep" "macro"))
+        (setq voxmacs--last-command text)
+        (when voxmacs--recording (push text voxmacs--recording))))))
+
+(defun voxmacs--macro-command (text name macro)
+  "Record, stop, play or save a voice macro; MACRO names a saved one."
+  (pcase name
+    ("record" (setq voxmacs--recording (list 'record)) (voxmacs--report text 'executed))
+    ("stop"
+     (if (not voxmacs--recording)
+         (voxmacs--report text 'failed "not recording a macro")
+       (setq voxmacs--macro (cdr (reverse voxmacs--recording)) voxmacs--recording nil)
+       (voxmacs--report text 'executed)))
+    ("play"
+     (if-let* ((commands (if macro (cdr (assoc macro voxmacs--macros)) voxmacs--macro)))
+         (progn (setq voxmacs--queue (append commands voxmacs--queue))
+                (voxmacs--report text 'executed))
+       (voxmacs--report text 'failed "no macro to play")))
+    ("save"
+     (if (not voxmacs--macro)
+         (voxmacs--report text 'failed "no macro to save")
+       (setf (alist-get macro voxmacs--macros nil nil #'equal) voxmacs--macro)
+       (voxmacs-grammar-set-runtime-slot "macro" (mapcar #'car voxmacs--macros))
+       (voxmacs--report text 'executed)))))
+
+(defun voxmacs--repeat (text n)
+  "Run the last command N more times."
+  (if (not voxmacs--last-command)
+      (voxmacs--report text 'failed "nothing to repeat")
+    (setq voxmacs--queue (append (make-list n voxmacs--last-command) voxmacs--queue))
+    (voxmacs--report text 'executed)))
 
 (defun voxmacs--force (text spoken)
   "Force the language SPOKEN names in the selected buffer, or with nil
@@ -146,8 +214,45 @@ go back to its major mode's."
 (defconst voxmacs--cursor-actions '("take" "front" "post" "change" "drink" "pour")
   "Actions that leave cursors on their targets, in the targets' window.")
 
+(defun voxmacs--text-of (spec)
+  "The text SPEC stands for when it is not in a buffer: the kill ring
+\(\"clip\"), the primary selection, or a literal without modifiers."
+  (unless (or (plist-get spec :modifiers) (plist-get spec :items) (plist-get spec :end))
+    (pcase (plist-get spec :mark)
+      ("clip" (or (ignore-errors (current-kill 0 t)) (user-error "The kill ring is empty")))
+      ("primary" (or (ignore-errors (gui-get-primary-selection)) (user-error "No primary selection")))
+      (_ (plist-get spec :literal)))))
+
 (defun voxmacs--run-action (text action spec)
   "Resolve the targets in SPEC, a parsed action plist, and run ACTION."
+  (condition-case err
+      (voxmacs--run-action-1 text action spec)
+    (user-error (voxmacs--report text 'failed "%s" (error-message-string err)))))
+
+(defun voxmacs--run-action-1 (text action spec)
+  (let ((dest-spec (plist-get spec :destination)))
+    (cond
+     ((and (member action '("bring" "move")) (voxmacs--text-of spec))
+      (let ((dest (if dest-spec (voxmacs--pieces dest-spec) (voxmacs--here))))
+        (if (stringp dest) (voxmacs--report text 'failed "%s" dest)
+          (voxmacs--act text 'put (list (voxmacs--text-of spec) (plist-get spec :position) dest)))))
+     ((member (plist-get dest-spec :mark) '("clip" "primary"))
+      (let ((targets (voxmacs--pieces spec)))
+        (if (stringp targets) (voxmacs--report text 'failed "%s" targets)
+          (if (equal (plist-get dest-spec :mark) "clip")
+              (kill-new (voxmacs--joined targets))
+            (gui-set-selection 'PRIMARY (voxmacs--joined targets)))
+          (if (equal action "move")
+              (voxmacs--run-action-1 text "chuck" (cl-loop for (k v) on spec by #'cddr
+                                                           unless (memq k '(:destination :position))
+                                                           append (list k v)))
+            (voxmacs--report text 'executed)))))
+     ((seq-some (lambda (m) (member m '("clip" "primary")))
+                (list (plist-get spec :mark) (plist-get dest-spec :mark)))
+      (voxmacs--report text 'failed "the kill ring and primary selection are not in a buffer"))
+     (t (voxmacs--run-targets text action spec)))))
+
+(defun voxmacs--run-targets (text action spec)
   (let* ((spec (voxmacs--infer-its spec))
          (targets (voxmacs--pieces spec))
          (dest-spec (plist-get spec :destination))
@@ -155,6 +260,11 @@ go back to its major mode's."
     (cond
      ((stringp targets) (voxmacs--report text 'failed "%s" targets))
      ((stringp dest) (voxmacs--report text 'failed "%s" dest))
+     ((and (null targets) (equal action "take"))
+      (deactivate-mark)
+      (voxmacs--report text 'executed))
+     ((or (null targets) (and dest-spec (null dest)))
+      (voxmacs--report text 'failed "nothing to %s" action))
      ((equal action "place")
       (setq voxmacs-scopes-instance-reference (mapcar #'voxmacs--region targets))
       (voxmacs--report text 'executed))
@@ -226,7 +336,8 @@ in spoken order, as Cursorless infers it: \"bring air after line its\"."
                       (append (list :modifiers (seq-remove (lambda (m) (equal (plist-get m :type) "its")) mods))
                               previous
                               (cl-loop for (k v) on p by #'cddr
-                                       unless (memq k '(:modifiers :color :letter :mark)) append (list k v))))))
+                                       unless (memq k '(:modifiers :color :letter :mark :number :literal))
+                                       append (list k v))))))
                 (span (p)
                   (let ((start (primitive p)))
                     (if-let* ((end (plist-get p :end)))
@@ -243,9 +354,10 @@ in spoken order, as Cursorless infers it: \"bring air after line its\"."
           main)))))
 
 (defun voxmacs--mark-of (spec)
-  (if (plist-get spec :letter)
-      (list :color (plist-get spec :color) :letter (plist-get spec :letter))
-    (list :mark (plist-get spec :mark))))
+  (cond ((plist-get spec :letter) (list :color (plist-get spec :color) :letter (plist-get spec :letter)))
+        ((plist-get spec :literal) (list :literal (plist-get spec :literal)))
+        ((plist-get spec :number) (list :mark (plist-get spec :mark) :number (plist-get spec :number)))
+        (t (list :mark (plist-get spec :mark)))))
 
 (defun voxmacs--pieces (spec)
   "Cursorfree targets for the regions SPEC names, or a string saying why
@@ -311,15 +423,37 @@ lines with nothing there."
   "Targets for one end of SPEC: a hat or mark, changed by its modifiers."
   (voxmacs-modifiers-apply
    (plist-get spec :modifiers)
-   (mapcar (lambda (region) (cursorfree-make-target region))
-           (voxmacs--mark-regions
-            (if (plist-get spec :letter)
-                (list :color (plist-get spec :color) :letter (plist-get spec :letter))
-              (list :mark (plist-get spec :mark)))
-            (plist-get spec :modifiers)))))
+   (if (plist-get spec :number)
+       (list (voxmacs-scopes-apply "line" (cursorfree-make-target (voxmacs--line-mark spec))))
+     (mapcar (lambda (region) (cursorfree-make-target region))
+             (voxmacs--mark-regions (voxmacs--mark-of spec) (plist-get spec :modifiers))))))
+
+(defun voxmacs--line-mark (spec)
+  "Markers at the start of the line SPEC's line mark names: \"row\" a
+visible line by its number modulo 100, \"long row\" by its number, and
+\"up\" and \"down\" counting from the cursor's."
+  (let* ((n (plist-get spec :number))
+         (line (pcase (plist-get spec :mark)
+                 ("row" (let* ((first (line-number-at-pos (window-start)))
+                               (guess (+ (- first (% first 100)) n)))
+                          (when (< guess first) (setq guess (+ guess 100)))
+                          (if (<= guess (line-number-at-pos (window-end nil t))) guess
+                            (user-error "No visible row %d" n))))
+                 ("long row" n)
+                 ("up" (- (line-number-at-pos) n))
+                 ("down" (+ (line-number-at-pos) n)))))
+    (save-excursion
+      (goto-char (point-min))
+      (unless (and (> line 0) (zerop (forward-line (1- line))))
+        (user-error "No line %d" line))
+      (cons (point-marker) (point-marker)))))
 
 (defvar voxmacs--that nil
   "Marker pairs (BEG . END) around what the last voice command acted on.")
+
+(defvar voxmacs--source nil
+  "Marker pairs (BEG . END) around the sources of the last bring, move,
+swap or clone.")
 
 (defun voxmacs--mark-regions (mark &optional bare)
   "Marker pairs (BEG . END) for the regions MARK names.
@@ -331,10 +465,29 @@ modifier to widen, rather than the symbol there."
                (user-error "no %s hat on %s" color letter))))
     ('(:mark "this")
      (mapcar (lambda (r) (cons (copy-marker (car r)) (copy-marker (cdr r)))) (voxmacs--this-regions bare)))
-    ('(:mark "that")
-     (or (mapcan (lambda (m) (when (marker-buffer (car m)) (list (cons (copy-marker (car m)) (copy-marker (cdr m))))))
-                 voxmacs--that)
-         (user-error "nothing to call that yet")))))
+    ('(:mark "that") (voxmacs--live voxmacs--that "that"))
+    ('(:mark "source") (voxmacs--live voxmacs--source "source"))
+    ('(:mark "nothing") nil)
+    (`(:literal ,literal) (list (voxmacs--nearest literal)))))
+
+(defun voxmacs--live (regions name)
+  "Copies of REGIONS whose buffers are live, or an error naming NAME."
+  (or (mapcan (lambda (m) (when (marker-buffer (car m)) (list (cons (copy-marker (car m)) (copy-marker (cdr m))))))
+              regions)
+      (user-error "nothing to call %s yet" name)))
+
+(defun voxmacs--nearest (string)
+  "Markers around the occurrence of STRING nearest point."
+  (save-excursion
+    (let* ((pt (point))
+           (after (and (search-forward string nil t) (match-beginning 0)))
+           (before (progn (goto-char (min (point-max) (+ pt (length string))))
+                          (and (search-backward string nil t) (point))))
+           (at (cond ((not (and after before)) (or after before))
+                     ((<= (- after pt) (- pt before)) after)
+                     (t before))))
+      (unless at (user-error "no %S here" string))
+      (cons (copy-marker at) (copy-marker (+ at (length string)))))))
 
 (defun voxmacs--this-regions (&optional bare)
   "\"This\" at each cursor: its region, else the symbol there unless
@@ -385,8 +538,10 @@ FLASH is a list of marker pairs (BEG . END) about to be removed."
 remember it for voice undo."
   (let ((buffers (delete-dups
                   (cons (current-buffer)
-                        (unless (eq action 'insert)
-                          (mapcar #'cursorfree-buffer (append (car args) (nth 2 args))))))))
+                        (pcase action
+                          ((or 'insert 'type 'pair) nil)
+                          ('put (mapcar #'cursorfree-buffer (nth 2 args)))
+                          (_ (mapcar #'cursorfree-buffer (append (car args) (nth 2 args)))))))))
     (if-let* ((off (seq-find (lambda (b) (eq (buffer-local-value 'buffer-undo-list b) t)) buffers)))
         (voxmacs--report text 'failed "undo is disabled in %s" (buffer-name off))
       (let* ((window (selected-window))
@@ -429,12 +584,29 @@ remember it for voice undo."
 
 (defun voxmacs--do (action args)
   "Run ACTION on ARGS and remember what \"that\" names afterwards.
-For `insert', ARGS is (FORMATTER . WORDS); otherwise it is (SOURCES) or
+For `insert', ARGS is (FORMATTER . WORDS); for `type', a string; for
+`pair', a paired delimiter scope, typed with point inside;
+otherwise it is (SOURCES) or
 \(SOURCES POSITION DESTINATIONS), lists of cursorfree targets."
   (setq voxmacs--that
-        (if (eq action 'insert)
-            (list (voxmacs-dictate-insert (car args) (cdr args)))
-          (apply #'voxmacs--act-on action args))))
+        (pcase action
+          ('insert (list (voxmacs-dictate-insert (car args) (cdr args))))
+          ('type (list (voxmacs--type args)))
+          ('put (apply #'voxmacs--put args))
+          ('pair (let ((d (voxmacs-scopes-delimiters args)))
+                   (prog1 (list (voxmacs--type (concat (car d) (cdr d))))
+                     (backward-char (length (cdr d))))))
+          (_ (apply #'voxmacs--act-on action args)))))
+
+(defun voxmacs--type (string)
+  "Insert STRING at point, replacing an active region.  Return markers
+around it."
+  (when (use-region-p)
+    (delete-region (region-beginning) (region-end))
+    (deactivate-mark))
+  (let ((beg (point-marker)))
+    (insert string)
+    (cons beg (point-marker))))
 
 (defun voxmacs--parallel (targets)
   "One cursorfree target for TARGETS, parallel when there are several."
@@ -449,6 +621,8 @@ Return markers around each region \"that\" names afterwards."
       (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0))
       (voxmacs--focus (cursorfree-buffer (car sources)))
       (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0)))
+    (when (memq action '(bring move swap clone))
+      (setq voxmacs--source (mapcar (lambda (s) (voxmacs--markers (voxmacs--region s))) sources)))
     (pcase action
       ('take
        (if (seq-every-p (lambda (s) (voxmacs-scopes-prop s :position)) sources)

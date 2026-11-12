@@ -55,18 +55,34 @@ so they move with edits like real ones and are never reallocated.")
                 (progn (goto-char marker) (skip-syntax-forward "w_") (point-marker)))
         (cons (point-marker) (copy-marker (1+ marker)))))))
 
+(defun voxmacs-hats--matches-p (ch char)
+  "Whether a hat on CH answers to CHAR, nil meaning any character without
+a spoken word (\"special\")."
+  (if char (eq ch char) (not (memq ch (voxmacs-grammar-graphemes)))))
+
 (defun voxmacs-hats-resolve (color char)
-  "Markers (BEG . END) around the token under the COLOR hat on CHAR.
-The hat may be in any visible window.  Return nil when there is none."
+  "Markers (BEG . END) around the token under the COLOR hat on CHAR, or
+with CHAR nil on a character without a spoken word.  The hat may be in
+any visible window.  Return nil when there is none."
   (if voxmacs-hats-test-map
       (when-let* ((hat (seq-find (pcase-lambda (`(,c ,ch ,m))
-                                   (and (equal c color) (eq ch char)
+                                   (and (equal c color) (voxmacs-hats--matches-p ch char)
                                         (get-buffer-window (marker-buffer m) t)
                                         (< m (with-current-buffer (marker-buffer m) (point-max)))))
                                  (voxmacs-hats--pinned))))
         (voxmacs-hats--token-at (nth 2 hat)))
-    (when-let* ((region (hatty-locate-token char (intern color))))
+    (when-let* ((region (if char (hatty-locate-token char (intern color))
+                          (voxmacs-hats--special (intern color)))))
       (cons (copy-marker (car region)) (copy-marker (cdr region))))))
+
+(defun voxmacs-hats--special (color)
+  "Token region of the COLOR hat on a character without a spoken word."
+  (when-let* ((hat (seq-find (lambda (hat) (and (eq (hatty--hat-color hat) color)
+                                                (eq (hatty--hat-shape hat) 'default)
+                                                (voxmacs-hats--matches-p (hatty--hat-character hat) nil)))
+                             (mapcan (lambda (buffer) (copy-sequence (buffer-local-value 'hatty--hats buffer)))
+                                     (delete-dups (mapcar #'window-buffer (window-list-1 nil nil 'visible)))))))
+    (hatty--hat-token-region hat)))
 
 (provide 'voxmacs-hats)
 ;;; voxmacs-hats.el ends here

@@ -150,6 +150,16 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (voxmacs-run-command "sentence see you soon")
     (should (equal (buffer-string) "        Dear team, See you soon"))))
 
+(ert-deftest voxmacs-tutorial-numbers-exercise ()
+  (voxmacs-test-tutorial voxmacs-tutorial "Order total" "Order total"
+    (end-of-line)
+    (voxmacs-run-command "number forty two")
+    (voxmacs-run-command "twice")
+    (should (equal (buffer-string) "        Order total: $4242"))
+    (voxmacs-run-command "scratch that")
+    (voxmacs-run-command "scratch that")
+    (should (equal (buffer-string) "        Order total: $"))))
+
 (ert-deftest voxmacs-tutorial-undo-exercise ()
   (voxmacs-test-tutorial voxmacs-tutorial "Nothing here" "Nothing here"
     (let ((before (buffer-string)))

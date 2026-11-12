@@ -43,7 +43,7 @@ const defaultDictation = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 var defaultModels = map[string]string{
 	"kws":      "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01",
 	"hotwords": "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17",
-	"ctc":      "sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-480ms-int8",
+	"ctc":      "sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-480ms",
 }
 
 func main() {
