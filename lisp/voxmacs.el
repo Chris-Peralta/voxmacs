@@ -33,7 +33,11 @@
     ('off " Vox:off")
     ('starting " Vox:...")
     ('asleep " Vox:asleep")
-    ('awake (propertize " Vox:AWAKE" 'face 'warning))))
+    ('awake (propertize (pcase voxmacs-speech-mode
+                          ('dictation " Vox:DICTATE")
+                          ('mixed " Vox:MIXED")
+                          (_ " Vox:AWAKE"))
+                        'face 'warning))))
 
 ;;;###autoload
 (define-minor-mode voxmacs-mode

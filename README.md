@@ -35,6 +35,9 @@ practice text.
 - `voxmacs-on`: start listening (awake). `voxmacs-off`: stop the helper
   and close the microphone.
 - `voxmacs-sleep` / `voxmacs-wake`, or say "sleep now" and the wake phrase.
+- Say "dictation mode" to type everything you say, "mixed mode" to run
+  commands and type everything else, and "command mode" to go back. Both
+  need the dictation model.
 - `voxmacs-run-command`: type a command instead of speaking it.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.

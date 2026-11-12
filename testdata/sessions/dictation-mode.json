@@ -1,0 +1,23 @@
+{
+  "description": "Dictation mode: prose typed with spacing and capitals, then back to commands.",
+  "voice": "kokoro:3",
+  "point": "end",
+  "hats": [["blue", "q", [1, 4]]],
+  "steps": [
+    {"pause": 1.0},
+    {"say": "dictation mode"},
+    {"pause": 1.5},
+    {"say": "the meeting moved to friday period"},
+    {"pause": 1.5},
+    {"say": "see you then"},
+    {"pause": 1.5},
+    {"say": "command mode"},
+    {"pause": 1.5},
+    {"say": "chuck blue queen"},
+    {"pause": 2.0}
+  ],
+  "expect": {
+    "text": "the brown fox\njumps over the lazy dog\nthe meeting moved to friday. See you then",
+    "states": ["awake", "dictation", "awake"]
+  }
+}

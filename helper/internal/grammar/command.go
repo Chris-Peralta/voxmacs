@@ -48,7 +48,8 @@ type Modifier struct {
 // Command is the semantic reading of a matched phrase, shared with the
 // Elisp parser. An action's first target is inline; a second one, as in
 // "bring air after bomb", is the Destination. Keys are key presses, each
-// its modifier words and then its key word.
+// its modifier words and then its key word. A motion ("go left three
+// words") has a Name, the direction, a Count and a Unit.
 type Command struct {
 	Command string `json:"command,omitempty"`
 	Action  string `json:"action,omitempty"`
@@ -61,6 +62,7 @@ type Command struct {
 	Language    string     `json:"language,omitempty"`
 	Count       int        `json:"count,omitempty"`
 	Keys        [][]string `json:"keys,omitempty"`
+	Unit        string     `json:"unit,omitempty"`
 }
 
 // actionSlots name the action word of a template that takes targets.
@@ -91,6 +93,12 @@ func (p *Parser) Parse(text string) (Command, bool) {
 	if drop := p.file.Commands["drop"]; m.Text == drop || strings.HasSuffix(m.Text, " "+drop) {
 		return Command{Command: "drop"}, true
 	}
+	if m.Slots[FreeSlot] == m.Text {
+		return Command{Command: "prose", Text: m.Text}, true
+	}
+	if c, ok := p.dictationCommand(m); ok {
+		return c, true
+	}
 	if c, ok := p.numberCommand(m); ok {
 		return c, true
 	}
@@ -103,6 +111,9 @@ func (p *Parser) Parse(text string) (Command, bool) {
 		}
 	}
 	if text, ok := m.Slots[FreeSlot]; ok {
+		if m.Slots["formatter"] == "" {
+			return Command{Command: "prose", Text: text}, true
+		}
 		return Command{Command: "dictate", Formatter: m.Slots["formatter"], Text: text}, true
 	}
 	if language, ok := m.Slots["language"]; ok {
@@ -340,6 +351,65 @@ func (p *Parser) numberCommand(m Match) (Command, bool) {
 		return Command{Command: "repeat", Count: p.number(*num)}, true
 	case num != nil && strings.HasSuffix(text, " times"):
 		return Command{Command: "repeat", Count: p.number(*num) - 1}, true
+	}
+	return Command{}, false
+}
+
+// units are what a motion counts, by its spoken word.
+var units = map[string]string{"line": "line", "lines": "line", "word": "word", "words": "word", "character": "char", "characters": "char"}
+
+// dictationCommand reads the mode switches and dictation mode's commands.
+func (p *Parser) dictationCommand(m Match) (Command, bool) {
+	text := strings.TrimSuffix(m.Text, " "+p.file.Commands["drop"])
+	for name, phrase := range p.file.Modes {
+		if text == phrase {
+			return Command{Command: "mode", Name: name}, true
+		}
+	}
+	words := strings.Fields(text)
+	has := func(name string) bool {
+		return slices.ContainsFunc(m.Bindings, func(b Binding) bool { return b.Name == name })
+	}
+	switch {
+	case slices.Contains([]string{"capital", "no cap", "no space"}, text):
+		return Command{Command: "next", Name: strings.Replace(text, "capital", "cap", 1)}, true
+	case slices.Contains([]string{"capital that", "no cap that", "no space that"}, text):
+		return Command{Command: "reformat", Name: strings.Replace(strings.TrimSuffix(text, " that"), "capital", "cap", 1)}, true
+	case text == "go line start" || text == "go line end":
+		return Command{Command: "go", Name: strings.TrimPrefix(text, "go ")}, true
+	case has("vertical") || has("horizontal"):
+		c := Command{Command: words[0], Name: words[1], Unit: units[words[len(words)-1]]}
+		if c.Command == "clear" {
+			c.Command = "delete"
+		}
+		for _, b := range m.Bindings {
+			if b.Name == "small" {
+				c.Count = p.number(b)
+			}
+		}
+		return c, true
+	case strings.HasPrefix(text, "spell that "):
+		var letters strings.Builder
+		for _, b := range m.Bindings {
+			if b.Name == "letters" {
+				for _, l := range b.Sub {
+					letters.WriteString(p.file.Letters[l.Value])
+				}
+			}
+		}
+		return Command{Command: "spell", Formatter: m.Slots["formatter"], Text: letters.String()}, true
+	case strings.HasPrefix(text, "format selection "):
+		return Command{Command: "format", Formatter: m.Slots["formatter"]}, true
+	case strings.HasPrefix(text, "recent "):
+		c := Command{Command: "recent", Name: words[1]}
+		if len(m.Bindings) > 0 {
+			c.Count = p.number(m.Bindings[0])
+		}
+		return c, true
+	case strings.HasPrefix(text, "copy to vocabulary"):
+		return Command{Command: "vocab", Text: m.Slots[FreeSlot]}, true
+	case strings.HasPrefix(text, "copy to replacements as "):
+		return Command{Command: "replace", Text: m.Slots[FreeSlot]}, true
 	}
 	return Command{}, false
 }

@@ -150,6 +150,17 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (voxmacs-run-command "sentence see you soon")
     (should (equal (buffer-string) "        Dear team, See you soon"))))
 
+(ert-deftest voxmacs-tutorial-dictation-mode-exercise ()
+  (voxmacs-test-tutorial voxmacs-tutorial "Notes:" "Notes:"
+    (let ((voxmacs-speech-mode 'command)
+          (voxmacs-dictation-available t))
+      (end-of-line)
+      (mapc #'voxmacs-run-command '("dictation mode" "the build is green period" "ship it"))
+      (should (equal (buffer-string) "        Notes: the build is green. Ship it"))
+      (mapc #'voxmacs-run-command '("scratch that" "command mode" "ship it"))
+      (should (equal (buffer-string) "        Notes: the build is green."))
+      (should (eq voxmacs-speech-mode 'command)))))
+
 (ert-deftest voxmacs-tutorial-numbers-exercise ()
   (voxmacs-test-tutorial voxmacs-tutorial "Order total" "Order total"
     (end-of-line)

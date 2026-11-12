@@ -44,13 +44,21 @@ any new commands have been chosen to limit mishearings and performance.
 | meta | alt | Emacs's name; "alt" was dropped more |
 | pound | hash | "hash" was heard as "hush" or not at all |
 | double quote | dub quote | "dub quote" was heard as "web" |
+| capital | cap (dictation mode) | "cap" alone was mostly not heard |
+| capital that | cap that | "cap that" was heard as "tap that" |
+| copy to vocabulary | copy to vocab | "vocab" was heard as "volka" |
 
 ## Behavior
 
 | | Cursorless / Talon | voxmacs |
 |---|---|---|
 | scratch that | undoes the last thing you dictated | undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since |
-| dictation | has a dictation mode | no dictation mode, say a formatter first ("say hello world") |
+| dictation mode | the speech model types | needs the optional dictation model |
+| punctuation in dictation | many names ("asterisk", "hash sign", "L paren"...) | comma, period, full stop, question mark, exclamation mark or point, colon, semicolon, new line, new paragraph |
+| nope that, nope selection, go head, go tail | in dictation mode | "scratch that", "scratch selection", "go line start", "go line end" only |
+| capitals in dictation | from what was dictated before, or the text before the cursor in some apps | from the text before the cursor, and "i" is always "I" |
+| copy to vocab | teaches the recognizer the word | types the word when you say it, as a replacement, since the dictation model can't learn words |
+| recent list | in a window | in the echo area, the last ten |
 | code scopes like "funk" | any language with a parser | need a tree-sitter parser, except funk, arg, statement, string, comment, call, list, map and identifier |
 | ordinal ranges | "first past third funk" | not yet |
 | symbols | several words for most symbols ("paren", "L paren", "left paren") | one each, listed in the tutorial; "-" is only "minus", since "dash" is a formatter |

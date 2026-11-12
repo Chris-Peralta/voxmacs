@@ -75,6 +75,11 @@
               (cons name (or (cdr (assoc name voxmacs-grammar--runtime-slots)) (cdr s)))))
           (voxmacs-grammar--get 'slots)))
 
+(defun voxmacs-grammar--parts (vocabulary)
+  "The vocabularies VOCABULARY is made of: its mix, or itself."
+  (or (mapcar #'intern (alist-get vocabulary (voxmacs-grammar--get 'mixes)))
+      (list vocabulary)))
+
 (defun voxmacs-grammar-templates (vocabulary)
   "Templates of VOCABULARY (a symbol such as `awake'), with <wake> filled
 in.  Commands may end with the drop phrase (\"cancel cancel\"), which
@@ -87,7 +92,8 @@ throws the utterance away."
                                       (string-search "<text>" tm))
                                   tm
                                 (format "%s [%s]" tm drop))))
-            (voxmacs-grammar--get 'templates vocabulary))))
+            (delete-dups (mapcan (lambda (part) (copy-sequence (voxmacs-grammar--get 'templates part)))
+                                 (voxmacs-grammar--parts vocabulary))))))
 
 (defun voxmacs-grammar-letter-char (word)
   "Return the character that grapheme WORD (a letter, digit or symbol
@@ -143,8 +149,11 @@ word) names, or nil for \"special\"."
 
 (defun voxmacs-grammar-rules (vocabulary)
   "Rules of VOCABULARY as an alist of (NAME-STRING . ALTERNATIVES)."
-  (mapcar (lambda (r) (cons (symbol-name (car r)) (cdr r)))
-          (alist-get vocabulary (voxmacs-grammar--get 'rules))))
+  (let (rules)
+    (dolist (part (voxmacs-grammar--parts vocabulary) (nreverse rules))
+      (dolist (r (alist-get part (voxmacs-grammar--get 'rules)))
+        (unless (assoc (symbol-name (car r)) rules)
+          (push (cons (symbol-name (car r)) (cdr r)) rules))))))
 
 (defun voxmacs-grammar--first (nodes rules slots)
   "(WORDS . NULLABLE) for NODES: the words a match can start with, or
@@ -379,6 +388,8 @@ such as \"undo\"."
      ((let ((drop (voxmacs-grammar--get 'commands 'drop)))
         (or (equal text drop) (string-suffix-p (concat " " drop) text)))
       (list :command "drop"))
+     ((equal (funcall get "text") text) (list :command "prose" :text text))
+     ((voxmacs-grammar--dictation-command text bindings))
      ((voxmacs-grammar--number-command text bindings))
      ((voxmacs-grammar--key-command text bindings))
      ((seq-some (lambda (b) (member (car b) voxmacs-grammar--action-slots)) bindings)
@@ -389,6 +400,8 @@ such as \"undo\"."
                 (when (cdr targets)
                   (list :position (funcall get "position")
                         :destination (voxmacs-grammar--target (cadr targets)))))))
+     ((and (funcall get "text") (not (funcall get "formatter")))
+      (list :command "prose" :text (funcall get "text")))
      ((funcall get "text")
       (list :command "dictate" :formatter (funcall get "formatter") :text (funcall get "text")))
      ((funcall get "language") (list :command "force" :language (funcall get "language")))
@@ -396,6 +409,46 @@ such as \"undo\"."
      ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
      (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))
           (list :command (symbol-name (car cmd))))))))
+
+(defconst voxmacs-grammar--units
+  '(("line" . "line") ("lines" . "line") ("word" . "word") ("words" . "word")
+    ("character" . "char") ("characters" . "char"))
+  "What a motion counts, by its spoken word.")
+
+(defun voxmacs-grammar--dictation-command (text bindings)
+  "A mode switch as (:command \"mode\" :name MODE), or one of dictation
+mode's commands: (:command \"next\" :name N) or (:command \"reformat\"
+:name N), N being \"cap\", \"no cap\" or \"no space\"; a motion as
+\(:command C :name DIRECTION :count N :unit UNIT), C being \"go\",
+\"select\" or \"delete\"; (:command \"spell\" :formatter F :text
+LETTERS); (:command \"format\" :formatter F); (:command \"recent\" :name
+N :count C); (:command \"vocab\" :text PHRASE) or (:command \"replace\"
+:text PHRASE)."
+  (let* ((text (string-remove-suffix (concat " " (voxmacs-grammar--get 'commands 'drop)) text))
+         (words (split-string text))
+         (get (lambda (k) (cdr (assoc k bindings))))
+         (count (when-let* ((n (assoc "small" bindings))) (voxmacs-grammar--number n))))
+    (cond
+     ((when-let* ((mode (rassoc text (voxmacs-grammar--get 'modes))))
+        (list :command "mode" :name (symbol-name (car mode)))))
+     ((member text '("capital" "no cap" "no space"))
+      (list :command "next" :name (string-replace "capital" "cap" text)))
+     ((member text '("capital that" "no cap that" "no space that"))
+      (list :command "reformat" :name (string-replace "capital" "cap" (string-remove-suffix " that" text))))
+     ((member text '("go line start" "go line end"))
+      (list :command "go" :name (string-remove-prefix "go " text) :count nil :unit nil))
+     ((or (assoc "vertical" bindings) (assoc "horizontal" bindings))
+      (list :command (if (equal (car words) "clear") "delete" (car words)) :name (cadr words)
+            :count count :unit (cdr (assoc (car (last words)) voxmacs-grammar--units))))
+     ((string-prefix-p "spell that " text)
+      (list :command "spell" :formatter (funcall get "formatter")
+            :text (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters)))
+                             (funcall get "letters") "")))
+     ((string-prefix-p "format selection " text)
+      (list :command "format" :formatter (funcall get "formatter")))
+     ((string-prefix-p "recent " text) (list :command "recent" :name (cadr words) :count count))
+     ((string-prefix-p "copy to vocabulary" text) (list :command "vocab" :text (funcall get "text")))
+     ((string-prefix-p "copy to replacements as " text) (list :command "replace" :text (funcall get "text"))))))
 
 (defun voxmacs-grammar--number-command (text bindings)
   "\"number <number>\" as (:command \"type\" :text DIGITS), or a repeat as

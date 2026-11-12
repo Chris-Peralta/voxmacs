@@ -221,6 +221,61 @@ The formatters, shown for the words "user name":
 "scratch that" removes a whole dictation, like any voice command.
 
 
+* DICTATION MODE
+================
+
+Dictation mode types everything you say, as Talon's does: a space
+between phrases, a capital where a sentence starts, and punctuation you
+say by name.  It needs the dictation model.
+
+        Notes:
+
+>> Move the cursor to the end of "Notes:" with the keyboard.  Say
+   "dictation mode", then "the build is green period", then "ship it".
+
+   Expect: "Notes: the build is green. Ship it", and the mode line says
+   Vox:DICTATE.
+
+>> Say "scratch that", then "command mode".
+
+   Expect: "Ship it" disappears, and the mode line says Vox:AWAKE: what
+   you say is commands again.
+
+In dictation mode these are commands when said alone, and anything else
+is typed:
+
+  command mode / mixed mode         leave dictation mode
+  scratch that / sleep now          as in command mode
+  capital / no cap / no space       for the next word; inside a phrase
+                                    too, as "hello capital world"
+  capital that / no cap that /      redo the last phrase
+    no space that
+  go up / down <n> lines            move the cursor
+  go left / right <n> words / characters, go line start / end
+  select / clear left / right       select or delete
+    <n> words / characters
+  scratch selection / select that   delete the selection / select the
+                                    last phrase
+  formatted <formatter> <words>     a formatter, as "say" in command mode
+  format selection <formatter>      reformat the selection
+  spell that [<formatter>] <letters>  type letters
+  press <keys>                      press keys
+  escape <words>                    type words that are a command, as
+                                    "escape command mode"
+  recent list / repeat <n> /        your last phrases
+    copy <n>
+  copy to vocabulary [as <words>]   always type the selection when you
+                                    say it, or <words>
+  copy to replacements as <words>   the same, for words heard wrong
+
+Punctuation: comma, period, full stop, question mark, exclamation mark,
+exclamation point, colon, semicolon, new line, new paragraph.
+
+"mixed mode" runs commands as usual and types anything else; "command
+mode" leaves it.  "that" is still the last thing a command touched, which
+after typing is what you typed.
+
+
 * SCRATCH THAT
 ==============
 
@@ -487,6 +542,8 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
     save as <name>
   brief <word>                      type an abbreviation
   <command> cancel cancel           do nothing
+  dictation mode / mixed mode /     type everything / commands and
+    command mode                    everything else / commands only
   say / sentence / title <words>    type words as prose
   trot / proud / leap <words>       as prose, with a space after /
                                     capitalized / both

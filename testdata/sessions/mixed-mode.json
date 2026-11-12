@@ -1,0 +1,21 @@
+{
+  "description": "Mixed mode: commands run and other speech is typed.",
+  "voice": "kokoro:3",
+  "point": "end",
+  "hats": [["blue", "q", [1, 4]]],
+  "steps": [
+    {"pause": 1.0},
+    {"say": "mixed mode"},
+    {"pause": 1.5},
+    {"say": "chuck blue queen"},
+    {"pause": 1.5},
+    {"say": "see you on friday"},
+    {"pause": 1.5},
+    {"say": "command mode"},
+    {"pause": 2.0}
+  ],
+  "expect": {
+    "text": "the brown fox\njumps over the lazy dog\nsee you on friday",
+    "states": ["awake", "mixed", "awake"]
+  }
+}

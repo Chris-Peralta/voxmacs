@@ -1,0 +1,865 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "command mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 2,
+   "text": "mixed mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 3,
+   "text": "dictation mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 4,
+   "text": "sleep now",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 5,
+   "text": "scratch that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 6,
+   "text": "capital",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 7,
+   "text": "no cap",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 8,
+   "text": "no space",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 9,
+   "text": "capital that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 10,
+   "text": "no cap that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 11,
+   "text": "no space that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 12,
+   "text": "go line start",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 13,
+   "text": "go line end",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 14,
+   "text": "scratch selection",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 15,
+   "text": "select that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 16,
+   "text": "recent list",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 17,
+   "text": "copy to vocabulary",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 18,
+   "text": "press control web",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 19,
+   "text": "go up eleven lines",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 20,
+   "text": "go left fourteen characters",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 21,
+   "text": "clear right eleven characters",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 22,
+   "text": "spell that proud joy ram joy imp",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 23,
+   "text": "format selection dotted",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 24,
+   "text": "recent copy five",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 25,
+   "text": "copy to replacements as go",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 26,
+   "text": "formatted camel go",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 27,
+   "text": "escape please review this",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 28,
+   "text": "command mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 29,
+   "text": "mixed mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 30,
+   "text": "dictation mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 31,
+   "text": "sleep now",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 32,
+   "text": "scratch that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 33,
+   "text": "capital",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 34,
+   "text": "no cap",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 35,
+   "text": "no space",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 36,
+   "text": "capital that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 37,
+   "text": "no cap that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 38,
+   "text": "no space that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 39,
+   "text": "go line start",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 40,
+   "text": "go line end",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 41,
+   "text": "scratch selection",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 42,
+   "text": "select that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 43,
+   "text": "recent list",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 44,
+   "text": "copy to vocabulary",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 45,
+   "text": "press shift lex",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 46,
+   "text": "go down twelve line",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 47,
+   "text": "go left one characters",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 48,
+   "text": "clear right eight words",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 49,
+   "text": "spell that mike crunch elm mike",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 50,
+   "text": "format selection sentence",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 51,
+   "text": "recent repeat eleven",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 52,
+   "text": "copy to replacements as let",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 53,
+   "text": "formatted pascal the",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 54,
+   "text": "escape capital",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 55,
+   "text": "command mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 56,
+   "text": "mixed mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 57,
+   "text": "dictation mode",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 58,
+   "text": "sleep now",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 59,
+   "text": "scratch that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 60,
+   "text": "capital",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 61,
+   "text": "no cap",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 62,
+   "text": "no space",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 63,
+   "text": "capital that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 64,
+   "text": "no cap that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 65,
+   "text": "no space that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 66,
+   "text": "go line start",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 67,
+   "text": "go line end",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 68,
+   "text": "scratch selection",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 69,
+   "text": "select that",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 70,
+   "text": "recent list",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 71,
+   "text": "copy to vocabulary",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 72,
+   "text": "press super fine",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 73,
+   "text": "go down five line",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 74,
+   "text": "go left eight characters",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 75,
+   "text": "clear right three words",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 76,
+   "text": "spell that imp queen van",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 77,
+   "text": "format selection say",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 78,
+   "text": "recent copy twelve",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 79,
+   "text": "copy to vocabulary as copy",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 80,
+   "text": "formatted all down change",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 81,
+   "text": "escape the",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 82,
+   "text": "the meeting moved to friday afternoon",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 83,
+   "text": "please review this change before lunch",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 84,
+   "text": "we should fix the parser first",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 85,
+   "text": "thanks for the quick reply",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 86,
+   "text": "let me know when you are ready",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 87,
+   "text": "i think the cache is stale",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 88,
+   "text": "remember to update the documentation",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 89,
+   "text": "the tests pass on my machine",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 90,
+   "text": "we can ship it next week",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 91,
+   "text": "open the file and read every line",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 92,
+   "text": "hello comma how are you question mark",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 93,
+   "text": "the build failed again period",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 94,
+   "text": "first comma second comma and third period",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 95,
+   "text": "that was close exclamation mark",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 96,
+   "text": "dear team colon",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 97,
+   "text": "see you tomorrow period new paragraph",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 98,
+   "text": "we should take this approach",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 99,
+   "text": "go ahead and merge it",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 100,
+   "text": "say that again please",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 101,
+   "text": "bring the laptop to the meeting",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 102,
+   "text": "the command line tool works",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 103,
+   "text": "clear the cache before you start",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 104,
+   "text": "select the best option",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 105,
+   "text": "press the button twice",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 106,
+   "text": "copy the files to the server",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 107,
+   "text": "the first line is wrong",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 108,
+   "text": "change the color to blue",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 109,
+   "text": "move the box after lunch",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 110,
+   "text": "this mode is better",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 111,
+   "text": "we need more time",
+   "vocabulary": "dictation"
+  },
+  {
+   "id": 112,
+   "text": "command mode",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 113,
+   "text": "dictation mode",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 114,
+   "text": "command mode",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 115,
+   "text": "dictation mode",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 116,
+   "text": "command mode",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 117,
+   "text": "dictation mode",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 118,
+   "text": "front pink imp",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 119,
+   "text": "post ram",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 120,
+   "text": "post bomb",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 121,
+   "text": "change green queen",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 122,
+   "text": "post pink trap",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 123,
+   "text": "change pink crunch",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 124,
+   "text": "change yellow van",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 125,
+   "text": "post web",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 126,
+   "text": "chuck yellow web",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 127,
+   "text": "post red queen",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 128,
+   "text": "chuck pink yard",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 129,
+   "text": "scratch that",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 130,
+   "text": "front blue gust",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 131,
+   "text": "sleep now",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 132,
+   "text": "post blue north",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 133,
+   "text": "post green yard",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 134,
+   "text": "sleep now",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 135,
+   "text": "scratch that",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 136,
+   "text": "front red lamp",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 137,
+   "text": "post red fine",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 138,
+   "text": "front yellow drum",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 139,
+   "text": "bring red zone",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 140,
+   "text": "sleep now",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 141,
+   "text": "change yard",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 142,
+   "text": "change hush",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 143,
+   "text": "post yellow trap",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 144,
+   "text": "take green crunch",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 145,
+   "text": "post pink imp",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 146,
+   "text": "chuck blue fine",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 147,
+   "text": "bring yellow queen",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 148,
+   "text": "change green joy",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 149,
+   "text": "sleep now",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 150,
+   "text": "sleep now",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 151,
+   "text": "chuck blue joy",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 152,
+   "text": "change yard",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 153,
+   "text": "chuck yellow web",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 154,
+   "text": "post green yard",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 155,
+   "text": "front blue queen",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 156,
+   "text": "take red north",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 157,
+   "text": "change green sun",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 158,
+   "text": "the meeting moved to friday afternoon",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 159,
+   "text": "please review this change before lunch",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 160,
+   "text": "we should fix the parser first",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 161,
+   "text": "thanks for the quick reply",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 162,
+   "text": "let me know when you are ready",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 163,
+   "text": "i think the cache is stale",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 164,
+   "text": "remember to update the documentation",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 165,
+   "text": "the tests pass on my machine",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 166,
+   "text": "we can ship it next week",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 167,
+   "text": "open the file and read every line",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 168,
+   "text": "hello comma how are you question mark",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 169,
+   "text": "the build failed again period",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 170,
+   "text": "first comma second comma and third period",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 171,
+   "text": "that was close exclamation mark",
+   "vocabulary": "mixed"
+  },
+  {
+   "id": 172,
+   "text": "dear team colon",
+   "vocabulary": "mixed"
+  }
+ ]
+}

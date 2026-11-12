@@ -61,8 +61,28 @@ targets.  A prompt keeps the vocabulary of the window it was opened from."
 (defvar voxmacs-state 'awake
   "Core listening state: `awake' or `asleep'.")
 
+(defvar voxmacs-speech-mode 'command
+  "What awake speech is taken as, as in Talon: `command' (commands only),
+`dictation' (everything typed but dictation mode's commands) or `mixed'
+\(commands, and anything else typed).")
+
+(defvar voxmacs-dictation-available t
+  "Nil when the helper has no dictation model, which dictation needs.")
+
 (defvar voxmacs-state-change-functions nil
-  "Functions called with the new state after `voxmacs-state' changes.")
+  "Functions called with the new state after `voxmacs-state' or
+`voxmacs-speech-mode' changes.")
+
+(defun voxmacs-listening-vocabulary ()
+  "The vocabulary for the current state and speech mode."
+  (cond ((eq voxmacs-state 'asleep) 'asleep)
+        ((eq voxmacs-speech-mode 'dictation) 'dictation)
+        ((eq voxmacs-speech-mode 'mixed)
+         (if (eq (voxmacs-awake-vocabulary) 'code) 'mixed-code 'mixed))
+        (t (voxmacs-awake-vocabulary))))
+
+(defvar voxmacs--recent nil
+  "Phrases typed in dictation, newest first.")
 
 (defvar voxmacs-command-functions nil
   "Functions called with (TEXT RESULT) after each command is handled.
@@ -114,6 +134,15 @@ and overriding those in `voxmacs-vocabulary-file'."
     (run-hook-with-args 'voxmacs-state-change-functions state)
     (force-mode-line-update t)))
 
+(defun voxmacs-set-speech-mode (mode)
+  "Take awake speech as MODE says: `command', `dictation' or `mixed'."
+  (unless (or (eq mode 'command) voxmacs-dictation-available)
+    (user-error "%s mode needs the dictation model; see the README" mode))
+  (unless (eq mode voxmacs-speech-mode)
+    (setq voxmacs-speech-mode mode voxmacs-dictate-next nil)
+    (run-hook-with-args 'voxmacs-state-change-functions voxmacs-state)
+    (force-mode-line-update t)))
+
 (defun voxmacs-execute (text)
   "Run command TEXT in the selected window's buffer.
 Commands are serialized: one that arrives while a target is flashing
@@ -133,7 +162,7 @@ waits its turn."
 (defun voxmacs--run (text)
   (voxmacs-commands-ensure)
   (with-current-buffer (window-buffer (selected-window))
-    (let ((cmd (voxmacs-grammar-parse text (if (eq voxmacs-state 'asleep) 'asleep (voxmacs-awake-vocabulary)))))
+    (let ((cmd (voxmacs-grammar-parse text (voxmacs-listening-vocabulary))))
       (pcase cmd
         ('nil (voxmacs--report text (if (eq voxmacs-state 'asleep) 'ignored 'rejected)
                                (unless (eq voxmacs-state 'asleep) "not a command: %S") text))
@@ -164,8 +193,37 @@ waits its turn."
         (`(:command "clear") (voxmacs--force text nil))
         (`(:command "dictate" :formatter ,formatter :text ,words)
          (voxmacs--act text 'insert (cons formatter words)))
+        (`(:command "mode" :name ,mode)
+         (condition-case err
+             (progn (voxmacs-set-speech-mode (intern mode)) (voxmacs--report text 'executed))
+           (user-error (voxmacs--report text 'failed "%s" (error-message-string err)))))
+        (`(:command "prose" :text ,words) (voxmacs--act text 'prose (cons words nil)))
+        (`(:command "spell" :formatter ,formatter :text ,letters)
+         (voxmacs--act text 'prose (cons (if formatter (voxmacs-dictate-format formatter letters) letters) t)))
+        (`(:command "next" :name ,how) (setq voxmacs-dictate-next how) (voxmacs--report text 'executed))
+        (`(:command "reformat" :name ,how) (voxmacs--reformat text how))
+        (`(:command ,(and verb (or "go" "select" "delete")) :name ,direction :count ,n :unit ,unit)
+         (voxmacs--motion text verb direction n unit))
+        (`(:command "erase")
+         (if (use-region-p)
+             (voxmacs--act text 'type "")
+           (voxmacs--report text 'failed "nothing selected")))
+        (`(:command "reselect") (voxmacs--run-action text "take" '(:modifiers nil :mark "that")))
+        (`(:command "format" :formatter ,formatter)
+         (if (use-region-p)
+             (voxmacs--act text 'type (voxmacs-dictate-format
+                                       formatter (voxmacs-dictate-unformat
+                                                  (buffer-substring-no-properties (region-beginning) (region-end)))))
+           (voxmacs--report text 'failed "nothing selected")))
+        (`(:command "recent" :name ,verb :count ,n) (voxmacs--recent-command text verb n))
+        (`(:command ,(or "vocab" "replace") :text ,spoken)
+         (if (not (use-region-p))
+             (voxmacs--report text 'failed "select the word first")
+           (let ((written (buffer-substring-no-properties (region-beginning) (region-end))))
+             (voxmacs-dictate-add-replacement (or spoken (voxmacs-dictate-unformat written)) written)
+             (voxmacs--report text 'executed))))
         (`(:action ,action . ,spec) (voxmacs--run-action text action spec)))
-      (unless (member (plist-get cmd :command) '(nil "repeat" "drop" "wake" "sleep" "macro"))
+      (unless (member (plist-get cmd :command) '(nil "repeat" "drop" "wake" "sleep" "macro" "mode" "recent"))
         (setq voxmacs--last-command text)
         (when voxmacs--recording (push text voxmacs--recording))))))
 
@@ -189,6 +247,48 @@ waits its turn."
        (setf (alist-get macro voxmacs--macros nil nil #'equal) voxmacs--macro)
        (voxmacs-grammar-set-runtime-slot "macro" (mapcar #'car voxmacs--macros))
        (voxmacs--report text 'executed)))))
+
+(defun voxmacs--motion (text verb direction n unit)
+  "Move point, extend the selection or delete, as VERB says, N UNITs
+toward DIRECTION; or go to the line's start or end.  Deleting takes the
+selection too, as Talon extends it and then deletes."
+  (let* ((n (or n 1))
+         (target (save-excursion
+                   (pcase (list direction unit)
+                     ('("line start" nil) (beginning-of-line))
+                     ('("line end" nil) (end-of-line))
+                     (`(,_ "line") (let ((column (current-column)))
+                                     (forward-line (if (equal direction "up") (- n) n))
+                                     (move-to-column column)))
+                     (`(,_ "word") (forward-word (if (equal direction "left") (- n) n)))
+                     (`(,_ "char") (goto-char (max (point-min) (min (point-max) (+ (point) (if (equal direction "left") (- n) n)))))))
+                   (point))))
+    (pcase verb
+      ("go" (deactivate-mark) (goto-char target) (voxmacs--report text 'executed))
+      ("select"
+       (unless (use-region-p) (push-mark (point) t))
+       (goto-char target)
+       (activate-mark)
+       (setq deactivate-mark nil)
+       (voxmacs--report text 'executed))
+      ("delete"
+       (let ((from (if (use-region-p) (mark) (point))))
+         (voxmacs--act text 'erase (cons (min from target) (max from target))))))))
+
+(defun voxmacs--recent-command (text verb n)
+  "List the recent phrases, or type or copy the Nth newest."
+  (let ((phrase (and n (nth (1- n) voxmacs--recent))))
+    (cond
+     ((equal verb "list")
+      (if voxmacs--recent
+          (voxmacs--report text 'executed "%s"
+                           (string-join (seq-map-indexed (lambda (p i) (format "%d: %s" (1+ i) p))
+                                                         (seq-take voxmacs--recent 10))
+                                        "  "))
+        (voxmacs--report text 'failed "nothing dictated yet")))
+     ((not phrase) (voxmacs--report text 'failed "no phrase %d" n))
+     ((equal verb "copy") (kill-new phrase) (voxmacs--report text 'executed))
+     (t (voxmacs--act text 'prose (cons phrase t))))))
 
 (defun voxmacs--repeat (text n)
   "Run the last command N more times."
@@ -455,6 +555,15 @@ visible line by its number modulo 100, \"long row\" by its number, and
   "Marker pairs (BEG . END) around the sources of the last bring, move,
 swap or clone.")
 
+(defun voxmacs--reformat (text how)
+  "Capitalize the last phrase, take its capital away, or join it to the
+text before it, as HOW says."
+  (let ((that (car voxmacs--that)))
+    (if (not (and that (marker-buffer (car that))))
+        (voxmacs--report text 'failed "nothing to call that yet")
+      (with-current-buffer (marker-buffer (car that))
+        (voxmacs--act text 'reformat (cons how that))))))
+
 (defun voxmacs--mark-regions (mark &optional bare)
   "Marker pairs (BEG . END) for the regions MARK names.
 With BARE, \"this\" without a selection is the cursor itself, for a
@@ -539,7 +648,7 @@ remember it for voice undo."
   (let ((buffers (delete-dups
                   (cons (current-buffer)
                         (pcase action
-                          ((or 'insert 'type 'pair) nil)
+                          ((or 'insert 'type 'pair 'prose 'erase 'reformat) nil)
                           ('put (mapcar #'cursorfree-buffer (nth 2 args)))
                           (_ (mapcar #'cursorfree-buffer (append (car args) (nth 2 args)))))))))
     (if-let* ((off (seq-find (lambda (b) (eq (buffer-local-value 'buffer-undo-list b) t)) buffers)))
@@ -585,6 +694,8 @@ remember it for voice undo."
 (defun voxmacs--do (action args)
   "Run ACTION on ARGS and remember what \"that\" names afterwards.
 For `insert', ARGS is (FORMATTER . WORDS); for `type', a string; for
+`prose', (WORDS . RAW); for `erase', (BEG . END); for `reformat', (HOW
+BEG . END), BEG and END markers around the last phrase; for
 `pair', a paired delimiter scope, typed with point inside;
 otherwise it is (SOURCES) or
 \(SOURCES POSITION DESTINATIONS), lists of cursorfree targets."
@@ -592,6 +703,24 @@ otherwise it is (SOURCES) or
         (pcase action
           ('insert (list (voxmacs-dictate-insert (car args) (cdr args))))
           ('type (list (voxmacs--type args)))
+          ('prose (let ((r (voxmacs-dictate-prose (car args) (cdr args))))
+                    (push (buffer-substring-no-properties (car r) (cdr r)) voxmacs--recent)
+                    (when (nthcdr voxmacs--history-length voxmacs--recent)
+                      (setcdr (nthcdr (1- voxmacs--history-length) voxmacs--recent) nil))
+                    (list r)))
+          ('erase (delete-region (car args) (cdr args))
+                  (list (cons (point-marker) (point-marker))))
+          ('reformat
+           (pcase-let ((`(,how ,beg . ,end) args))
+             (pcase how
+               ("no space" (delete-region (save-excursion (goto-char beg) (skip-chars-backward " \t") (point)) beg))
+               (_ (save-excursion
+                    (goto-char beg)
+                    (let ((c (char-after)))
+                      (when (and c (< (point) end))
+                        (delete-char 1)
+                        (insert (if (equal how "cap") (upcase c) (downcase c))))))))
+             (list (cons beg end))))
           ('put (apply #'voxmacs--put args))
           ('pair (let ((d (voxmacs-scopes-delimiters args)))
                    (prog1 (list (voxmacs--type (concat (car d) (cdr d))))

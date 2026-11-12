@@ -33,7 +33,11 @@
   (setq voxmacs-helper-args
         (append (split-string (or (getenv "VOXMACS_HELPER_ARGS") ""))
                 (when (equal input "file") (list "-input" audio "-realtime"))))
-  (add-hook 'voxmacs-state-change-functions (lambda (s) (push (symbol-name s) states)))
+  (add-hook 'voxmacs-state-change-functions
+            (lambda (s) (push (symbol-name (if (and (eq s 'awake) (not (eq voxmacs-speech-mode 'command)))
+                                               voxmacs-speech-mode
+                                             s))
+                              states)))
   (add-hook 'voxmacs-event-functions
             (lambda (m) (when (equal (alist-get 'type m) "input_finished") (setq finished t))))
   (let ((process-environment (if (equal input "mic")

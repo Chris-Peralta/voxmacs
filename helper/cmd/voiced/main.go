@@ -62,8 +62,6 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 		logger.Print(err)
 		return 1
 	}
-	out.Send(protocol.Out{Type: "hello", Protocol: protocol.Version, Recognizer: "sherpa", Mode: *mode, Version: version})
-
 	exe, _ := os.Executable()
 	models := filepath.Join(filepath.Dir(exe), "models")
 	dir := *modelDir
@@ -85,6 +83,7 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 	if dict != "" {
 		logger.Printf("dictation model %s", dict)
 	}
+	out.Send(protocol.Out{Type: "hello", Protocol: protocol.Version, Recognizer: "sherpa", Mode: *mode, Version: version, Dictation: dict != ""})
 	rec, err := recognizer.New(recognizer.Config{
 		Mode: *mode, ModelDir: dir, BPEModel: *bpe, VADModel: *vadModel, Int8: true, Threads: *threads,
 		TrailingSilence: float32(*silence), Threshold: float32(*thresh), KeywordsScore: float32(*score),

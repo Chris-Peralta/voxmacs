@@ -98,11 +98,8 @@ release archive unpacked into `user-emacs-directory'."
           (process-send-string voxmacs--process (concat line "\n"))
         (error (voxmacs--log "send failed: %s" (error-message-string err)))))))
 
-(defun voxmacs--wanted-vocabulary ()
-  (if (eq voxmacs-state 'asleep) 'asleep (voxmacs-awake-vocabulary)))
-
 (defun voxmacs--send-vocabulary (&optional force)
-  (let* ((vocab (voxmacs--wanted-vocabulary))
+  (let* ((vocab (voxmacs-listening-vocabulary))
          (key (cons vocab voxmacs-grammar--runtime-tick)))
     (when (or force (not (equal key voxmacs--sent-vocabulary)))
       (setq voxmacs--seq (1+ voxmacs--seq)
@@ -143,6 +140,7 @@ release archive unpacked into `user-emacs-directory'."
       (let-alist msg
         (pcase .type
           ("hello"
+           (setq voxmacs-dictation-available (eq .dictation t))
            (unless (equal .protocol voxmacs-protocol-version)
              (message "voxmacs: helper speaks protocol %s, this Emacs package needs %s; stopping it"
                       .protocol voxmacs-protocol-version)
@@ -168,7 +166,8 @@ release archive unpacked into `user-emacs-directory'."
           (message "%s; see *voxmacs-log*" voxmacs--missing-key-message)
         (message "voxmacs: helper exited unexpectedly (%s); see *voxmacs-log*" (string-trim event))))
     (when (eq proc voxmacs--process)
-      (setq voxmacs--process nil voxmacs--listening nil voxmacs--sent-vocabulary nil))
+      (setq voxmacs--process nil voxmacs--listening nil voxmacs--sent-vocabulary nil
+            voxmacs-dictation-available t))
     (force-mode-line-update t)))
 
 ;;;; macOS microphone permission
