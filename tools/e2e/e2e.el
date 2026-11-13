@@ -9,6 +9,16 @@
 
 (defun e2e--env (name) (or (getenv name) (error "%s not set" name)))
 
+(defun e2e--end () "End `e2e--wait'." (interactive))
+(define-key global-map [e2e-end] #'e2e--end)
+(add-to-list 'mc--default-cmds-to-run-once 'e2e--end)
+
+(defun e2e--wait ()
+  "Wait for the helper, then let the command loop run queued events, as
+an idle interactive Emacs would."
+  (accept-process-output nil 0.05)
+  (when unread-command-events (execute-kbd-macro [e2e-end])))
+
 (let* ((session-file (e2e--env "VOXMACS_SESSION"))
        (session (json-parse-string (with-temp-buffer (insert-file-contents session-file) (buffer-string))
                                    :object-type 'alist :array-type 'list))
@@ -45,16 +55,16 @@
                                process-environment)))
     (voxmacs-on))
   (with-timeout (60 (error "Helper did not start"))
-    (while (not (eq (voxmacs-status) 'awake)) (accept-process-output nil 0.05)))
+    (while (not (eq (voxmacs-status) 'awake)) (e2e--wait)))
   (if (equal input "file")
       (with-timeout (120 (error "Clip did not finish"))
-        (while (not finished) (accept-process-output nil 0.05)))
+        (while (not finished) (e2e--wait)))
     (let ((player (start-process "paplay" nil "paplay" (concat "--device=" (e2e--env "VOXMACS_SINK")) audio)))
       (with-timeout (120 (error "Playback did not finish"))
-        (while (process-live-p player) (accept-process-output nil 0.05)))))
+        (while (process-live-p player) (e2e--wait)))))
   ;; Let trailing commands finish endpointing and flashing.
   (let ((until (+ (float-time) 2.5)))
-    (while (< (float-time) until) (accept-process-output nil 0.05)))
+    (while (< (float-time) until) (e2e--wait)))
   (voxmacs-off)
   (let* ((text (buffer-string))
          (states (nreverse states))

@@ -2,13 +2,6 @@
 
 (require 'voxmacs-test-helpers)
 
-(defun voxmacs-test-pressing (command)
-  "Run COMMAND, then the key presses it queued, as the command loop would."
-  (voxmacs-test-from-timer command)
-  (let ((keys (vconcat unread-command-events)))
-    (setq unread-command-events nil)
-    (execute-kbd-macro keys)))
-
 (ert-deftest voxmacs-hats-on-digits-symbols-and-special ()
   (voxmacs-test-with-buffer "x = 5 + café;\n"
       '(("default" ?5 5) ("blue" ?+ 7) ("red" ?é 12))
@@ -31,13 +24,13 @@
 
 (ert-deftest voxmacs-key-presses ()
   (voxmacs-test-at "one two\n" "two"
-    (voxmacs-test-pressing "control air")
+    (voxmacs-test-from-timer "control air")
     (should (bolp))
-    (voxmacs-test-pressing "meta fine")
+    (voxmacs-test-from-timer "meta fine")
     (should (looking-at " two"))
-    (voxmacs-test-pressing "shift air")
-    (voxmacs-test-pressing "dot")
-    (voxmacs-test-pressing "press space right paren")
+    (voxmacs-test-from-timer "shift air")
+    (voxmacs-test-from-timer "dot")
+    (voxmacs-test-from-timer "press space right paren")
     (should (equal (buffer-string) "oneA. ) two\n"))))
 
 (ert-deftest voxmacs-spelling-symbols-and-pairs ()

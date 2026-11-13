@@ -259,11 +259,10 @@
 
 (ert-deftest voxmacs-language-server-actions-need-eglot ()
   (voxmacs-test-with-buffer "alpha beta" '(("default" ?a 1))
-    (let ((results nil)
-          (unread-command-events nil))
+    (let ((results nil))
       (let ((record (lambda (_text result) (push result results))))
         (add-hook 'voxmacs-command-functions record)
         (unwind-protect (voxmacs-test-from-timer "relabel air" "quick fix air")
           (remove-hook 'voxmacs-command-functions record)))
       (should (equal results '(failed failed)))
-      (should-not unread-command-events))))
+      (should (equal (buffer-string) "alpha beta")))))

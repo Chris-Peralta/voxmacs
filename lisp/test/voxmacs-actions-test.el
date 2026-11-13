@@ -72,7 +72,7 @@
     (let ((target (current-buffer)))
       (with-temp-buffer
         (insert "other buffer")
-        (voxmacs-execute "chuck air"))
+        (voxmacs-test-from-timer "chuck air"))
       (should (equal (with-current-buffer target (buffer-string)) "beta gamma\n")))))
 
 (ert-deftest voxmacs-unknown-command-changes-nothing ()
@@ -89,17 +89,61 @@
     (should (eq voxmacs-state 'awake))
     (should (equal (buffer-string) "beta gamma\n"))))
 
-(ert-deftest voxmacs-flash-delays-chuck-and-keeps-order ()
+(ert-deftest voxmacs-voice-commands-run-command-hooks ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (let ((seen nil))
+      (add-hook 'post-command-hook (lambda () (push (buffer-string) seen)) nil t)
+      (voxmacs-test-from-timer "chuck air")
+      (should (member "beta gamma\n" seen)))))
+
+(ert-deftest voxmacs-voice-commands-run-once-with-multiple-cursors ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (transient-mark-mode 1)
+    (let ((mc/always-run-for-all t)
+          (mc/cmds-to-run-once nil))
+      (voxmacs-test-from-timer "take air and gust" "chuck blue bomb"))
+    (should (equal (buffer-string) "alpha gamma\n"))
+    (multiple-cursors-mode 0)))
+
+(ert-deftest voxmacs-flash-then-chuck-each-as-one-undo-step ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
     (let ((voxmacs-flash-duration 0.05))
-      (voxmacs-execute "chuck air")
-      (voxmacs-execute "chuck gust")
-      (should (equal (buffer-string) voxmacs-test--text))
-      (with-timeout (2 (error "timeout"))
-        (while (or voxmacs--busy voxmacs--queue) (accept-process-output nil 0.01)))
+      (voxmacs-test-from-timer "chuck air" "chuck gust")
       (should (equal (buffer-string) "beta\n"))
       (let ((last-command nil)) (undo))
       (should (equal (buffer-string) "beta gamma\n")))))
+
+(ert-deftest voxmacs-phrases-during-a-command-run-at-once-in-order ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (let ((voxmacs-flash-duration 0.05)
+          (this-command 'query-replace))
+      (voxmacs-execute "chuck air")
+      (voxmacs-execute "chuck gust")
+      (should (equal (buffer-string) "beta\n")))))
+
+(ert-deftest voxmacs-phrases-under-a-transient-map-run-at-once ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (let ((overriding-terminal-local-map (define-keymap "<t>" #'ignore)))
+      (voxmacs-execute "chuck air")
+      (should (equal (buffer-string) "beta gamma\n")))))
+
+(ert-deftest voxmacs-phrases-that-are-not-commands-run-no-command ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (let ((commands 0))
+      (add-hook 'pre-command-hook (lambda () (when (eq this-command 'voxmacs-voice-command) (cl-incf commands)))
+                nil t)
+      (voxmacs-test-from-timer "hello there")
+      (should (= commands 0))
+      (voxmacs-test-from-timer "chuck air")
+      (should (= commands 1)))))
+
+(ert-deftest voxmacs-typed-phrases-run-as-voice-commands ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (let ((seen nil))
+      (add-hook 'post-command-hook (lambda () (push (buffer-string) seen)) nil t)
+      (funcall-interactively #'voxmacs-run-command "chuck air")
+      (voxmacs-test--command-loop)
+      (should (member "beta gamma\n" seen)))))
 
 (ert-deftest voxmacs-bring-to-a-destination ()
   (dolist (c '(("bring air after gust" "alpha beta gamma alpha\n")

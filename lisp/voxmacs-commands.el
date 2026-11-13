@@ -71,12 +71,27 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
 
 ;;;; Prompting
 
+(defvar voxmacs-commands--queued nil
+  "While a voice command runs from the command loop, the number of events
+it has queued; nil otherwise.")
+
+(defun voxmacs-commands-next (&rest events)
+  "Have the command loop read EVENTS after the ones queued before them.
+In a voice command they go ahead of any waiting voice command and stay
+out of keyboard macros, which record the voice command itself."
+  (if voxmacs-commands--queued
+      (let ((n voxmacs-commands--queued))
+        (setq unread-command-events (append (take n unread-command-events)
+                                            (mapcar (lambda (e) (cons 'no-record e)) events)
+                                            (nthcdr n unread-command-events))
+              voxmacs-commands--queued (+ n (length events))))
+    (setq unread-command-events (append unread-command-events events))))
+
 (defun voxmacs-commands-prompt (command)
   "Open M-x with COMMAND filled in, from the command loop.
-Voice commands arrive in a process filter, where a minibuffer would
-block further input and C-g would not quit, so this queues an event."
-  (setq unread-command-events
-        (append unread-command-events (list (list 'voxmacs-run command)))))
+A minibuffer opened while a command runs would block further input and
+C-g would not quit it, so this queues an event."
+  (voxmacs-commands-next (list 'voxmacs-run command)))
 
 (defun voxmacs-commands--read (event)
   "Run M-x with the command carried by EVENT filled in."
@@ -90,7 +105,7 @@ block further input and C-g would not quit, so this queues an event."
 (defun voxmacs-commands-call (fn)
   "Call FN from the command loop, as a command, so that it may prompt
 and C-g quits it."
-  (setq unread-command-events (append unread-command-events (list (list 'voxmacs-call fn)))))
+  (voxmacs-commands-next (list 'voxmacs-call fn)))
 
 (defun voxmacs-commands--call (event)
   "Call the function EVENT carries."
@@ -102,7 +117,7 @@ and C-g quits it."
 (defun voxmacs-commands-press (key)
   "Press KEY in the active minibuffer.  Return nil when there is none."
   (when (active-minibuffer-window)
-    (setq unread-command-events (append unread-command-events (list key)))
+    (voxmacs-commands-next key)
     t))
 
 (defconst voxmacs-commands--keys

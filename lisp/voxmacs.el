@@ -24,9 +24,12 @@
 
 ;;;###autoload
 (defun voxmacs-run-command (text)
-  "Run command TEXT as if it had been spoken."
+  "Run command TEXT as if it had been spoken.  Called from Lisp, run it
+now, as a phrase answering a running command's prompt does."
   (interactive "sVoxmacs command: ")
-  (voxmacs-execute text))
+  (if (called-interactively-p 'any)
+      (voxmacs--say-later text)
+    (voxmacs--execute-now text)))
 
 (defun voxmacs--mode-line ()
   (pcase (voxmacs-status)

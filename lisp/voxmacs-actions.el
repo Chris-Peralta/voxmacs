@@ -96,10 +96,6 @@ RESULT is `executed', `ignored', `rejected' or `failed'.")
 not recording.  Recording starts with the list (record).")
 
 (defvar voxmacs--queue nil)
-(defvar voxmacs--busy nil)
-
-(defvar voxmacs--text nil
-  "Text of the voice command being run.")
 
 (defun voxmacs-set-state (state)
   (unless (eq state voxmacs-state)
@@ -116,16 +112,52 @@ not recording.  Recording starts with the list (record).")
     (run-hook-with-args 'voxmacs-state-change-functions voxmacs-state)
     (force-mode-line-update t)))
 
+(defun voxmacs--idle-p ()
+  "Whether a `voxmacs-say' event would run as a command next: Emacs
+waits for a command, not halfway through a key sequence, under no map
+that takes the event, such as a transient menu's; or a voice command
+runs."
+  (or voxmacs-commands--queued
+      (and (null this-command)
+           (zerop (length (this-command-keys-vector)))
+           (eq (key-binding [voxmacs-say] t) #'voxmacs-voice-command))))
+
 (defun voxmacs-execute (text)
   "Run command TEXT in the selected window's buffer.
-Commands are serialized: one that arrives while a target is flashing
-waits its turn."
-  (setq voxmacs--queue (append voxmacs--queue (list text)))
-  (voxmacs--drain))
+When Emacs is idle, TEXT runs as a command, `voxmacs-voice-command', so
+command hooks and keyboard macros see it.  Otherwise it runs now, so it
+can answer a running command's prompt."
+  (if (voxmacs--idle-p)
+      (voxmacs--say-later text)
+    (voxmacs--execute-now text)))
 
-(defun voxmacs--drain ()
-  (while (and voxmacs--queue (not voxmacs--busy))
+(defun voxmacs--say-later (text)
+  "Queue TEXT for the command loop.  Text that is not a command is
+reported now instead, leaving `last-command' and any keyboard macro alone."
+  (if (voxmacs--parse text)
+      (setq unread-command-events (append unread-command-events (list (list 'voxmacs-say text))))
+    (voxmacs--execute-now text)))
+
+(defun voxmacs--execute-now (text)
+  (setq voxmacs--queue (append voxmacs--queue (list text)))
+  (while voxmacs--queue
     (voxmacs--run (pop voxmacs--queue))))
+
+(defun voxmacs--run-next (texts)
+  "Run the commands TEXTS before any other waiting voice command."
+  (if voxmacs-commands--queued
+      (apply #'voxmacs-commands-next (mapcar (lambda (text) (list 'voxmacs-say text)) texts))
+    (setq voxmacs--queue (append texts voxmacs--queue))))
+
+(defun voxmacs-voice-command (event)
+  "Run the voice command EVENT carries."
+  (interactive "e")
+  (let ((voxmacs-commands--queued 0))
+    (voxmacs--run (cadr event))))
+
+(define-key global-map [voxmacs-say] #'voxmacs-voice-command)
+(dolist (command '(voxmacs-voice-command voxmacs-commands--call voxmacs-commands--read))
+  (add-to-list 'mc--default-cmds-to-run-once command))
 
 (defun voxmacs--report (text result &optional fmt &rest args)
   (when fmt (message "voxmacs: %s" (apply #'format fmt args)))
@@ -191,8 +223,7 @@ BODY may start with:
 function `voxmacs-say-NAME'.  It takes the keywords ARGLIST names from
 the fields the grammar fills (:name, :formatter, :text, :language,
 :count, :keys, :unit) and signals a `user-error' to refuse.  Returning
-`ignored' reports the command ignored, and `deferred' that it reports
-itself later.  BODY may start with:
+`ignored' reports the command ignored.  BODY may start with:
   :history nil   neither \"repeat that\" nor a macro records it"
   (declare (indent 2) (doc-string 3))
   (voxmacs--definition 'voxmacs--commands name arglist docstring body))
@@ -208,10 +239,15 @@ itself later.  BODY may start with:
 
 ;;;; Dispatch
 
-(defun voxmacs--run (text)
+(defun voxmacs--parse (text)
+  "TEXT parsed in the selected window's buffer, or nil."
   (voxmacs-commands-ensure)
   (with-current-buffer (window-buffer (selected-window))
-    (let* ((cmd (voxmacs-grammar-parse text (voxmacs-listening-vocabulary)))
+    (voxmacs-grammar-parse text (voxmacs-listening-vocabulary))))
+
+(defun voxmacs--run (text)
+  (with-current-buffer (window-buffer (selected-window))
+    (let* ((cmd (voxmacs--parse text))
            (action (plist-get cmd :action))
            (props (if action (voxmacs--action action) (voxmacs--command (plist-get cmd :command)))))
       (if (null cmd)
@@ -228,40 +264,30 @@ itself later.  BODY may start with:
 (defun voxmacs--dispatch (text fn)
   "Call FN for the command TEXT and report how it went."
   (condition-case err
-      (let ((voxmacs--text text))
-        (pcase (funcall fn)
-          ('deferred nil)
-          ('ignored (voxmacs--report text 'ignored))
-          (_ (voxmacs--report text 'executed))))
-    (user-error (voxmacs--report text 'failed "%s" (error-message-string err)))))
+      (if (eq (funcall fn) 'ignored)
+          (voxmacs--report text 'ignored)
+        (voxmacs--report text 'executed))
+    (user-error (voxmacs--report text 'failed "%s" (error-message-string err)))
+    (quit (voxmacs--report text 'failed)
+          (signal (car err) (cdr err)))))
 
 (defun voxmacs--edit (fn &optional buffers flash)
   "Call FN as one voice command, undone as one step in the current buffer
 and BUFFERS.  FN returns marker pairs (BEG . END) around what \"that\"
-names afterwards.  With FLASH, marker pairs about to be removed,
-highlight them first, call FN later and return `deferred'."
-  (let ((buffers (delete-dups (cons (current-buffer) buffers)))
-        (edit (lambda () (setq voxmacs--that (funcall fn)))))
-    (if (not (and flash (> voxmacs-flash-duration 0)))
-        (progn (voxmacs--undoable buffers edit) nil)
-      (let ((text voxmacs--text)
-            (buffer (current-buffer))
-            (overlays (mapcar (lambda (r)
-                                (let ((ov (make-overlay (car r) (cdr r) (marker-buffer (car r)))))
-                                  (overlay-put ov 'face 'voxmacs-flash)
-                                  ov))
-                              flash)))
-        (setq voxmacs--busy t)
-        (run-at-time voxmacs-flash-duration nil
-                     (lambda ()
-                       (unwind-protect
-                           (when (buffer-live-p buffer)
-                             (with-current-buffer buffer
-                               (mapc #'delete-overlay overlays)
-                               (voxmacs--dispatch text (lambda () (voxmacs--undoable buffers edit)))))
-                         (setq voxmacs--busy nil)
-                         (voxmacs--drain))))
-        'deferred))))
+names afterwards.  FLASH, marker pairs about to be removed, are
+highlighted first when this runs as `voxmacs-voice-command'; a command
+answering a prompt edits at once."
+  (when (and flash voxmacs-commands--queued (> voxmacs-flash-duration 0))
+    (let ((overlays (mapcar (lambda (r)
+                              (let ((ov (make-overlay (car r) (cdr r) (marker-buffer (car r)))))
+                                (overlay-put ov 'face 'voxmacs-flash)
+                                ov))
+                            flash)))
+      (unwind-protect (progn (redisplay) (sleep-for voxmacs-flash-duration))
+        (mapc #'delete-overlay overlays))))
+  (voxmacs--undoable (delete-dups (cons (current-buffer) buffers))
+                     (lambda () (setq voxmacs--that (funcall fn))))
+  nil)
 
 (defun voxmacs--type (string)
   "Insert STRING at point, replacing an active region.  Return markers

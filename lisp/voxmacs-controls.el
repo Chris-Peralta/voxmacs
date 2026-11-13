@@ -119,7 +119,7 @@ go back to its major mode's."
 (defun voxmacs--repeat (n)
   "Run the last command N more times."
   (unless voxmacs--last-command (user-error "nothing to repeat"))
-  (setq voxmacs--queue (append (make-list n voxmacs--last-command) voxmacs--queue)))
+  (voxmacs--run-next (make-list n voxmacs--last-command)))
 
 (voxmacs-define-command "repeat that" (&key count)
   "Run the last command once more, or COUNT more times."
@@ -157,7 +157,7 @@ go back to its major mode's."
   :history nil
   (let ((commands (if text (cdr (assoc text voxmacs--macros)) voxmacs--macro)))
     (unless commands (user-error "no macro to play"))
-    (setq voxmacs--queue (append commands voxmacs--queue))))
+    (voxmacs--run-next commands)))
 
 (voxmacs-define-command "macro save" (&key text)
   "Save the last macro under the name TEXT."
@@ -201,7 +201,7 @@ go back to its major mode's."
 
 (voxmacs-define-command "key" (&key keys)
   "Press KEYS, each a list of modifier words and a key word."
-  (setq unread-command-events (append unread-command-events (mapcar #'voxmacs-commands-key keys))))
+  (apply #'voxmacs-commands-next (mapcar #'voxmacs-commands-key keys)))
 
 ;;;; Emacs commands and prompts
 

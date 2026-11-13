@@ -39,7 +39,9 @@ Inside BODY, `received' returns the messages the helper got."
 
 (defun voxmacs-test--wait (pred &optional seconds)
   (with-timeout ((or seconds 5) (error "Timed out waiting"))
-    (while (not (funcall pred)) (accept-process-output nil 0.02))))
+    (while (not (funcall pred))
+      (accept-process-output nil 0.02)
+      (when unread-command-events (voxmacs-test--command-loop)))))
 
 (defun voxmacs-test--settle () (dotimes (_ 10) (accept-process-output nil 0.02)))
 

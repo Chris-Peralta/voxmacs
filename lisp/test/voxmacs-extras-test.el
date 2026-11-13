@@ -22,6 +22,15 @@
             (should (equal (buffer-string) "x argthxargv\n")))
         (customize-set-variable 'voxmacs-abbreviations saved)))))
 
+(ert-deftest voxmacs-voice-macros-press-keys-in-order ()
+  (voxmacs-test-at "x\n" "\n"
+    (let ((voxmacs--macro '("press air" "press bomb")))
+      (voxmacs-test-from-timer "macro play")
+      (should (equal (buffer-string) "xab\n"))
+      (voxmacs-run-command "macro play")
+      (voxmacs-test--command-loop)
+      (should (equal (buffer-string) "xabab\n")))))
+
 (ert-deftest voxmacs-voice-macros ()
   (voxmacs-test-at "x\n" "\n"
     (let ((voxmacs--macros nil) (voxmacs--macro nil) (voxmacs--macro-recording nil)

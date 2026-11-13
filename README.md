@@ -22,7 +22,11 @@ Emacs native.
 2. It reports them to Emacs as JSON lines over stdin/stdout
    (`helper/internal/protocol`).
 3. Emacs parses the phrase, resolves the hat, and edits the buffer as one
-   undo step.
+   undo step. Each phrase runs as an Emacs command,
+   `voxmacs-voice-command`, so command hooks run and keyboard macros
+   record it. While another command waits for input, as
+   `query-replace` does, a key sequence is half typed or a transient
+   menu is open, the phrase runs right away instead.
 
 The grammar lives in `grammar/vocabulary.json`, read by both the Elisp
 parser and the Go helper. `grammar/conformance.json` keeps them in step.

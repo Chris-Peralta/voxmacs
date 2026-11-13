@@ -71,7 +71,7 @@ window as buffer \"*voxmacs-other*\".  HATS may name that buffer."
     (let ((window (selected-window)))
       (goto-char (point-max))
       (voxmacs-test-from-timer "move blue bomb" "take green drum")
-      (should (equal (buffer-string) "alpha\nbravo"))
+      (should (equal (with-current-buffer buf (buffer-string)) "alpha\nbravo"))
       (should (equal (voxmacs-test--other) "delta echo\n"))
       (voxmacs-test-from-timer "scratch that")
       (should (eq (selected-window) window))

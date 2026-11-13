@@ -22,7 +22,8 @@ HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
                  (voxmacs-dictate-next nil)
                  (voxmacs--recent nil)
                  (voxmacs--queue nil)
-                 (voxmacs--busy nil)
+                 (unread-command-events nil)
+                 (this-command nil)
                  (voxmacs--history nil)
                  (voxmacs--redo nil)
                  (voxmacs--that nil))
@@ -35,12 +36,28 @@ HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
     (cons (buffer-name (marker-buffer (car region)))
           (cons (marker-position (car region)) (marker-position (cdr region))))))
 
+(defun voxmacs-test-end ()
+  "End `voxmacs-test--command-loop'."
+  (interactive))
+
+(define-key global-map [voxmacs-test-end] #'voxmacs-test-end)
+(add-to-list 'mc--default-cmds-to-run-once 'voxmacs-test-end)
+
+(defun voxmacs-test--command-loop (&rest during-prompt)
+  "Let the command loop handle queued events, saying DURING-PROMPT in any prompt."
+  (let ((say (lambda () (apply #'voxmacs-test-from-timer during-prompt))))
+    (add-hook 'minibuffer-setup-hook say 90)
+    (unwind-protect (condition-case nil (execute-kbd-macro [voxmacs-test-end]) (quit nil))
+      (remove-hook 'minibuffer-setup-hook say))))
+
 (defun voxmacs-test-from-timer (&rest commands)
-  "Run COMMANDS through `voxmacs-execute' from timers, as a process filter would."
+  "Run COMMANDS through `voxmacs-execute' from timers, as a process filter
+would, each followed by the command loop when Emacs waits for a command."
   (dolist (c commands)
     (let ((done nil))
       (run-at-time 0 nil (lambda () (unwind-protect (voxmacs-execute c) (setq done t))))
-      (while (not done) (accept-process-output nil 0.01)))))
+      (while (not done) (accept-process-output nil 0.01))
+      (unless this-command (voxmacs-test--command-loop)))))
 
 (defun voxmacs-test-buffer-after (command)
   (voxmacs-test-from-timer command)

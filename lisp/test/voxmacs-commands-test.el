@@ -12,21 +12,11 @@
 (defun voxmacs-test--internal () (interactive))
 (defun Voxmacs-test-shout () (interactive))
 
-(define-key global-map [voxmacs-test-end] #'ignore)
-
-(defun voxmacs-test--command-loop (&rest during-prompt)
-  "Let the command loop handle queued events, saying DURING-PROMPT in any prompt."
-  (let ((say (lambda () (apply #'voxmacs-test-from-timer during-prompt))))
-    (add-hook 'minibuffer-setup-hook say 90)
-    (unwind-protect (condition-case nil (execute-kbd-macro [voxmacs-test-end]) (quit nil))
-      (remove-hook 'minibuffer-setup-hook say))))
-
 (defmacro voxmacs-test-with-commands (&rest body)
   (declare (indent 0))
   `(let ((voxmacs-test--pinged nil)
          (voxmacs-state 'awake)
          (voxmacs--queue nil)
-         (voxmacs--busy nil)
          (unread-command-events nil)
          (messages nil))
      (voxmacs-commands-refresh)
@@ -97,31 +87,25 @@
 
 (ert-deftest voxmacs-custom-action-calls-a-command-at-the-target ()
   (voxmacs-test-with-buffer "alpha bravo charlie" '(("blue" ?b 7))
-    (let ((unread-command-events nil))
-      (unwind-protect
-          (progn
-            (customize-set-variable 'voxmacs-custom-actions '(("shout" upcase-region)
-                                                              ("visit" ignore :stay t)))
-            (goto-char 3)
-            (voxmacs-test-from-timer "shout blue bomb")
-            (should (equal (buffer-string) "alpha bravo charlie"))
-            (voxmacs-test--command-loop)
-            (should (equal (buffer-string) "alpha BRAVO charlie"))
-            (should (= (point) 3))
-            (voxmacs-test-from-timer "visit blue bomb")
-            (voxmacs-test--command-loop)
-            (should (= (point) 7)))
-        (customize-set-variable 'voxmacs-custom-actions nil)))
+    (unwind-protect
+        (progn
+          (customize-set-variable 'voxmacs-custom-actions '(("shout" upcase-region)
+                                                            ("visit" ignore :stay t)))
+          (goto-char 3)
+          (voxmacs-test-from-timer "shout blue bomb")
+          (should (equal (buffer-string) "alpha BRAVO charlie"))
+          (should (= (point) 3))
+          (voxmacs-test-from-timer "visit blue bomb")
+          (should (= (point) 7)))
+      (customize-set-variable 'voxmacs-custom-actions nil))
     (should-not (voxmacs-grammar-parse "shout blue bomb" 'awake))))
 
 (ert-deftest voxmacs-scout-searches-for-the-target-text ()
   (voxmacs-test-with-buffer "alpha beta alpha beta" '(("blue" ?b 7))
-    (let ((unread-command-events nil))
-      (goto-char 1)
-      (voxmacs-test-from-timer "scout blue bomb")
-      (voxmacs-test--command-loop)
-      (should (equal (car search-ring) "beta"))
-      (should (= (point) 11)))))
+    (goto-char 1)
+    (voxmacs-test-from-timer "scout blue bomb")
+    (should (equal (car search-ring) "beta"))
+    (should (= (point) 11))))
 
 (require 'xref)
 
@@ -137,21 +121,17 @@
 
 (ert-deftest voxmacs-define-goes-to-the-definition-at-the-target ()
   (voxmacs-test-with-buffer "alpha beta gamma beta" '(("blue" ?b 18))
-    (let ((unread-command-events nil)
-          (xref-backend-functions (list (lambda () 'voxmacs-test))))
+    (let ((xref-backend-functions (list (lambda () 'voxmacs-test))))
       (voxmacs-test-from-timer "define blue bomb")
-      (voxmacs-test--command-loop)
       (should (= (point) 7)))))
 
 (ert-deftest voxmacs-follow-opens-the-file-named-at-the-target ()
   (let ((file (make-temp-file "voxmacs-follow" nil ".txt" "inside\n")))
     (unwind-protect
         (voxmacs-test-with-buffer (concat "see " file) '(("default" ?a 5))
-          (let ((unread-command-events nil))
-            (voxmacs-test-from-timer "follow air")
-            (voxmacs-test--command-loop)
-            (should (equal (buffer-file-name) file))
-            (kill-buffer)))
+          (voxmacs-test-from-timer "follow air")
+          (should (equal (buffer-file-name) file))
+          (kill-buffer))
       (delete-file file))))
 
 (ert-deftest voxmacs-scroll-moves-the-window-and-refuses-at-the-top ()
