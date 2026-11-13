@@ -2,74 +2,18 @@ package grammar
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 )
 
-// Target is what an action acts on: a hat (color, shape and grapheme, a
-// letter, digit or symbol word, in Letter) or a mark, in Window when
-// numbered ("this split two"),
-// changed by Modifiers, which apply from the last (nearest the mark) to
-// the first. A line mark ("row", "long row", "up", "down") has a Number;
-// a literal ("car dot", "number five") has only its Literal text.
-// A range ("air past bomb") runs from the target to End, as Range says.
-// A list ("air and bomb") has only Items.
-type Target struct {
-	Items     []Target   `json:"items,omitempty"`
-	Modifiers []Modifier `json:"modifiers,omitempty"`
-	Color     string     `json:"color,omitempty"`
-	Shape     string     `json:"shape,omitempty"`
-	Letter    string     `json:"letter,omitempty"`
-	Mark      string     `json:"mark,omitempty"`
-	Window    int        `json:"window,omitempty"`
-	Number    *int       `json:"number,omitempty"`
-	Literal   string     `json:"literal,omitempty"`
-	Range     string     `json:"range,omitempty"`
-	End       *Target    `json:"end,omitempty"`
-}
-
-// Modifier is one step of a target's chain. Type is "containing",
-// "every", "grand", "ordinal", "relative" or "count" for a scope;
-// otherwise it is the spoken modifier, such as "inside" or "start of".
-// Index counts ordinals from 1, and from the end when negative ("last"
-// is -1). Offset counts relative scopes, negative for "previous". Count
-// is how many scopes a spoken number takes, from the ordinal, after the
-// relative offset, or from the target's own ("three lines"), negative
-// for "backward". Every makes them separate targets. Char is the
-// grapheme of a glyph scope ("glyph dollar") or of the delimiter of
-// "inside" and "outside" ("inside car pipe").
-type Modifier struct {
-	Type   string `json:"type"`
-	Scope  string `json:"scope,omitempty"`
-	Index  int    `json:"index,omitempty"`
-	Offset int    `json:"offset,omitempty"`
-	Count  int    `json:"count,omitempty"`
-	Every  bool   `json:"every,omitempty"`
-	Char   string `json:"char,omitempty"`
-}
-
-// Command is the semantic reading of a matched phrase, shared with the
-// Elisp parser. The vocabulary's meanings say which binding names the
-// Action or Command and which field each other binding fills. An
-// action's first target is inline; a second one, as in "bring air after
-// bomb", is the Destination. Keys are key presses, each its modifier
-// words and then its key word.
+// Command names what a matched phrase does: its Action, or else its
+// Command ("prose" for dictation, "wake", the drop phrase). Targets and
+// arguments are read by the Elisp parser.
 type Command struct {
 	Command string `json:"command,omitempty"`
 	Action  string `json:"action,omitempty"`
-	Target
-	Position    string     `json:"position,omitempty"`
-	Destination *Target    `json:"destination,omitempty"`
-	Name        string     `json:"name,omitempty"`
-	Formatter   string     `json:"formatter,omitempty"`
-	Text        string     `json:"text,omitempty"`
-	Language    string     `json:"language,omitempty"`
-	Count       int        `json:"count,omitempty"`
-	Keys        [][]string `json:"keys,omitempty"`
-	Unit        string     `json:"unit,omitempty"`
 }
 
-// Parser reads a phrase in one vocabulary into a Command.
+// Parser names the command of a phrase in one vocabulary.
 type Parser struct {
 	file    *File
 	matcher *Matcher
@@ -86,6 +30,8 @@ func NewParser(f *File, vocabulary, wake string) (*Parser, error) {
 
 func (p *Parser) Matcher() *Matcher { return p.matcher }
 
+// Parse rejects a phrase the vocabulary does not match, or one whose
+// template binds no action or command.
 func (p *Parser) Parse(text string) (Command, bool) {
 	m, ok := p.matcher.Match(text)
 	if !ok {
@@ -95,18 +41,11 @@ func (p *Parser) Parse(text string) (Command, bool) {
 		return Command{Command: drop}, true
 	}
 	if m.Slots[FreeSlot] == m.Text {
-		return Command{Command: "prose", Text: m.Text}, true
+		return Command{Command: "prose"}, true
 	}
 	var cmd Command
-	var targets []Target
 	named := false
 	for _, b := range m.Bindings {
-		switch b.Name {
-		case "target":
-			targets = append(targets, p.list(b.Sub))
-		case "span":
-			targets = append(targets, p.span(b.Sub))
-		}
 		if cmd.Action == "" && slices.Contains(p.file.Meanings.Actions, b.Name) {
 			cmd.Action = b.Value
 		}
@@ -116,272 +55,14 @@ func (p *Parser) Parse(text string) (Command, bool) {
 				cmd.Command = b.Value
 			}
 		}
-		p.fill(&cmd, p.file.Meanings.Fields[b.Name], b)
 	}
 	switch {
 	case cmd.Action != "":
 		cmd.Command = ""
-		// "drag up" alone drags the line at the cursor.
-		if len(targets) == 0 {
-			targets = []Target{{Mark: "this"}}
-		}
-		cmd.Target = targets[0]
-		if len(targets) > 1 {
-			cmd.Destination = &targets[1]
-		}
 	case cmd.Command == "" && m.Text == p.wake:
 		cmd.Command = "wake"
 	case cmd.Command == "":
 		return Command{}, false
 	}
 	return cmd, true
-}
-
-// fill sets the command field a binding fills.
-func (p *Parser) fill(cmd *Command, field string, b Binding) {
-	switch field {
-	case "position":
-		cmd.Position = b.Value
-	case "name":
-		cmd.Name = b.Value
-	case "formatter":
-		cmd.Formatter = b.Value
-	case "language":
-		cmd.Language = b.Value
-	case "unit":
-		cmd.Unit = b.Value
-	case "count":
-		cmd.Count = p.number(b)
-	case "text":
-		cmd.Text = p.text(b)
-	case "keys":
-		if b.Name == "keys" {
-			for _, k := range b.Sub {
-				cmd.Keys = append(cmd.Keys, keyWords(k.Sub))
-			}
-		} else {
-			cmd.Keys = [][]string{keyWords([]Binding{b})}
-		}
-	}
-}
-
-// text reads what a binding types: the digits of a number, the letters
-// spelled, a typed symbol's text, or the words themselves.
-func (p *Parser) text(b Binding) string {
-	switch b.Name {
-	case "number":
-		return p.digits(b)
-	case "letters":
-		var out strings.Builder
-		for _, l := range b.Sub {
-			out.WriteString(p.file.Letters[l.Value])
-		}
-		return out.String()
-	case "typed":
-		return p.file.Typed[b.Value]
-	}
-	return b.Value
-}
-
-// list reads a target rule's bindings: one span, or several joined by
-// "and".
-func (p *Parser) list(bs []Binding) Target {
-	var items []Target
-	for _, b := range bs {
-		if b.Name == "span" {
-			items = append(items, p.span(b.Sub))
-		}
-	}
-	if len(items) == 1 {
-		return items[0]
-	}
-	return Target{Items: items}
-}
-
-// span reads one primitive, or two around a range word, the first
-// defaulting to "this".
-func (p *Parser) span(bs []Binding) Target {
-	var ends []Target
-	rangeWord := ""
-	for i, b := range bs {
-		switch b.Name {
-		case "primitive":
-			ends = append(ends, p.primitive(b.Sub))
-		case "line":
-			ends = append(ends, p.primitive(bs[:i+1]))
-		case "number":
-			n := p.number(b)
-			ends = append(ends, Target{Mark: ends[0].Mark, Number: &n})
-		case "range":
-			rangeWord = b.Value
-			if len(ends) == 0 {
-				ends = append(ends, Target{Mark: "this"})
-			}
-		}
-	}
-	t := ends[0]
-	if rangeWord != "" {
-		t.Range, t.End = rangeWord, &ends[1]
-	}
-	return t
-}
-
-func (p *Parser) primitive(bs []Binding) Target {
-	var t Target
-	literal := false
-	for _, b := range bs {
-		switch b.Name {
-		case "car", "numb":
-			literal = true
-		case "number":
-			t.Literal = p.digits(b)
-		case "chain":
-			for _, m := range b.Sub {
-				t.Modifiers = append(t.Modifiers, p.modifier(m.Sub))
-			}
-		case "color":
-			t.Color = b.Value
-		case "shape":
-			t.Shape = b.Value
-		case "small":
-			t.Window = p.number(b)
-		case "grapheme":
-			if literal {
-				t.Literal = p.char(b.Sub[0].Value)
-			} else {
-				t.Letter = b.Sub[0].Value
-			}
-		case "mark":
-			t.Mark = b.Value
-		case "line":
-			t.Mark = b.Sub[0].Value
-			n := p.number(b.Sub[1])
-			t.Number = &n
-		}
-	}
-	switch {
-	case t.Letter != "" && t.Color == "":
-		t.Color = "default"
-	case t.Letter == "" && t.Mark == "" && t.Literal == "":
-		t.Mark = "this"
-	}
-	return t
-}
-
-// modifier reads a mod rule's bindings.
-func (p *Parser) modifier(bs []Binding) Modifier {
-	m := Modifier{Type: "containing"}
-	ordinal, offset, count := 0, 0, 0
-	last, every, counted, backward := false, false, false, false
-	for _, b := range bs {
-		switch b.Name {
-		case "modifier":
-			return Modifier{Type: b.Value}
-		case "side":
-			m.Type = b.Value
-		case "grapheme":
-			return Modifier{Type: m.Type, Char: b.Sub[0].Value}
-		case "kind":
-			if g := b.Sub[0]; g.Name == "grapheme" {
-				m.Scope, m.Char = "glyph", g.Sub[0].Value
-			} else {
-				m.Scope = g.Value
-			}
-		case "pkind":
-			m.Scope = p.file.Plurals[b.Sub[0].Value]
-		case "every":
-			every = true
-		case "grand":
-			m.Type = "grand"
-		case "ordinal":
-			ordinal = p.file.Ordinals[b.Value]
-		case "last":
-			last = true
-		case "relative":
-			offset = 1
-			if b.Value == "previous" {
-				offset = -1
-			}
-		case "small":
-			count, counted = p.number(b), true
-		case "direction":
-			backward = b.Value == "backward"
-			if !counted {
-				count, counted = 1, true
-			}
-		}
-	}
-	switch {
-	case offset != 0:
-		m.Type, m.Offset, m.Count = "relative", offset*max(ordinal, 1), count
-	case last && counted:
-		m.Type, m.Index, m.Count = "ordinal", -count, count
-	case last:
-		m.Type, m.Index = "ordinal", -max(ordinal, 1)
-	case ordinal != 0:
-		m.Type, m.Index, m.Count = "ordinal", ordinal, count
-	case counted:
-		m.Type, m.Count = "count", count
-		if backward {
-			m.Count = -count
-		}
-	case every:
-		m.Type = "every"
-	}
-	m.Every = every && counted
-	return m
-}
-
-// digits reads a small or number rule's bindings as the digits spoken:
-// "twenty three" is "23", "one two" is "12", "one hundred five" "105".
-func (p *Parser) digits(b Binding) string {
-	if b.Name == "small" {
-		n := 0
-		for _, w := range b.Sub {
-			n += p.file.Numbers[w.Value]
-		}
-		return strconv.Itoa(n)
-	}
-	if b.Sub[0].Name == "unit" {
-		n := 100 * p.file.Numbers[b.Sub[0].Value]
-		if len(b.Sub) > 1 {
-			v, _ := strconv.Atoi(p.digits(b.Sub[1]))
-			n += v
-		}
-		return strconv.Itoa(n)
-	}
-	var out strings.Builder
-	for _, s := range b.Sub {
-		out.WriteString(p.digits(s))
-	}
-	return out.String()
-}
-
-func (p *Parser) number(b Binding) int {
-	n, _ := strconv.Atoi(p.digits(b))
-	return n
-}
-
-// char is the character a grapheme word names.
-func (p *Parser) char(word string) string {
-	if c, ok := p.file.Letters[word]; ok {
-		return c
-	}
-	if c, ok := p.file.Symbols[word]; ok {
-		return c
-	}
-	return strconv.Itoa(p.file.Numbers[word])
-}
-
-// keyWords flattens a key's modifier and key bindings into words.
-func keyWords(bs []Binding) []string {
-	var out []string
-	for _, b := range bs {
-		if b.Sub != nil {
-			out = append(out, keyWords(b.Sub)...)
-		} else {
-			out = append(out, b.Value)
-		}
-	}
-	return out
 }

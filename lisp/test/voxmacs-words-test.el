@@ -29,6 +29,10 @@ the commands, with \"wake\" for the wake phrase and the drop phrase."
   (should (equal (sort (voxmacs-test--meant 'commands) #'string<)
                  (sort (voxmacs-test--defined voxmacs--commands) #'string<))))
 
+(ert-deftest voxmacs-every-scope-word-has-a-definition ()
+  (dolist (scope (append (voxmacs-test--slot "scope") (voxmacs-test--slot "codescope") '("glyph")))
+    (should (voxmacs-scopes-defined-p scope))))
+
 (ert-deftest voxmacs-word-lists-in-lisp-match-the-vocabulary ()
   (should (equal (sort (append (voxmacs-test--slot "specialkey") (voxmacs-test--slot "arrow")) #'string<)
                  (sort (mapcar #'car voxmacs-commands--keys) #'string<)))

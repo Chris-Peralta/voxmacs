@@ -7,11 +7,11 @@
 ;; A scope names a kind of region: prose ones (char, token, line,
 ;; sentence, paired delimiters...) work anywhere, code ones use
 ;; tree-sitter when the buffer has a parser, with syntax-table fallbacks
-;; for some.  Each scope has a containing instance around a region, a
-;; list of instances in a region, and an iteration region, where "every"
-;; and ordinals look for instances when the target does not bound them.
-;; Targets carry the scope that made them in their properties, so that
-;; deleting or "inside" can use it.
+;; for some.  Each scope is one `voxmacs-define-scope': a containing
+;; instance around a region, a list of instances in a region, and an
+;; iteration region, where "every" and ordinals look for instances when
+;; the target does not bound them.  Targets carry the scope that made
+;; them in their properties, so that deleting or "inside" can use it.
 
 ;;; Code:
 
@@ -26,6 +26,33 @@
 (defconst voxmacs-scopes--instance-limit 5000
   "Most instances listed in one region, so a huge buffer cannot stall.")
 
+;;;; Registry
+
+(defvar voxmacs-scopes--defined (make-hash-table :test #'equal)
+  "Each scope's properties, by name.")
+
+(defun voxmacs-define-scope (names &rest props)
+  "Define the scope NAMES, a name or a list of names, by PROPS.
+Each function is called with the scope's name, then:
+:containing  BEG END: the region of the instance around them, or nil.
+:instances   REGION: the instances inside it, in order.  By default,
+             found by stepping through REGION with :containing, over
+             :skip characters (blanks by default) between them.
+:iteration   POS: where \"every\" and ordinals look around POS, by
+             default the buffer.
+:removal     REGION, markers: what deleting the instance removes, by
+             default REGION.
+:separation is what goes between neighbors brought before or after:
+`line', `paragraph', `list' or `none', by default a space."
+  (dolist (name (ensure-list names))
+    (puthash name props voxmacs-scopes--defined)))
+
+(defun voxmacs-scopes-defined-p (scope)
+  (and (gethash scope voxmacs-scopes--defined) t))
+
+(defun voxmacs-scopes--prop (scope prop)
+  (plist-get (gethash scope voxmacs-scopes--defined) prop))
+
 ;;;; Targets
 
 (defun voxmacs-scopes-target (region &rest props)
@@ -35,7 +62,7 @@ after are separated, :explicit for a target whose bounds came from a
 modifier, and :just for one deleted and joined without inference."
   (let* ((scope (plist-get props :scope))
          (between (if (plist-get props :just) ""
-                    (pcase (voxmacs-scopes--separation scope)
+                    (pcase (voxmacs-scopes--prop scope :separation)
                       ('line (save-excursion
                                (goto-char (car region))
                                (concat "\n" (make-string (current-indentation) ?\s))))
@@ -55,18 +82,6 @@ modifier, and :just for one deleted and joined without inference."
   "TARGET's content region as positions (BEG . END)."
   (let ((r (cursorfree-region-content-region target)))
     (cons (marker-position (car r)) (marker-position (cdr r)))))
-
-(defun voxmacs-scopes--separation (scope)
-  (pcase scope
-    ((or "char" "sub") 'none)
-    ((or "line" "full line" "statement" "branch" "if state") 'line)
-    ((or "block" "short block" "funk" "class" "code cell") 'paragraph)
-    ((guard (member scope voxmacs-markup--latex-levels)) 'paragraph)
-    ((or "element" "environment") 'line)
-    ((or "tags" "start tag" "end tag") 'none)
-    ((or "arg" "item") 'list)
-    ("params" 'none)
-    ("file" 'line)))
 
 ;;;; Prose scopes
 
@@ -135,8 +150,10 @@ tokens, the one before POS wins, then the one after."
       (skip-chars-forward " \t\n"))
     (cons (progn (skip-chars-backward "^ \t\n") (point)) (progn (skip-chars-forward "^ \t\n") (point)))))
 
-(defun voxmacs-scopes--link (pos)
-  (save-excursion (goto-char pos) (bounds-of-thing-at-point 'url)))
+(defun voxmacs-scopes--thing (thing)
+  "The instance of THING at a position, as `bounds-of-thing-at-point'
+finds it."
+  (lambda (pos) (save-excursion (goto-char pos) (bounds-of-thing-at-point thing))))
 
 (defun voxmacs-scopes--full-line (beg end)
   (save-excursion
@@ -379,7 +396,32 @@ as in Org instead.")
     ("unit" . "\\`unit\\'")
     ("selector" . "\\`selectors\\'")
     ("attribute" . "\\`\\(attribute\\|jsx_attribute\\|attribute_item\\)\\'"))
-  "Tree-sitter node types of the code scopes that are whole nodes.")
+  "Tree-sitter node types of the code scopes that are whole nodes, in any
+language.")
+
+(defconst voxmacs-scopes--things '(("comment" . comment) ("string" . string))
+  "Code scopes that are things of `treesit-thing-settings', in languages
+that define them.")
+
+(defcustom voxmacs-scopes-node-types nil
+  "Tree-sitter nodes of code scopes per language, ahead of the shipped ones.
+Each entry is (LANGUAGE (SCOPE . THING)...): LANGUAGE a tree-sitter
+language such as `python', SCOPE a code scope such as \"class\", and
+THING what `treesit-node-match-p' takes: a regexp for the node type, a
+predicate on nodes, or a thing of `treesit-thing-settings'."
+  :type '(alist :key-type symbol :value-type (alist :key-type string :value-type sexp))
+  :group 'voxmacs)
+
+(defun voxmacs-scopes--language-thing (scope language)
+  (alist-get scope (alist-get language voxmacs-scopes-node-types) nil nil #'equal))
+
+(defun voxmacs-scopes--languages ()
+  (delete-dups (mapcar #'treesit-parser-language (treesit-parser-list))))
+
+(defun voxmacs-scopes--configured-p (scope)
+  "Whether a language parsed here has a `voxmacs-scopes-node-types'
+entry for SCOPE."
+  (seq-some (lambda (l) (voxmacs-scopes--language-thing scope l)) (voxmacs-scopes--languages)))
 
 (defconst voxmacs-scopes--fields
   '(("key" . ("key")) ("value" . ("value" "right")) ("name" . ("name" "left"))
@@ -394,24 +436,24 @@ as in Org instead.")
   "\\`\\(if_statement\\|if_expression\\|try_statement\\|switch_statement\\|switch_expression\\|match_statement\\|match_expression\\|expression_switch_statement\\|type_switch_statement\\|select_statement\\)\\'"
   "Tree-sitter node types made of branches.")
 
-(defun voxmacs-scopes--is (scope node)
-  (when-let* ((pred (voxmacs-scopes--node-predicate scope))) (funcall pred node)))
-
-(defun voxmacs-scopes--part (scope node)
-  "The child of NODE that is its SCOPE, such as a function's name."
-  (pcase scope
-    ("funk name" (and (voxmacs-scopes--is "funk" node) (treesit-node-child-by-field-name node "name")))
-    ("class name" (and (voxmacs-scopes--is "class" node) (treesit-node-child-by-field-name node "name")))
-    ("invoke" (and (voxmacs-scopes--is "call" node) (treesit-node-child-by-field-name node "function")))
-    ("params" (and (seq-some (lambda (s) (voxmacs-scopes--is s node)) '("call" "funk" "lambda"))
-                     (seq-find (lambda (c) (string-match-p voxmacs-scopes--argument-parents (treesit-node-type c)))
-                               (treesit-node-children node t))))))
+(defun voxmacs-scopes--part-finder (scope)
+  "Function from a node to its child that is its SCOPE, such as a
+function's name, or nil."
+  (if (equal scope "params")
+      (let ((owners (delq nil (mapcar #'voxmacs-scopes--node-predicate '("call" "funk" "lambda")))))
+        (lambda (node)
+          (and (seq-some (lambda (p) (funcall p node)) owners)
+               (seq-find (lambda (c) (string-match-p voxmacs-scopes--argument-parents (treesit-node-type c)))
+                         (treesit-node-children node t)))))
+    (let ((owner (voxmacs-scopes--node-predicate (pcase scope ("funk name" "funk") ("class name" "class") ("invoke" "call"))))
+          (field (if (equal scope "invoke") "function" "name")))
+      (lambda (node) (and owner (funcall owner node) (treesit-node-child-by-field-name node field))))))
 
 (defun voxmacs-scopes--part-containing (scope beg end)
   "The SCOPE part of the nearest node around BEG to END that has one."
-  (let ((node (treesit-node-on beg (max beg end))) found)
+  (let ((part (voxmacs-scopes--part-finder scope)) (node (treesit-node-on beg (max beg end))) found)
     (while (and node (not found))
-      (setq found (voxmacs-scopes--part scope node)
+      (setq found (funcall part node)
             node (treesit-node-parent node)))
     (when found (voxmacs-scopes--node-region found))))
 
@@ -443,15 +485,24 @@ body, then each clause, not counting nested conditionals."
 
 (defun voxmacs-scopes--node-predicate (scope)
   "Predicate on tree-sitter nodes that are instances of SCOPE, or nil."
+  (let ((shipped (voxmacs-scopes--shipped-predicate scope))
+        (things (seq-keep (lambda (l) (when-let* ((thing (voxmacs-scopes--language-thing scope l))) (cons l thing)))
+                          (voxmacs-scopes--languages))))
+    (if things
+        (lambda (n) (if-let* ((thing (alist-get (treesit-node-language n) things)))
+                        (treesit-node-match-p n thing t)
+                      (and shipped (funcall shipped n))))
+      shipped)))
+
+(defun voxmacs-scopes--shipped-predicate (scope)
   (pcase scope
     ("funk" (let* ((re (if (consp treesit-defun-type-regexp) (car treesit-defun-type-regexp)
                          treesit-defun-type-regexp))
-                   (defun-p (cond (re (lambda (n) (string-match-p re (treesit-node-type n))))
-                                  ((and (fboundp 'treesit-thing-defined-p)
-                                        (treesit-thing-defined-p 'defun (treesit-node-language (treesit-buffer-root-node))))
-                                   (lambda (n) (treesit-node-match-p n 'defun t))))))
-              (when defun-p
-                (lambda (n) (and (funcall defun-p n) (not (voxmacs-scopes--is "class" n)))))))
+                   (thing (or re (and (treesit-thing-defined-p 'defun (treesit-node-language (treesit-buffer-root-node)))
+                                      'defun)))
+                   (class (voxmacs-scopes--shipped-predicate "class")))
+              (when thing
+                (lambda (n) (and (treesit-node-match-p n thing t) (not (funcall class n)))))))
     ((or "arg" "item")
      (let ((parents (if (equal scope "arg") voxmacs-scopes--argument-parents voxmacs-scopes--collection-types)))
        (lambda (n) (when-let* ((parent (treesit-node-parent n)))
@@ -459,15 +510,19 @@ body, then each clause, not counting nested conditionals."
                           (not (string-match-p "comment" (treesit-node-type n)))
                           (string-match-p parents (treesit-node-type parent)))))))
     ((or "funk name" "class name" "invoke" "params")
-     (lambda (n) (when-let* ((parent (treesit-node-parent n)) (part (voxmacs-scopes--part scope parent)))
-                   (treesit-node-eq part n))))
+     (let ((part (voxmacs-scopes--part-finder scope)))
+       (lambda (n) (when-let* ((parent (treesit-node-parent n)) (found (funcall part parent)))
+                     (treesit-node-eq found n)))))
     ("branch" (lambda (n) (string-match-p voxmacs-scopes--branching-types (treesit-node-type n))))
     ((guard (assoc scope voxmacs-scopes--fields))
      (let ((fields (cdr (assoc scope voxmacs-scopes--fields))))
        (lambda (n) (member (treesit-node-field-name n) fields))))
     ((guard (assoc scope voxmacs-scopes--node-types))
-     (let ((re (cdr (assoc scope voxmacs-scopes--node-types))))
-       (lambda (n) (string-match-p re (treesit-node-type n)))))))
+     (let* ((re (cdr (assoc scope voxmacs-scopes--node-types)))
+            (thing (alist-get scope voxmacs-scopes--things nil nil #'equal))
+            (by-language (mapcar (lambda (l) (cons l (if (and thing (treesit-thing-defined-p thing l)) thing re)))
+                                 (voxmacs-scopes--languages))))
+       (lambda (n) (treesit-node-match-p n (alist-get (treesit-node-language n) by-language re) t))))))
 
 (defun voxmacs-scopes--node-region (node)
   (cons (treesit-node-start node) (treesit-node-end node)))
@@ -530,16 +585,6 @@ such as the name of the assignment or definition there."
 
 ;;;; Containing instances
 
-(defun voxmacs-scopes--at (scope pos)
-  "Instance of a position-based SCOPE at POS."
-  (pcase scope
-    ("char" (voxmacs-scopes--char pos))
-    ("sub" (voxmacs-scopes--sub pos))
-    ("token" (voxmacs-scopes--token pos))
-    ("sentence" (voxmacs-scopes--sentence pos))
-    ("paint" (voxmacs-scopes--paint pos))
-    ("link" (voxmacs-scopes--link pos))))
-
 (defun voxmacs-scopes--code-scope-p (scope)
   (or (equal scope "string") (member scope (cdr (assoc "codescope" (voxmacs-grammar-slots))))))
 
@@ -565,7 +610,8 @@ its own mode, with the result moved back to this buffer's positions."
 
 (defun voxmacs-scopes-containing (scope beg end)
   "Region of the instance of SCOPE containing BEG to END, or nil."
-  (voxmacs-scopes--embedded scope beg end (lambda (b e) (voxmacs-scopes--containing-1 scope b e))))
+  (let ((fn (or (voxmacs-scopes--prop scope :containing) (user-error "No scope \"%s\"" scope))))
+    (voxmacs-scopes--embedded scope beg end (lambda (b e) (funcall fn scope b e)))))
 
 (defvar voxmacs-scopes-glyph nil
   "The character the glyph scope matches.")
@@ -582,51 +628,6 @@ its own mode, with the result moved back to this buffer's positions."
           (when-let* ((at (if (and after before) (if (< (- after beg) (- beg before)) after before)
                             (or after before))))
             (cons at (1+ at))))))))
-
-(defun voxmacs-scopes--containing-1 (scope beg end)
-  (pcase scope
-    ("file" (cons (point-min) (point-max)))
-    ("glyph" (voxmacs-scopes--glyph beg))
-    ("left paint" (save-excursion (goto-char beg) (skip-chars-backward "^ \t\n") (cons (point) end)))
-    ("right paint" (save-excursion (goto-char end) (skip-chars-forward "^ \t\n") (cons beg (point))))
-    ((guard (member scope voxmacs-markup-scopes)) (voxmacs-markup-containing scope beg end))
-    ("line" (voxmacs-scopes--cursorfree #'cursorfree-line (cons beg end)))
-    ("full line" (voxmacs-scopes--full-line beg end))
-    ("short block" (voxmacs-scopes--bounded "block" beg end))
-    ("short paint" (voxmacs-scopes--bounded "paint" beg end))
-    ("instance" (if (< beg end) (cons beg end) (voxmacs-scopes--token beg)))
-    ("block" (voxmacs-scopes--cursorfree #'cursorfree-block (cons beg end)))
-    ((or "char" "sub") (voxmacs-scopes--at scope beg))
-    ((or "token" "sentence" "paint" "link")
-     (when-let* ((a (voxmacs-scopes--at scope beg)))
-       (if (<= end (cdr a)) a
-         (when-let* ((b (voxmacs-scopes--at scope (max beg (1- end)))))
-           (cons (min (car a) (car b)) (max (cdr a) (cdr b)))))))
-    ((guard (and (voxmacs-scopes-delimited-p scope) (not (equal scope "string"))))
-     (voxmacs-scopes--pair scope beg end))
-    ((and "funk" (guard (voxmacs-scopes--treesit-p)))
-     (save-excursion (goto-char beg)
-                     (when-let* ((node (treesit-defun-at-point))) (voxmacs-scopes--node-region node))))
-    ((and (or "funk name" "class name" "invoke" "params") (guard (voxmacs-scopes--treesit-p)))
-     (voxmacs-scopes--part-containing scope beg end))
-    ((and "branch" (guard (voxmacs-scopes--treesit-p)))
-     (voxmacs-scopes--branch-containing beg end))
-    ((and (guard (assoc scope voxmacs-scopes--fields)) (guard (voxmacs-scopes--treesit-p)))
-     (voxmacs-scopes--field-containing scope beg end))
-    ((guard (voxmacs-scopes--treesit-p))
-     (voxmacs-scopes--treesit-containing scope beg end))
-    ("funk" (voxmacs-scopes--defun beg))
-    ("identifier" (save-excursion (goto-char beg) (bounds-of-thing-at-point 'symbol)))
-    ("arg" (save-excursion (goto-char beg) (bounds-of-thing-at-point 'sexp)))
-    ("statement" (voxmacs-scopes--cursorfree #'cursorfree-line (cons beg end)))
-    ("string" (or (voxmacs-scopes--syntax-string beg)
-                  (voxmacs-scopes--pair "quad" beg end) (voxmacs-scopes--pair "twin" beg end)
-                  (voxmacs-scopes--pair "skis" beg end)))
-    ("comment" (voxmacs-scopes--syntax-comment beg))
-    ("call" (voxmacs-scopes--pair "round" beg end))
-    ("list" (voxmacs-scopes--pair "box" beg end))
-    ("map" (voxmacs-scopes--pair "curly" beg end))
-    (_ (user-error "\"%s\" needs a tree-sitter parser here" scope))))
 
 (defun voxmacs-scopes-apply (scope target)
   "The instance of SCOPE containing TARGET.
@@ -655,7 +656,7 @@ Signal `user-error' when there is none."
   (let (out (n 0) (last beg))
     (save-excursion
       (goto-char beg)
-      (while (and (progn (skip-chars-forward (pcase scope ("arg" ", \t\n") ("char" "\n") (_ " \t\n")) end)
+      (while (and (progn (skip-chars-forward (or (voxmacs-scopes--prop scope :skip) " \t\n") end)
                          (< (point) end))
                   (< n voxmacs-scopes--instance-limit))
         (let ((r (voxmacs-scopes-containing scope (point) (point))))
@@ -665,112 +666,19 @@ Signal `user-error' when there is none."
           (goto-char (max (if r (cdr r) 0) (1+ (point)))))))
     (nreverse out)))
 
+(defun voxmacs-scopes--steps (scope region)
+  (voxmacs-scopes--walk scope (car region) (cdr region)))
+
 (defun voxmacs-scopes--instances (scope region)
   "Regions of the instances of SCOPE inside REGION, in order."
-  (voxmacs-scopes--embedded scope (car region) (cdr region)
-                            (lambda (b e) (voxmacs-scopes--instances-1 scope (cons b e)))))
-
-(defun voxmacs-scopes--instances-1 (scope region)
-  (pcase-let ((`(,beg . ,end) region))
-    (cond
-     ((equal scope "file") (list (cons (point-min) (point-max))))
-     ((equal scope "glyph")
-      (let (out (re (regexp-quote (string voxmacs-scopes-glyph))))
-        (save-excursion
-          (goto-char beg)
-          (while (and (re-search-forward re end t) (< (length out) voxmacs-scopes--instance-limit))
-            (push (cons (match-beginning 0) (match-end 0)) out)))
-        (nreverse out)))
-     ((member scope voxmacs-markup-scopes) (voxmacs-markup-instances scope region))
-     ((and (equal scope "branch") (voxmacs-scopes--treesit-p))
-      (seq-filter (lambda (b) (and (>= (car b) beg) (<= (cdr b) end)))
-                  (mapcan (lambda (r) (voxmacs-scopes--branches (treesit-node-on (car r) (cdr r))))
-                          (voxmacs-scopes--nodes region (voxmacs-scopes--node-predicate "branch")))))
-     ((voxmacs-scopes-line-p scope)
-      (let (out (more t))
-        (save-excursion
-          (goto-char beg)
-          (while (and more (<= (point) end) (< (length out) voxmacs-scopes--instance-limit))
-            (let* ((at (save-excursion (skip-chars-forward " \t" (line-end-position)) (point)))
-                   (r (voxmacs-scopes-containing scope at at)))
-              (when (and (>= (car r) beg) (<= (cdr r) end)) (push r out)))
-            (setq more (and (zerop (forward-line 1)) (not (eobp))))))
-        (nreverse out)))
-     ((and (voxmacs-scopes-delimited-p scope) (not (equal scope "string")))
-      (voxmacs-scopes--pair-instances scope beg end))
-     ((and (voxmacs-scopes--treesit-p) (voxmacs-scopes--node-predicate scope))
-      (voxmacs-scopes--nodes region (voxmacs-scopes--node-predicate scope)))
-     ((equal scope "funk")
-      (let (out)
-        (save-excursion
-          (goto-char end)
-          (while (and (beginning-of-defun) (>= (point) beg))
-            (when-let* ((f (voxmacs-scopes--defun (point))))
-              (when (<= (cdr f) end) (push f out)))))
-        out))
-     ((equal scope "string")
-      (seq-sort-by #'car #'<
-                   (mapcan (lambda (k) (voxmacs-scopes--pair-instances k beg end)) '("quad" "twin" "skis"))))
-     ((equal scope "comment")
-      (let (out)
-        (save-excursion
-          (goto-char beg)
-          (while (comment-search-forward end t)
-            (when-let* ((c (voxmacs-scopes--syntax-comment (point))))
-              (push c out)
-              (goto-char (max (cdr c) (1+ (point)))))))
-        (nreverse out)))
-     (t (voxmacs-scopes--walk scope beg end)))))
+  (let ((fn (or (voxmacs-scopes--prop scope :instances) #'voxmacs-scopes--steps)))
+    (voxmacs-scopes--embedded scope (car region) (cdr region)
+                              (lambda (b e) (funcall fn scope (cons b e))))))
 
 (defun voxmacs-scopes--iteration (scope pos)
   "Region where \"every\" or an ordinal looks for SCOPE around POS."
-  (voxmacs-scopes--embedded scope pos pos (lambda (p _) (voxmacs-scopes--iteration-1 scope p))))
-
-(defun voxmacs-scopes--iteration-1 (scope pos)
-  (let ((within (lambda (s) (or (ignore-errors (voxmacs-scopes-containing s pos pos))
-                                (cons (point-min) (point-max))))))
-    (pcase scope
-      ((or "char" "sub") (or (voxmacs-scopes--token pos) (cons pos pos)))
-      ((guard (member scope voxmacs-markup-scopes)) (voxmacs-markup-iteration scope pos))
-      ((or "token" "link" "paint" "short paint" "left paint" "right paint") (voxmacs-scopes--cursorfree #'cursorfree-line (cons pos pos)))
-      ((or "line" "full line" "sentence" "glyph") (voxmacs-scopes--cursorfree #'cursorfree-block (cons pos pos)))
-      ("arg"
-       (or (if (voxmacs-scopes--treesit-p)
-               (when-let* ((node (treesit-parent-until
-                                  (treesit-node-at pos)
-                                  (lambda (n) (string-match-p voxmacs-scopes--argument-parents
-                                                              (treesit-node-type n)))
-                                  t)))
-                 (voxmacs-scopes--node-region node))
-             (when-let* ((open (nth 1 (syntax-ppss pos))))
-               (cons (1+ open) (1- (scan-lists open 1 0)))))
-           (user-error "No argument list there")))
-      ("item"
-       (or (when (voxmacs-scopes--treesit-p)
-             (when-let* ((node (treesit-parent-until
-                                (treesit-node-at pos)
-                                (lambda (n) (string-match-p voxmacs-scopes--collection-types
-                                                            (treesit-node-type n)))
-                                t)))
-               (voxmacs-scopes--node-region node)))
-           (user-error "No list or map there")))
-      ((and "statement" (guard (voxmacs-scopes--treesit-p)))
-       (if-let* ((statement (treesit-parent-until (treesit-node-at pos)
-                                                  (voxmacs-scopes--node-predicate "statement") t))
-                 (parent (treesit-node-parent statement)))
-           (voxmacs-scopes--node-region parent)
-         (cons (point-min) (point-max))))
-      ("statement" (voxmacs-scopes--cursorfree #'cursorfree-block (cons pos pos)))
-      ((or "key" "value") (funcall within "map"))
-      ((and "branch" (guard (voxmacs-scopes--treesit-p)))
-       (if-let* ((node (treesit-parent-until (treesit-node-at pos) (voxmacs-scopes--node-predicate "branch") t)))
-           (voxmacs-scopes--node-region node)
-         (cons (point-min) (point-max))))
-      ((or "name" "type" "condition" "call" "lambda" "list" "map" "identifier" "invoke" "params" "if state" "regex"
-           "unit" "selector" "attribute")
-       (if (ignore-errors (voxmacs-scopes-containing "funk" pos pos)) (funcall within "funk")
-         (cons (point-min) (point-max))))
-      (_ (cons (point-min) (point-max))))))
+  (let ((fn (or (voxmacs-scopes--prop scope :iteration) #'voxmacs-scopes--whole)))
+    (voxmacs-scopes--embedded scope pos pos (lambda (p _) (funcall fn scope p)))))
 
 (defvar voxmacs-scopes-instance-reference nil
   "Marker pairs (BEG . END) that \"place <target>\" named.  The next
@@ -876,29 +784,316 @@ EVERY."
 ;;;; Removal
 
 (defun voxmacs-scopes-removal (scope region)
-  "REGION, markers (START . END), widened to what deleting SCOPE removes.
-An argument or item takes one neighboring comma with it: the one
-before, or for a first one the one after.  A blank line goes whole."
-  (cond
-   ((and (voxmacs-scopes-line-p scope)
-         (with-current-buffer (marker-buffer (car region))
-           (string-blank-p (buffer-substring (car region) (cdr region)))))
-    (with-current-buffer (marker-buffer (car region))
-      (save-excursion
-        (goto-char (car region))
-        (cons (copy-marker (line-beginning-position)) (copy-marker (min (point-max) (1+ (line-end-position))))))))
-   ((not (member scope '("arg" "item")))
-    region)
-   (t
-    (with-current-buffer (marker-buffer (car region))
-      (save-excursion
-        (goto-char (car region))
-        (if (looking-back "[ \t]*,[ \t]*" (line-beginning-position))
-            (cons (copy-marker (match-beginning 0)) (cdr region))
-          (goto-char (cdr region))
-          (if (looking-at "[ \t]*,[ \t]*")
-              (cons (car region) (copy-marker (match-end 0)))
-            region)))))))
+  "REGION, markers (START . END), widened to what deleting SCOPE removes."
+  (if-let* ((fn (voxmacs-scopes--prop scope :removal)))
+      (with-current-buffer (marker-buffer (car region))
+        (save-excursion (funcall fn scope region)))
+    region))
+
+(defun voxmacs-scopes--blank-line-removal (_ region)
+  "A blank line goes whole."
+  (if (string-blank-p (buffer-substring (car region) (cdr region)))
+      (progn (goto-char (car region))
+             (cons (copy-marker (line-beginning-position)) (copy-marker (min (point-max) (1+ (line-end-position))))))
+    region))
+
+(defun voxmacs-scopes--comma-removal (_ region)
+  "One neighboring comma goes too: the one before, or for a first one the
+one after."
+  (goto-char (car region))
+  (if (looking-back "[ \t]*,[ \t]*" (line-beginning-position))
+      (cons (copy-marker (match-beginning 0)) (cdr region))
+    (goto-char (cdr region))
+    (if (looking-at "[ \t]*,[ \t]*")
+        (cons (car region) (copy-marker (match-end 0)))
+      region)))
+
+;;;; Building scopes
+
+(defun voxmacs-scopes--whole (&rest _)
+  (cons (point-min) (point-max)))
+
+(defun voxmacs-scopes--at-start (at)
+  "A :containing function: AT, called with a position, at the start."
+  (lambda (_ beg _) (funcall at beg)))
+
+(defun voxmacs-scopes--spanning (at)
+  "A :containing function: the instances AT finds at both ends, joined."
+  (lambda (_ beg end)
+    (when-let* ((a (funcall at beg)))
+      (if (<= end (cdr a)) a
+        (when-let* ((b (funcall at (max beg (1- end)))))
+          (cons (min (car a) (car b)) (max (cdr a) (cdr b))))))))
+
+(defun voxmacs-scopes--widened (fn)
+  "A :containing or :iteration function: the region widened by
+cursorfree's FN, such as `cursorfree-line'."
+  (lambda (_ beg &optional end) (voxmacs-scopes--cursorfree fn (cons beg (or end beg)))))
+
+(defun voxmacs-scopes--within (outer)
+  "An :iteration function: the OUTER scope around the position, else the
+buffer."
+  (lambda (_ pos) (or (ignore-errors (voxmacs-scopes-containing outer pos pos))
+                      (voxmacs-scopes--whole))))
+
+(defun voxmacs-scopes--parsed (with &optional without)
+  "A scope function calling WITH where a parser for code runs, else
+WITHOUT, or refusing when there is none."
+  (lambda (scope &rest args)
+    (cond ((voxmacs-scopes--treesit-p) (apply with scope args))
+          (without (apply without scope args))
+          (t (user-error "\"%s\" needs a tree-sitter parser here" scope)))))
+
+(defun voxmacs-scopes--configured (configured shipped)
+  "A scope function calling CONFIGURED where a `voxmacs-scopes-node-types'
+entry for the scope applies, else SHIPPED."
+  (lambda (scope &rest args)
+    (apply (if (voxmacs-scopes--configured-p scope) configured shipped) scope args)))
+
+(defun voxmacs-scopes--holder-iteration (scope pos)
+  "The nearest node around POS with a child that is SCOPE, else the buffer."
+  (let ((pred (voxmacs-scopes--node-predicate scope))
+        (node (treesit-node-at pos)))
+    (while (and node (not (seq-some pred (treesit-node-children node t))))
+      (setq node (treesit-node-parent node)))
+    (if node (voxmacs-scopes--node-region node) (voxmacs-scopes--whole))))
+
+(defun voxmacs-scopes--node-instances (scope region)
+  (if-let* ((pred (voxmacs-scopes--node-predicate scope)))
+      (voxmacs-scopes--nodes region pred)
+    (voxmacs-scopes--steps scope region)))
+
+;;;; Prose scope definitions
+
+(voxmacs-define-scope "file" :containing #'voxmacs-scopes--whole
+                      :instances (lambda (&rest _) (list (voxmacs-scopes--whole))) :separation 'line)
+
+(voxmacs-define-scope "glyph"
+  :containing (voxmacs-scopes--at-start #'voxmacs-scopes--glyph)
+  :instances (lambda (_ region)
+               (let (out (re (regexp-quote (string voxmacs-scopes-glyph))))
+                 (save-excursion
+                   (goto-char (car region))
+                   (while (and (re-search-forward re (cdr region) t) (< (length out) voxmacs-scopes--instance-limit))
+                     (push (cons (match-beginning 0) (match-end 0)) out)))
+                 (nreverse out)))
+  :iteration (voxmacs-scopes--widened #'cursorfree-block))
+
+(defun voxmacs-scopes--line-instances (scope region)
+  (pcase-let ((`(,beg . ,end) region) (out nil) (more t))
+    (save-excursion
+      (goto-char beg)
+      (while (and more (<= (point) end) (< (length out) voxmacs-scopes--instance-limit))
+        (let* ((at (save-excursion (skip-chars-forward " \t" (line-end-position)) (point)))
+               (r (voxmacs-scopes-containing scope at at)))
+          (when (and (>= (car r) beg) (<= (cdr r) end)) (push r out)))
+        (setq more (and (zerop (forward-line 1)) (not (eobp))))))
+    (nreverse out)))
+
+(voxmacs-define-scope "line" :containing (voxmacs-scopes--widened #'cursorfree-line)
+                      :instances #'voxmacs-scopes--line-instances
+                      :iteration (voxmacs-scopes--widened #'cursorfree-block)
+                      :removal #'voxmacs-scopes--blank-line-removal :separation 'line)
+
+(voxmacs-define-scope "full line" :containing (lambda (_ beg end) (voxmacs-scopes--full-line beg end))
+                      :instances #'voxmacs-scopes--line-instances
+                      :iteration (voxmacs-scopes--widened #'cursorfree-block)
+                      :removal #'voxmacs-scopes--blank-line-removal :separation 'line)
+
+(voxmacs-define-scope "block" :containing (voxmacs-scopes--widened #'cursorfree-block) :separation 'paragraph)
+
+(voxmacs-define-scope "short block" :containing (lambda (_ beg end) (voxmacs-scopes--bounded "block" beg end))
+                      :separation 'paragraph)
+
+(defun voxmacs-scopes--token-iteration (_ pos)
+  (or (voxmacs-scopes--token pos) (cons pos pos)))
+
+(voxmacs-define-scope "char" :containing (voxmacs-scopes--at-start #'voxmacs-scopes--char)
+                      :iteration #'voxmacs-scopes--token-iteration :skip "\n" :separation 'none)
+
+(voxmacs-define-scope "sub" :containing (voxmacs-scopes--at-start #'voxmacs-scopes--sub)
+                      :iteration #'voxmacs-scopes--token-iteration :separation 'none)
+
+(voxmacs-define-scope "token" :containing (voxmacs-scopes--spanning #'voxmacs-scopes--token)
+                      :iteration (voxmacs-scopes--widened #'cursorfree-line))
+
+(voxmacs-define-scope "sentence" :containing (voxmacs-scopes--spanning #'voxmacs-scopes--sentence)
+                      :iteration (voxmacs-scopes--widened #'cursorfree-block))
+
+(voxmacs-define-scope "paint" :containing (voxmacs-scopes--spanning #'voxmacs-scopes--paint)
+                      :iteration (voxmacs-scopes--widened #'cursorfree-line))
+
+(voxmacs-define-scope "short paint" :containing (lambda (_ beg end) (voxmacs-scopes--bounded "paint" beg end))
+                      :iteration (voxmacs-scopes--widened #'cursorfree-line))
+
+(voxmacs-define-scope "left paint"
+  :containing (lambda (_ beg end) (save-excursion (goto-char beg) (skip-chars-backward "^ \t\n") (cons (point) end)))
+  :iteration (voxmacs-scopes--widened #'cursorfree-line))
+
+(voxmacs-define-scope "right paint"
+  :containing (lambda (_ beg end) (save-excursion (goto-char end) (skip-chars-forward "^ \t\n") (cons beg (point))))
+  :iteration (voxmacs-scopes--widened #'cursorfree-line))
+
+(voxmacs-define-scope "link" :containing (voxmacs-scopes--spanning (voxmacs-scopes--thing 'url))
+                      :iteration (voxmacs-scopes--widened #'cursorfree-line))
+
+(voxmacs-define-scope "instance"
+  :containing (lambda (_ beg end) (if (< beg end) (cons beg end) (voxmacs-scopes--token beg))))
+
+(voxmacs-define-scope (cons "pair" (mapcar #'car (append voxmacs-scopes--delimiters voxmacs-scopes--escaped-delimiters)))
+  :containing #'voxmacs-scopes--pair
+  :instances (lambda (scope region) (voxmacs-scopes--pair-instances scope (car region) (cdr region))))
+
+;;;; Code scope definitions
+
+(defun voxmacs-scopes--quote-instances (_ region)
+  (seq-sort-by #'car #'<
+               (mapcan (lambda (k) (voxmacs-scopes--pair-instances k (car region) (cdr region))) '("quad" "twin" "skis"))))
+
+(voxmacs-define-scope "string"
+  :containing (voxmacs-scopes--parsed #'voxmacs-scopes--treesit-containing
+                                      (lambda (_ beg end)
+                                        (or (voxmacs-scopes--syntax-string beg)
+                                            (voxmacs-scopes--pair "quad" beg end) (voxmacs-scopes--pair "twin" beg end)
+                                            (voxmacs-scopes--pair "skis" beg end))))
+  :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances #'voxmacs-scopes--quote-instances))
+
+(defun voxmacs-scopes--defun-node (_ beg _)
+  (save-excursion (goto-char beg)
+                  (when-let* ((node (treesit-defun-at-point))) (voxmacs-scopes--node-region node))))
+
+(defun voxmacs-scopes--defun-instances (_ region)
+  (let (out)
+    (save-excursion
+      (goto-char (cdr region))
+      (while (and (beginning-of-defun) (>= (point) (car region)))
+        (when-let* ((f (voxmacs-scopes--defun (point))))
+          (when (<= (cdr f) (cdr region)) (push f out)))))
+    out))
+
+(voxmacs-define-scope "funk"
+  :containing (voxmacs-scopes--parsed (voxmacs-scopes--configured #'voxmacs-scopes--treesit-containing
+                                                                  #'voxmacs-scopes--defun-node)
+                                      (voxmacs-scopes--at-start #'voxmacs-scopes--defun))
+  :instances (voxmacs-scopes--parsed (lambda (scope region)
+                                       (if-let* ((pred (voxmacs-scopes--node-predicate scope)))
+                                           (voxmacs-scopes--nodes region pred)
+                                         (voxmacs-scopes--defun-instances scope region)))
+                                     #'voxmacs-scopes--defun-instances)
+  :separation 'paragraph)
+
+(voxmacs-define-scope "class"
+  :containing (voxmacs-scopes--parsed #'voxmacs-scopes--treesit-containing)
+  :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances)
+  :separation 'paragraph)
+
+(dolist (scope '("funk name" "class name" "invoke" "params"))
+  (voxmacs-define-scope scope
+    :containing (voxmacs-scopes--parsed (voxmacs-scopes--configured #'voxmacs-scopes--treesit-containing
+                                                                    #'voxmacs-scopes--part-containing))
+    :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances)
+    :iteration (voxmacs-scopes--within "funk")
+    :separation (when (equal scope "params") 'none)))
+
+(dolist (scope '("key" "value" "name" "condition"))
+  (voxmacs-define-scope scope
+    :containing (voxmacs-scopes--parsed (voxmacs-scopes--configured #'voxmacs-scopes--treesit-containing
+                                                                    #'voxmacs-scopes--field-containing))
+    :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances)
+    :iteration (voxmacs-scopes--within (if (member scope '("key" "value")) "map" "funk"))))
+
+(defun voxmacs-scopes--branch-instances (_ region)
+  (seq-filter (lambda (b) (and (>= (car b) (car region)) (<= (cdr b) (cdr region))))
+              (mapcan (lambda (r) (voxmacs-scopes--branches (treesit-node-on (car r) (cdr r))))
+                      (voxmacs-scopes--nodes region (voxmacs-scopes--node-predicate "branch")))))
+
+(defun voxmacs-scopes--node-iteration (&optional parent)
+  "An :iteration function: the scope's node around the position, or with
+PARENT its parent, else the buffer."
+  (lambda (scope pos)
+    (if-let* ((node (treesit-parent-until (treesit-node-at pos) (voxmacs-scopes--node-predicate scope) t))
+              (node (if parent (treesit-node-parent node) node)))
+        (voxmacs-scopes--node-region node)
+      (voxmacs-scopes--whole))))
+
+(voxmacs-define-scope "branch"
+  :containing (voxmacs-scopes--parsed (voxmacs-scopes--configured #'voxmacs-scopes--treesit-containing
+                                                                  (lambda (_ beg end) (voxmacs-scopes--branch-containing beg end))))
+  :instances (voxmacs-scopes--parsed (voxmacs-scopes--configured #'voxmacs-scopes--node-instances
+                                                                 #'voxmacs-scopes--branch-instances))
+  :iteration (voxmacs-scopes--parsed (voxmacs-scopes--node-iteration) #'voxmacs-scopes--whole)
+  :separation 'line)
+
+(voxmacs-define-scope "statement"
+  :containing (voxmacs-scopes--parsed #'voxmacs-scopes--treesit-containing (voxmacs-scopes--widened #'cursorfree-line))
+  :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances #'voxmacs-scopes--steps)
+  :iteration (voxmacs-scopes--parsed (voxmacs-scopes--node-iteration t) (voxmacs-scopes--widened #'cursorfree-block))
+  :separation 'line)
+
+(defun voxmacs-scopes--comment-instances (_ region)
+  (let (out)
+    (save-excursion
+      (goto-char (car region))
+      (while (comment-search-forward (cdr region) t)
+        (when-let* ((c (voxmacs-scopes--syntax-comment (point))))
+          (push c out)
+          (goto-char (max (cdr c) (1+ (point)))))))
+    (nreverse out)))
+
+(voxmacs-define-scope "comment"
+  :containing (voxmacs-scopes--parsed #'voxmacs-scopes--treesit-containing
+                                      (voxmacs-scopes--at-start #'voxmacs-scopes--syntax-comment))
+  :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances #'voxmacs-scopes--comment-instances))
+
+(defun voxmacs-scopes--list-iteration (types none)
+  "An :iteration function: the nearest node of TYPES, a regexp, around
+the position, refusing with NONE without one."
+  (lambda (_ pos)
+    (or (when-let* ((node (treesit-parent-until (treesit-node-at pos)
+                                                (lambda (n) (string-match-p types (treesit-node-type n)))
+                                                t)))
+          (voxmacs-scopes--node-region node))
+        (user-error none))))
+
+(voxmacs-define-scope "arg"
+  :containing (voxmacs-scopes--parsed #'voxmacs-scopes--treesit-containing
+                                      (voxmacs-scopes--at-start (voxmacs-scopes--thing 'sexp)))
+  :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances #'voxmacs-scopes--steps)
+  :iteration (voxmacs-scopes--parsed (voxmacs-scopes--configured
+                                      #'voxmacs-scopes--holder-iteration
+                                      (voxmacs-scopes--list-iteration voxmacs-scopes--argument-parents "No argument list there"))
+                                     (lambda (_ pos)
+                                       (if-let* ((open (nth 1 (syntax-ppss pos))))
+                                           (cons (1+ open) (1- (scan-lists open 1 0)))
+                                         (user-error "No argument list there"))))
+  :removal #'voxmacs-scopes--comma-removal :skip ", \t\n" :separation 'list)
+
+(voxmacs-define-scope "item"
+  :containing (voxmacs-scopes--parsed #'voxmacs-scopes--treesit-containing)
+  :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances)
+  :iteration (voxmacs-scopes--parsed (voxmacs-scopes--configured
+                                      #'voxmacs-scopes--holder-iteration
+                                      (voxmacs-scopes--list-iteration voxmacs-scopes--collection-types "No list or map there")))
+  :removal #'voxmacs-scopes--comma-removal :separation 'list)
+
+(pcase-dolist (`(,scope . ,without)
+               `(("call" . ,(lambda (_ beg end) (voxmacs-scopes--pair "round" beg end)))
+                 ("list" . ,(lambda (_ beg end) (voxmacs-scopes--pair "box" beg end)))
+                 ("map" . ,(lambda (_ beg end) (voxmacs-scopes--pair "curly" beg end)))
+                 ("identifier" . ,(voxmacs-scopes--at-start (voxmacs-scopes--thing 'symbol)))
+                 ("lambda") ("type") ("if state") ("regex") ("unit") ("selector") ("attribute")))
+  (voxmacs-define-scope scope
+    :containing (voxmacs-scopes--parsed #'voxmacs-scopes--treesit-containing without)
+    :instances (voxmacs-scopes--parsed #'voxmacs-scopes--node-instances (and without #'voxmacs-scopes--steps))
+    :iteration (voxmacs-scopes--within "funk")
+    :separation (when (equal scope "if state") 'line)))
+;;;; Markup scope definitions
+
+(dolist (group `((,voxmacs-markup-latex-levels paragraph) (("code cell") paragraph)
+                  (("element" "environment") line) (("tags" "start tag" "end tag") none) (("command"))))
+  (voxmacs-define-scope (car group)
+    :containing #'voxmacs-markup-containing :instances #'voxmacs-markup-instances
+    :iteration #'voxmacs-markup-iteration :separation (cadr group)))
 
 (provide 'voxmacs-scopes)
 ;;; voxmacs-scopes.el ends here

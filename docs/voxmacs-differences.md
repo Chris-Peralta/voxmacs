@@ -124,3 +124,8 @@ are `voxmacs-custom-actions`, not actions_custom.csv, and custom
 commands `voxmacs-custom-commands`, not .talon files; both call Emacs
 commands. [example-config.el](example-config.el) shows them beside the
 hat settings.
+
+Code scopes come from one table of tree-sitter node types for every
+language, and from the language's own `treesit-thing-settings` (defun,
+comment, string), not from per-language query files. A language's nodes
+for a scope are added with `voxmacs-scopes-node-types`.

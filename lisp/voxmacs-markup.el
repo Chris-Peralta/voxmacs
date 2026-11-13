@@ -16,15 +16,10 @@
 (require 'outline)
 (require 'voxmacs-languages)
 
-(defconst voxmacs-markup--latex-levels
+(defconst voxmacs-markup-latex-levels
   '("part" "chapter" "section" "sub section" "sub sub section" "paragraph" "sub paragraph")
   "Scopes of the LaTeX sectioning commands, outermost first: each is its
 command's name, spelled as the recognizer writes it.")
-
-(defconst voxmacs-markup-scopes
-  (append voxmacs-markup--latex-levels
-          '("environment" "command" "element" "tags" "start tag" "end tag" "code cell"))
-  "Scopes this file finds.")
 
 (defconst voxmacs-markup--scan-limit 100000
   "Characters scanned around a target for tags and environments.")
@@ -62,12 +57,12 @@ command's name, spelled as the recognizer writes it.")
       (cond
        ((voxmacs-markup--latex-p)
         (while (re-search-forward
-                (concat "^[ \t]*\\(\\\\\\(" (regexp-opt (mapcar #'voxmacs-markup--command-name voxmacs-markup--latex-levels))
+                (concat "^[ \t]*\\(\\\\\\(" (regexp-opt (mapcar #'voxmacs-markup--command-name voxmacs-markup-latex-levels))
                         "\\)\\*?[[{]\\|\\\\end{document}\\)")
                 nil t)
           (let ((kind (seq-find (lambda (l) (equal (voxmacs-markup--command-name l) (match-string 2)))
-                                voxmacs-markup--latex-levels)))
-            (push (list (match-beginning 1) (if kind (seq-position voxmacs-markup--latex-levels kind) -1) kind) out))))
+                                voxmacs-markup-latex-levels)))
+            (push (list (match-beginning 1) (if kind (seq-position voxmacs-markup-latex-levels kind) -1) kind) out))))
        ((or (derived-mode-p 'org-mode) (voxmacs-languages--markdown-p))
         (let ((re (if (derived-mode-p 'org-mode) "^\\(\\*+\\) " "^\\(#\\{1,6\\}\\)[ \t]")))
           (while (re-search-forward re nil t)
@@ -94,7 +89,7 @@ blank lines before it, which EXTENT keeps."
   "Inside the heading of the section around the KIND sections near POS."
   (let* ((all (voxmacs-markup--sections))
          (own (if (voxmacs-markup--latex-p)
-                  (seq-position voxmacs-markup--latex-levels kind)
+                  (seq-position voxmacs-markup-latex-levels kind)
                 (or (nth 2 (voxmacs-markup--smallest-section all pos pos)) 1)))
          (parent (voxmacs-markup--smallest-section (seq-filter (lambda (s) (< (nth 2 s) own)) all) pos pos)))
     (if parent
@@ -235,7 +230,7 @@ next one."
 (defun voxmacs-markup-containing (scope beg end)
   "Region of the SCOPE around BEG to END, or nil."
   (pcase scope
-    ((guard (member scope voxmacs-markup--latex-levels))
+    ((guard (member scope voxmacs-markup-latex-levels))
      (when-let* ((kind (voxmacs-markup--section-kind scope))
                  (section (voxmacs-markup--smallest-section (voxmacs-markup--sections kind) beg end)))
        (cons (car section) (nth 1 section))))
@@ -247,7 +242,7 @@ next one."
 (defun voxmacs-markup-instances (scope region)
   "Regions of the outermost SCOPEs in REGION, in order."
   (pcase scope
-    ((guard (member scope voxmacs-markup--latex-levels))
+    ((guard (member scope voxmacs-markup-latex-levels))
      (when-let* ((kind (voxmacs-markup--section-kind scope)))
        (voxmacs-markup--outermost (mapcar (lambda (s) (cons (car s) (nth 1 s))) (voxmacs-markup--sections kind))
                                   region)))
@@ -261,7 +256,7 @@ next one."
 (defun voxmacs-markup-iteration (scope pos)
   "Region where \"every\" or an ordinal looks for SCOPE around POS."
   (pcase scope
-    ((guard (member scope voxmacs-markup--latex-levels)) (voxmacs-markup--section-iteration scope pos))
+    ((guard (member scope voxmacs-markup-latex-levels)) (voxmacs-markup--section-iteration scope pos))
     ((or "element" "tags" "start tag" "end tag" "environment")
      (let* ((kind (if (equal scope "environment") scope "element"))
             (own (voxmacs-markup--element-containing kind pos pos))

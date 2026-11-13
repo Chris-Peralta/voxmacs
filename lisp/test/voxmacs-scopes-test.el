@@ -114,6 +114,26 @@
     (voxmacs-test-from-timer "take every statement blue air")
     (should (equal (voxmacs-test-selections) '("x = a + 1" "return x")))))
 
+(ert-deftest voxmacs-scope-node-types-per-language ()
+  (voxmacs-test-with-python "@cache\ndef one(a):\n    return a\n" '(("blue" ?r (3 . 4)))
+    (let ((voxmacs-scopes-node-types '((python ("unit" . "\\`decorator\\'")))))
+      (voxmacs-test-from-timer "take every unit")
+      (should (equal (voxmacs-test-selections) '("@cache"))))
+    (let ((voxmacs-scopes-node-types '((python ("class" . defun)))))
+      (voxmacs-test-from-timer "take class blue ram")
+      (should (equal (voxmacs-test-selections) '("def one(a):\n    return a")))
+      (voxmacs-test-from-timer "take every funk")
+      (should (equal (voxmacs-test-selections) '("def one(a):\n    return a"))))))
+
+(ert-deftest voxmacs-scope-node-types-apply-to-take-and-every ()
+  (voxmacs-test-with-python "x = f(a, k=1, j=2)\n" '(("blue" ?f (1 . 4)) ("green" ?k (1 . 9)))
+    (let ((voxmacs-scopes-node-types '((python ("name" . "\\`call\\'")))))
+      (voxmacs-test-from-timer "take name blue fine")
+      (should (equal (voxmacs-test-selections) '("f(a, k=1, j=2)"))))
+    (let ((voxmacs-scopes-node-types '((python ("arg" . "\\`keyword_argument\\'")))))
+      (voxmacs-test-from-timer "take every arg green crunch")
+      (should (equal (voxmacs-test-selections) '("k=1" "j=2"))))))
+
 (ert-deftest voxmacs-every-funk-in-the-buffer ()
   (voxmacs-test-with-code voxmacs-test--elisp nil
     (transient-mark-mode 1)

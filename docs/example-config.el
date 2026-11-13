@@ -52,6 +52,11 @@
 (setopt voxmacs-custom-commands
         '(("git stage" vc-next-action)))
 
+;; Code scopes in a language the shipped node types miss: Nix's
+;; attribute sets are maps ("take map").
+(setopt voxmacs-scopes-node-types
+        '((nix ("map" . "\\`attrset_expression\\'"))))
+
 ;; The phrase that wakes voxmacs after "sleep now".
 (setopt voxmacs-wake-phrase "hey voxmacs")
 

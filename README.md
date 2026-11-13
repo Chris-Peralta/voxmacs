@@ -46,7 +46,8 @@ practice text.
   you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`.
 - Rename words, letters and commands with `voxmacs-spoken-forms`. Call
   any Emacs command at a target with `voxmacs-custom-actions`, or with
-  no target with `voxmacs-custom-commands`.
+  no target with `voxmacs-custom-commands`. Teach a code scope a
+  language's tree-sitter nodes with `voxmacs-scopes-node-types`.
   [docs/example-config.el](docs/example-config.el) shows them and the
   hat settings.
 - `voxmacs-run-command`: type a command instead of speaking it.
