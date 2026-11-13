@@ -13,6 +13,7 @@
 (require 'cursorfree-core)
 (require 'multiple-cursors)
 (require 'voxmacs-actions)
+(require 'voxmacs-commands)
 (require 'voxmacs-dictate)
 (require 'voxmacs-scopes)
 
@@ -482,6 +483,60 @@ it is on them.  Return markers around them."
     (goto-char (if (<= beg pt end) (+ start (- pt beg)) pt))
     (cons (copy-marker start) (copy-marker (+ start (- end beg)) t))))
 
+;;;; Emacs commands at a target
+
+(defun voxmacs--call-at (command sources &optional stay)
+  "From the command loop, select each of SOURCES in turn and call COMMAND
+interactively there; then put the cursor back, unless STAY."
+  (let ((regions (mapcar #'voxmacs--region sources)))
+    (voxmacs-commands-call
+     (lambda ()
+       (let ((window (selected-window))
+             (pt (point-marker))
+             (mk (and (mark t) (copy-marker (mark t))))
+             (active (region-active-p)))
+         (pcase-dolist (`(,beg . ,end) regions)
+           (voxmacs--focus (marker-buffer beg))
+           (goto-char beg)
+           (if (= beg end) (deactivate-mark) (push-mark end t t))
+           (call-interactively command))
+         (unless stay
+           (when (window-live-p window) (select-window window))
+           (with-current-buffer (marker-buffer pt)
+             (goto-char pt)
+             (when mk (set-marker (mark-marker) mk))
+             (if active (activate-mark) (deactivate-mark)))))))))
+
+(defvar voxmacs--custom-actions nil
+  "Names of the actions `voxmacs-custom-actions' made.")
+
+(defun voxmacs--set-custom-actions (entries)
+  (dolist (name voxmacs--custom-actions)
+    (setq voxmacs--actions (assoc-delete-all name voxmacs--actions)))
+  (setq voxmacs--custom-actions nil)
+  (pcase-dolist (`(,spoken ,command . ,options) entries)
+    (when (voxmacs--action spoken) (error "voxmacs: %S is already an action" spoken))
+    (voxmacs--register 'voxmacs--actions spoken
+                       (list :direct t
+                             :function (lambda (sources &rest _)
+                                         (voxmacs--call-at command sources (plist-get options :stay)))))
+    (push spoken voxmacs--custom-actions))
+  (voxmacs-grammar-set-runtime-slot "customaction" (mapcar #'car entries)))
+
+(defcustom voxmacs-custom-actions nil
+  "Actions that call an Emacs command at a target, as Cursorless's custom
+actions: entries (SPOKEN COMMAND . OPTIONS).  \"SPOKEN <target>\"
+selects the target, calls COMMAND interactively and puts the cursor
+back; the option :stay t leaves the cursor at the target.  SPOKEN must
+not already mean something.  For example, (\"push down\" xref-find-references)
+or (\"follow\" xref-find-definitions :stay t)."
+  :type '(alist :key-type (string :tag "Spoken")
+                :value-type (cons (function :tag "Command") (plist :tag "Options")))
+  :group 'voxmacs
+  :initialize #'custom-initialize-reset
+  :set (lambda (symbol value)
+         (set-default symbol value)
+         (voxmacs--set-custom-actions value)))
 
 (provide 'voxmacs-edits)
 ;;; voxmacs-edits.el ends here

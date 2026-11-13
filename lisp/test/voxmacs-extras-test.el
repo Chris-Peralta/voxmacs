@@ -24,14 +24,24 @@
 
 (ert-deftest voxmacs-voice-macros ()
   (voxmacs-test-at "x\n" "\n"
-    (let ((voxmacs--macros nil) (voxmacs--macro nil) (voxmacs--recording nil))
-      (voxmacs-test-from-timer "macro record" "number five" "spell air" "macro stop")
-      (should (equal (buffer-string) "x5a\n"))
-      (voxmacs-test-from-timer "macro play")
-      (should (equal (buffer-string) "x5a5a\n"))
-      (voxmacs-test-from-timer "macro save as twice over" "number one" "macro play twice over")
-      (should (equal (buffer-string) "x5a5a15a\n"))
-      (should-not (voxmacs-grammar-parse "macro play other" 'awake)))))
+    (let ((voxmacs--macros nil) (voxmacs--macro nil) (voxmacs--macro-recording nil)
+          (voxmacs-macros-file (make-temp-file "voxmacs-macros")))
+      (unwind-protect
+          (progn
+            (voxmacs-test-from-timer "macro record" "number five" "spell air" "macro stop")
+            (should (equal (buffer-string) "x5a\n"))
+            (voxmacs-test-from-timer "macro play")
+            (should (equal (buffer-string) "x5a5a\n"))
+            (voxmacs-test-from-timer "macro save as twice over" "number one" "macro play twice over")
+            (should (equal (buffer-string) "x5a5a15a\n"))
+            (should-not (voxmacs-grammar-parse "macro play other" 'awake))
+            (setq voxmacs--macros nil)
+            (voxmacs-grammar-set-runtime-slot "macro" nil)
+            (voxmacs-load-macros)
+            (voxmacs-test-from-timer "macro play twice over")
+            (should (equal (buffer-string) "x5a5a15a5a\n")))
+        (delete-file voxmacs-macros-file)
+        (voxmacs-grammar-set-runtime-slot "macro" nil)))))
 
 (ert-deftest voxmacs-source-nothing-and-clip ()
   (voxmacs-test-at "alpha bravo\n" "bravo"

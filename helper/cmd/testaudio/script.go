@@ -40,10 +40,10 @@ func writeScript() error {
 		}
 	}
 	for i := 0; i < nopes; i++ {
-		add(g.Commands["undo"], "awake")
+		add("scratch that", "awake")
 	}
 	for i := 0; i < drowses; i++ {
-		add(g.Commands["sleep"], "awake")
+		add("sleep now", "awake")
 	}
 	letters := g.Slots["letter"]
 	colors := append([]string{""}, g.Slots["color"]...)
@@ -129,7 +129,7 @@ func writeMarksScript() error {
 			add(text+" "+pick(g.Slots["letter"]), "awake", 1)
 		}
 	}
-	add(g.Commands["undo"], "awake", 12)
+	add("scratch that", "awake", 12)
 	r.Shuffle(len(cmds), func(i, j int) { cmds[i], cmds[j] = cmds[j], cmds[i] })
 	for i := range cmds {
 		cmds[i].ID = i + 1

@@ -87,6 +87,18 @@ block further input and C-g would not quit, so this queues an event."
 
 (define-key global-map [voxmacs-run] #'voxmacs-commands--read)
 
+(defun voxmacs-commands-call (fn)
+  "Call FN from the command loop, as a command, so that it may prompt
+and C-g quits it."
+  (setq unread-command-events (append unread-command-events (list (list 'voxmacs-call fn)))))
+
+(defun voxmacs-commands--call (event)
+  "Call the function EVENT carries."
+  (interactive "e")
+  (funcall (cadr event)))
+
+(define-key global-map [voxmacs-call] #'voxmacs-commands--call)
+
 (defun voxmacs-commands-press (key)
   "Press KEY in the active minibuffer.  Return nil when there is none."
   (when (active-minibuffer-window)

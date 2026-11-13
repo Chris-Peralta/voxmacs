@@ -49,12 +49,11 @@ type Modifier struct {
 }
 
 // Command is the semantic reading of a matched phrase, shared with the
-// Elisp parser. An action's first target is inline; a second one, as in
-// "bring air after bomb", is the Destination. Keys are key presses, each
-// its modifier words and then its key word. A motion ("go left three
-// words") has a Name, the direction, a Count and a Unit. "wrap" and
-// "repack" name their delimiter in Name ("void" for spaces), and
-// "format" its formatter in Formatter.
+// Elisp parser. The vocabulary's meanings say which binding names the
+// Action or Command and which field each other binding fills. An
+// action's first target is inline; a second one, as in "bring air after
+// bomb", is the Destination. Keys are key presses, each its modifier
+// words and then its key word.
 type Command struct {
 	Command string `json:"command,omitempty"`
 	Action  string `json:"action,omitempty"`
@@ -92,80 +91,96 @@ func (p *Parser) Parse(text string) (Command, bool) {
 	if !ok {
 		return Command{}, false
 	}
-	if drop := p.file.Commands["drop"]; m.Text == drop || strings.HasSuffix(m.Text, " "+drop) {
-		return Command{Command: "drop"}, true
+	if drop := p.file.Drop; m.Text == drop || strings.HasSuffix(m.Text, " "+drop) {
+		return Command{Command: drop}, true
 	}
 	if m.Slots[FreeSlot] == m.Text {
 		return Command{Command: "prose", Text: m.Text}, true
 	}
-	if c, ok := p.dictationCommand(m); ok {
-		return c, true
-	}
-	if c, ok := p.windowCommand(m); ok {
-		return c, true
-	}
-	if c, ok := p.numberCommand(m); ok {
-		return c, true
-	}
-	if c, ok := p.keyCommand(m); ok {
-		return c, true
-	}
-	for _, slot := range p.file.Actions.Slots {
-		if action, ok := m.Slots[slot]; ok {
-			return p.actionCommand(action, m.Bindings), true
-		}
-	}
-	if text, ok := m.Slots[FreeSlot]; ok {
-		if m.Slots["formatter"] == "" {
-			return Command{Command: "prose", Text: text}, true
-		}
-		return Command{Command: "dictate", Formatter: m.Slots["formatter"], Text: text}, true
-	}
-	if language, ok := m.Slots["language"]; ok {
-		return Command{Command: "force", Language: language}, true
-	}
-	if name, ok := m.Slots["emacs"]; ok {
-		return Command{Command: "run", Name: name}, true
-	}
-	if m.Text == p.wake {
-		return Command{Command: "wake"}, true
-	}
-	for name, word := range p.file.Commands {
-		if m.Text == word {
-			return Command{Command: name}, true
-		}
-	}
-	return Command{}, false
-}
-
-func (p *Parser) actionCommand(action string, bs []Binding) Command {
-	cmd := Command{Action: action}
+	var cmd Command
 	var targets []Target
-	for _, b := range bs {
+	named := false
+	for _, b := range m.Bindings {
 		switch b.Name {
 		case "target":
 			targets = append(targets, p.list(b.Sub))
 		case "span":
 			targets = append(targets, p.span(b.Sub))
 		}
-		switch p.file.Actions.Fields[b.Name] {
-		case "position":
-			cmd.Position = b.Value
-		case "name":
-			cmd.Name = b.Value
-		case "formatter":
-			cmd.Formatter = b.Value
+		if cmd.Action == "" && slices.Contains(p.file.Meanings.Actions, b.Name) {
+			cmd.Action = b.Value
+		}
+		if c, ok := p.file.Meanings.Commands[b.Name]; ok && !named {
+			cmd.Command, named = c, true
+			if c == "" {
+				cmd.Command = b.Value
+			}
+		}
+		p.fill(&cmd, p.file.Meanings.Fields[b.Name], b)
+	}
+	switch {
+	case cmd.Action != "":
+		cmd.Command = ""
+		// "drag up" alone drags the line at the cursor.
+		if len(targets) == 0 {
+			targets = []Target{{Mark: "this"}}
+		}
+		cmd.Target = targets[0]
+		if len(targets) > 1 {
+			cmd.Destination = &targets[1]
+		}
+	case cmd.Command == "" && m.Text == p.wake:
+		cmd.Command = "wake"
+	case cmd.Command == "":
+		return Command{}, false
+	}
+	return cmd, true
+}
+
+// fill sets the command field a binding fills.
+func (p *Parser) fill(cmd *Command, field string, b Binding) {
+	switch field {
+	case "position":
+		cmd.Position = b.Value
+	case "name":
+		cmd.Name = b.Value
+	case "formatter":
+		cmd.Formatter = b.Value
+	case "language":
+		cmd.Language = b.Value
+	case "unit":
+		cmd.Unit = b.Value
+	case "count":
+		cmd.Count = p.number(b)
+	case "text":
+		cmd.Text = p.text(b)
+	case "keys":
+		if b.Name == "keys" {
+			for _, k := range b.Sub {
+				cmd.Keys = append(cmd.Keys, keyWords(k.Sub))
+			}
+		} else {
+			cmd.Keys = [][]string{keyWords([]Binding{b})}
 		}
 	}
-	// "drag up" alone drags the line at the cursor.
-	if len(targets) == 0 {
-		targets = []Target{{Mark: "this"}}
+}
+
+// text reads what a binding types: the digits of a number, the letters
+// spelled, a typed symbol's text, or the words themselves.
+func (p *Parser) text(b Binding) string {
+	switch b.Name {
+	case "number":
+		return p.digits(b)
+	case "letters":
+		var out strings.Builder
+		for _, l := range b.Sub {
+			out.WriteString(p.file.Letters[l.Value])
+		}
+		return out.String()
+	case "typed":
+		return p.file.Typed[b.Value]
 	}
-	cmd.Target = targets[0]
-	if len(targets) > 1 {
-		cmd.Destination = &targets[1]
-	}
-	return cmd
+	return b.Value
 }
 
 // list reads a target rule's bindings: one span, or several joined by
@@ -345,164 +360,6 @@ func (p *Parser) digits(b Binding) string {
 func (p *Parser) number(b Binding) int {
 	n, _ := strconv.Atoi(p.digits(b))
 	return n
-}
-
-// numberCommand reads "number <number>" and the repeat commands. Count is
-// how many more times the last command runs: "three times" runs it twice
-// more, "repeat that three times" three times more.
-func (p *Parser) numberCommand(m Match) (Command, bool) {
-	var num *Binding
-	for i := range m.Bindings {
-		if n := m.Bindings[i].Name; n == "small" || n == "number" {
-			num = &m.Bindings[i]
-		}
-	}
-	text := strings.TrimSuffix(m.Text, " "+p.file.Commands["drop"])
-	switch {
-	case strings.HasPrefix(text, "number "):
-		return Command{Command: "type", Text: p.digits(*num)}, true
-	case text == "twice" || text == "again":
-		return Command{Command: "repeat", Count: 1}, true
-	case strings.HasPrefix(text, "repeat that"):
-		if num == nil {
-			return Command{Command: "repeat", Count: 1}, true
-		}
-		return Command{Command: "repeat", Count: p.number(*num)}, true
-	case num != nil && strings.HasSuffix(text, " times"):
-		return Command{Command: "repeat", Count: p.number(*num) - 1}, true
-	}
-	return Command{}, false
-}
-
-// units are what a motion counts, by its spoken word.
-var units = map[string]string{"line": "line", "lines": "line", "word": "word", "words": "word", "character": "char", "characters": "char"}
-
-// dictationCommand reads the mode switches and dictation mode's commands.
-func (p *Parser) dictationCommand(m Match) (Command, bool) {
-	text := strings.TrimSuffix(m.Text, " "+p.file.Commands["drop"])
-	for name, phrase := range p.file.Modes {
-		if text == phrase {
-			return Command{Command: "mode", Name: name}, true
-		}
-	}
-	words := strings.Fields(text)
-	has := func(name string) bool {
-		return slices.ContainsFunc(m.Bindings, func(b Binding) bool { return b.Name == name })
-	}
-	switch {
-	case slices.Contains([]string{"capital", "no cap", "no space"}, text):
-		return Command{Command: "next", Name: strings.Replace(text, "capital", "cap", 1)}, true
-	case slices.Contains([]string{"capital that", "no cap that", "no space that"}, text):
-		return Command{Command: "reformat", Name: strings.Replace(strings.TrimSuffix(text, " that"), "capital", "cap", 1)}, true
-	case text == "go line start" || text == "go line end":
-		return Command{Command: "go", Name: strings.TrimPrefix(text, "go ")}, true
-	case has("vertical") || has("horizontal"):
-		c := Command{Command: words[0], Name: words[1], Unit: units[words[len(words)-1]]}
-		if c.Command == "clear" {
-			c.Command = "delete"
-		}
-		for _, b := range m.Bindings {
-			if b.Name == "small" {
-				c.Count = p.number(b)
-			}
-		}
-		return c, true
-	case strings.HasPrefix(text, "spell that "):
-		var letters strings.Builder
-		for _, b := range m.Bindings {
-			if b.Name == "letters" {
-				for _, l := range b.Sub {
-					letters.WriteString(p.file.Letters[l.Value])
-				}
-			}
-		}
-		return Command{Command: "spell", Formatter: m.Slots["formatter"], Text: letters.String()}, true
-	case strings.HasPrefix(text, "format selection "):
-		return Command{Command: "format", Formatter: m.Slots["formatter"]}, true
-	case strings.HasPrefix(text, "recent "):
-		c := Command{Command: "recent", Name: words[1]}
-		if len(m.Bindings) > 0 {
-			c.Count = p.number(m.Bindings[0])
-		}
-		return c, true
-	case strings.HasPrefix(text, "copy to vocabulary"):
-		return Command{Command: "vocab", Text: m.Slots[FreeSlot]}, true
-	case strings.HasPrefix(text, "copy to replacements as "):
-		return Command{Command: "replace", Text: m.Slots[FreeSlot]}, true
-	}
-	return Command{}, false
-}
-
-// windowCommand reads "split <direction>", "go split <n>" and "tab
-// <direction>". Count is how many lines "split grow" and "split shrink"
-// take, or which window "go split" selects.
-func (p *Parser) windowCommand(m Match) (Command, bool) {
-	words := strings.Fields(strings.TrimSuffix(m.Text, " "+p.file.Commands["drop"]))
-	if len(words) < 2 {
-		return Command{}, false
-	}
-	var c Command
-	switch {
-	case words[0] == "split" || words[0] == "tab":
-		c = Command{Command: words[0], Name: words[1]}
-	case words[0] == "go" && words[1] == "split":
-		c = Command{Command: "split", Name: "go"}
-	default:
-		return Command{}, false
-	}
-	for _, b := range m.Bindings {
-		if b.Name == "small" {
-			c.Count = p.number(b)
-		}
-	}
-	return c, true
-}
-
-// keyCommand reads key presses, spelling, typed symbols and paired
-// symbols.
-func (p *Parser) keyCommand(m Match) (Command, bool) {
-	text := strings.TrimSuffix(m.Text, " "+p.file.Commands["drop"])
-	if strings.HasPrefix(text, "macro ") {
-		c := Command{Command: "macro", Name: strings.Fields(text)[1]}
-		if v, ok := m.Slots[FreeSlot]; ok {
-			c.Text = v
-		} else if v, ok := m.Slots["macro"]; ok {
-			c.Text = v
-		}
-		return c, true
-	}
-	if len(m.Bindings) == 0 {
-		return Command{}, false
-	}
-	b := m.Bindings[0]
-	switch {
-	case b.Name == "abbreviation":
-		return Command{Command: "brief", Name: b.Value}, true
-	case strings.HasPrefix(text, "spell ") || strings.HasPrefix(text, "ship "):
-		var out strings.Builder
-		for _, l := range b.Sub {
-			out.WriteString(p.file.Letters[l.Value])
-		}
-		if strings.HasPrefix(text, "ship ") {
-			return Command{Command: "type", Text: strings.ToUpper(out.String())}, true
-		}
-		return Command{Command: "type", Text: out.String()}, true
-	case b.Name == "typed":
-		return Command{Command: "type", Text: p.file.Typed[b.Value]}, true
-	case b.Name == "pair" && len(m.Bindings) == 1:
-		return Command{Command: "pair", Name: b.Value}, true
-	case b.Name == "keys":
-		var keys [][]string
-		for _, k := range b.Sub {
-			keys = append(keys, keyWords(k.Sub))
-		}
-		return Command{Command: "key", Keys: keys}, true
-	case b.Name == "mods":
-		return Command{Command: "key", Keys: [][]string{keyWords(m.Bindings)}}, true
-	case slices.Contains([]string{"letter", "symbol", "arrow", "specialkey", "fkey"}, b.Name):
-		return Command{Command: "key", Keys: [][]string{{b.Value}}}, true
-	}
-	return Command{}, false
 }
 
 // char is the character a grapheme word names.

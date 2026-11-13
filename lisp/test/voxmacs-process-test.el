@@ -57,7 +57,7 @@ Inside BODY, `received' returns the messages the helper got."
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
     (let* ((grammar (alist-get 'grammar (car (funcall received))))
            (names (alist-get 'emacs (alist-get 'slots grammar))))
-      (should (seq-contains-p (alist-get 'templates grammar) "run <emacs> [cancel cancel]"))
+      (should (seq-contains-p (alist-get 'templates grammar) "<run> <emacs> [cancel cancel]"))
       (should (seq-contains-p names "save buffer"))
       (should-not (seq-contains-p names "voxmacs test internal")))))
 

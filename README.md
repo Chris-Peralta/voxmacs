@@ -40,9 +40,10 @@ practice text.
   need the dictation model.
 - Hats come in more shapes and two more colors ("chuck blue fox air") once
   you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`.
-- Rename words and letters with `voxmacs-spoken-forms`.
-  [docs/example-config.el](docs/example-config.el) shows it and the hat
-  settings.
+- Rename words, letters and commands with `voxmacs-spoken-forms`, and
+  call any Emacs command at a target with `voxmacs-custom-actions`.
+  [docs/example-config.el](docs/example-config.el) shows them and the
+  hat settings.
 - `voxmacs-run-command`: type a command instead of speaking it.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.
@@ -65,7 +66,7 @@ See [docs/voxmacs-differences.md](docs/voxmacs-differences.md).
 
 ## Installing
 
-Everything happens in Emacs (29+): no clone, build or shell commands.
+Everything happens in Emacs (30+): no clone, build or shell commands.
 hatty, cursorfree and multiple-cursors come from
 [MELPA](https://melpa.org/#/getting-started), so add it to your archives
 first.
@@ -85,7 +86,7 @@ first.
    ;; use-package with :vc (Emacs 30+)
    (use-package voxmacs :vc (:url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
 
-   ;; package-vc (Emacs 29+)
+   ;; package-vc
    (package-vc-install '(voxmacs :url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
    ```
 
@@ -142,7 +143,7 @@ clip on its own.
 
 ## Dependencies
 
-- [Emacs](https://www.gnu.org/software/emacs/) 29+, for built-in tree-sitter.
+- [Emacs](https://www.gnu.org/software/emacs/) 30+, for built-in tree-sitter.
 - [hatty.el](https://github.com/ErikPrantare/hatty.el): allocates and draws the hats.
 - [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el) (cursorfree-core only): the editing actions, such as take, chuck, bring, move and swap.
 - [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el): a cursor per target for lists and "every", as in "take air and bomb".

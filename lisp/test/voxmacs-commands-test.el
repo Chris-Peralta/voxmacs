@@ -94,3 +94,22 @@
     (should-not voxmacs-test--pinged)))
 
 (provide 'voxmacs-commands-test)
+
+(ert-deftest voxmacs-custom-action-calls-a-command-at-the-target ()
+  (voxmacs-test-with-buffer "alpha bravo charlie" '(("blue" ?b 7))
+    (let ((unread-command-events nil))
+      (unwind-protect
+          (progn
+            (customize-set-variable 'voxmacs-custom-actions '(("shout" upcase-region)
+                                                              ("visit" ignore :stay t)))
+            (goto-char 3)
+            (voxmacs-test-from-timer "shout blue bomb")
+            (should (equal (buffer-string) "alpha bravo charlie"))
+            (voxmacs-test--command-loop)
+            (should (equal (buffer-string) "alpha BRAVO charlie"))
+            (should (= (point) 3))
+            (voxmacs-test-from-timer "visit blue bomb")
+            (voxmacs-test--command-loop)
+            (should (= (point) 7)))
+        (customize-set-variable 'voxmacs-custom-actions nil)))
+    (should-not (voxmacs-grammar-parse "shout blue bomb" 'awake))))

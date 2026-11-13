@@ -2,7 +2,7 @@
 
 ;; SPDX-License-Identifier: AGPL-3.0-or-later
 ;; Version: 0.0.0
-;; Package-Requires: ((emacs "29.1") (hatty "2.2.0") (cursorfree "1.1.0") (multiple-cursors "1.4.0"))
+;; Package-Requires: ((emacs "30.1") (hatty "2.2.0") (cursorfree "1.1.0") (multiple-cursors "1.4.0"))
 ;; URL: https://github.com/voxmacs/voxmacs
 
 ;;; Commentary:
@@ -16,6 +16,7 @@
 (require 'voxmacs-hats)
 (require 'voxmacs-actions)
 (require 'voxmacs-edits)
+(require 'voxmacs-controls)
 (require 'voxmacs-process)
 (require 'voxmacs-install)
 (require 'voxmacs-record)
@@ -46,6 +47,7 @@
   (if voxmacs-mode
       (progn
         (voxmacs-hats-apply-styles)
+        (voxmacs-load-macros)
         (global-hatty-mode 1)
         (add-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
         (add-hook 'window-buffer-change-functions #'voxmacs--on-buffer-change)

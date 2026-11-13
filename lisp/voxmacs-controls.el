@@ -1,0 +1,422 @@
+;;; voxmacs-controls.el --- The voice commands besides actions -*- lexical-binding: t -*-
+
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
+;;; Commentary:
+
+;; Every command that is not an action on targets, each defined once
+;; with `voxmacs-define-command' under the words that name it: state
+;; and modes, undo, repeat and macros, typing and keys, Emacs commands,
+;; dictation, windows and tabs.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'voxmacs-actions)
+(require 'voxmacs-commands)
+(require 'voxmacs-dictate)
+
+(defvar voxmacs--recent nil
+  "Phrases typed in dictation, newest first.")
+
+(defvar voxmacs--macro nil
+  "Commands of the last voice macro, in order.")
+
+(defvar voxmacs--macros nil
+  "Saved voice macros: (SPOKEN-NAME . COMMANDS).")
+
+(defcustom voxmacs-macros-file (locate-user-emacs-file "voxmacs-macros.eld")
+  "File holding the voice macros \"macro save as\" names."
+  :type 'file
+  :group 'voxmacs)
+
+(defun voxmacs-load-macros ()
+  "Read the saved voice macros from `voxmacs-macros-file'."
+  (setq voxmacs--macros (when (file-readable-p voxmacs-macros-file)
+                          (with-temp-buffer
+                            (insert-file-contents voxmacs-macros-file)
+                            (unless (zerop (buffer-size)) (read (current-buffer))))))
+  (voxmacs-grammar-set-runtime-slot "macro" (mapcar #'car voxmacs--macros)))
+
+(defcustom voxmacs-abbreviations nil
+  "Abbreviations \"brief <spoken>\" types, as (SPOKEN . TEXT), added to
+and overriding those in `voxmacs-vocabulary-file'."
+  :type '(alist :key-type string :value-type string)
+  :group 'voxmacs
+  :initialize #'custom-initialize-reset
+  :set (lambda (symbol value)
+         (set-default symbol value)
+         (voxmacs-grammar-set-runtime-slot
+          "abbreviation" (delete-dups (append (mapcar #'car value)
+                                              (mapcar (lambda (a) (symbol-name (car a)))
+                                                      (voxmacs-grammar--get 'abbreviations)))))))
+
+(defcustom voxmacs-split-resize-lines 5
+  "Lines or columns \"split grow\" and \"split shrink\" take without a number."
+  :type 'natnum
+  :group 'voxmacs)
+
+;;;; State and modes
+
+(voxmacs-define-command "wake" ()
+  "Start listening for commands."
+  :history nil
+  (voxmacs-set-state 'awake))
+
+(voxmacs-define-command "sleep now" ()
+  "Stop listening for anything but the wake phrase."
+  :history nil
+  (voxmacs-set-state 'asleep))
+
+(voxmacs-define-command "cancel cancel" ()
+  "Throw the utterance away."
+  :history nil
+  'ignored)
+
+(voxmacs-define-command "command mode" ()
+  "Take awake speech as commands only."
+  :history nil
+  (voxmacs-set-speech-mode 'command))
+
+(voxmacs-define-command "dictation mode" ()
+  "Type everything said, but dictation mode's commands."
+  :history nil
+  (voxmacs-set-speech-mode 'dictation))
+
+(voxmacs-define-command "mixed mode" ()
+  "Run commands, and type anything else said."
+  :history nil
+  (voxmacs-set-speech-mode 'mixed))
+
+(defun voxmacs--force (spoken)
+  "Force the language SPOKEN names in the selected buffer, or with nil
+go back to its major mode's."
+  (let ((name (and spoken (voxmacs-grammar-language spoken))))
+    (when (and name (not (voxmacs-languages-mode name)))
+      (user-error "no mode for %s here" spoken))
+    (with-current-buffer (window-buffer (or (minibuffer-selected-window) (selected-window)))
+      (setq voxmacs-language name))
+    (run-hooks 'voxmacs-vocabulary-change-hook)))
+
+(voxmacs-define-command "force" (&key language)
+  "Edit the selected buffer as LANGUAGE, as inside a code block."
+  (voxmacs--force language))
+
+(voxmacs-define-command "clear language mode" ()
+  "Go back to the selected buffer's own language."
+  (voxmacs--force nil))
+
+;;;; Undo, repeat and macros
+
+(voxmacs-define-command "scratch that" ()
+  "Undo the last voice command, in every buffer it changed."
+  (voxmacs--replay 'voxmacs--history 'voxmacs--redo "undo"))
+
+(voxmacs-define-command "redo that" ()
+  "Redo what \"scratch that\" undid."
+  (voxmacs--replay 'voxmacs--redo 'voxmacs--history "redo"))
+
+(defun voxmacs--repeat (n)
+  "Run the last command N more times."
+  (unless voxmacs--last-command (user-error "nothing to repeat"))
+  (setq voxmacs--queue (append (make-list n voxmacs--last-command) voxmacs--queue)))
+
+(voxmacs-define-command "repeat that" (&key count)
+  "Run the last command once more, or COUNT more times."
+  :history nil
+  (voxmacs--repeat (or count 1)))
+
+(voxmacs-define-command "again" ()
+  "Run the last command once more."
+  :history nil
+  (voxmacs--repeat 1))
+
+(voxmacs-define-command "twice" ()
+  "Run the last command once more, making two."
+  :history nil
+  (voxmacs--repeat 1))
+
+(voxmacs-define-command "times" (&key count)
+  "Run the last command until it has run COUNT times."
+  :history nil
+  (voxmacs--repeat (1- count)))
+
+(voxmacs-define-command "macro record" ()
+  "Start recording a voice macro."
+  :history nil
+  (setq voxmacs--macro-recording (list 'record)))
+
+(voxmacs-define-command "macro stop" ()
+  "Stop recording, keeping the macro."
+  :history nil
+  (unless voxmacs--macro-recording (user-error "not recording a macro"))
+  (setq voxmacs--macro (cdr (reverse voxmacs--macro-recording)) voxmacs--macro-recording nil))
+
+(voxmacs-define-command "macro play" (&key text)
+  "Run the last macro, or the saved macro TEXT."
+  :history nil
+  (let ((commands (if text (cdr (assoc text voxmacs--macros)) voxmacs--macro)))
+    (unless commands (user-error "no macro to play"))
+    (setq voxmacs--queue (append commands voxmacs--queue))))
+
+(voxmacs-define-command "macro save" (&key text)
+  "Save the last macro under the name TEXT."
+  :history nil
+  (unless voxmacs--macro (user-error "no macro to save"))
+  (setf (alist-get text voxmacs--macros nil nil #'equal) voxmacs--macro)
+  (with-temp-file voxmacs-macros-file
+    (let ((print-length nil) (print-level nil))
+      (prin1 voxmacs--macros (current-buffer))))
+  (voxmacs-grammar-set-runtime-slot "macro" (mapcar #'car voxmacs--macros)))
+
+;;;; Typing and keys
+
+(voxmacs-define-command "type" (&key text)
+  "Type the symbol's TEXT, such as \"=>\" for \"dub arrow\"."
+  (voxmacs--type-command text))
+
+(voxmacs-define-command "number" (&key text)
+  "Type the digits TEXT."
+  (voxmacs--type-command text))
+
+(voxmacs-define-command "spell" (&key text)
+  "Type the letters spelled."
+  (voxmacs--type-command text))
+
+(voxmacs-define-command "ship" (&key text)
+  "Type the letters spelled, in capitals."
+  (voxmacs--type-command (upcase text)))
+
+(voxmacs-define-command "brief" (&key name)
+  "Type the abbreviation spoken as NAME."
+  (voxmacs--type-command (or (cdr (assoc name voxmacs-abbreviations))
+                             (alist-get (intern name) (voxmacs-grammar--get 'abbreviations)))))
+
+(voxmacs-define-command "pair" (&key name)
+  "Type the paired delimiters NAME names, with point between them."
+  (let ((d (voxmacs-scopes-delimiters name)))
+    (voxmacs--edit (lambda ()
+                     (prog1 (list (voxmacs--type (concat (car d) (cdr d))))
+                       (backward-char (length (cdr d))))))))
+
+(voxmacs-define-command "key" (&key keys)
+  "Press KEYS, each a list of modifier words and a key word."
+  (setq unread-command-events (append unread-command-events (mapcar #'voxmacs-commands-key keys))))
+
+;;;; Emacs commands and prompts
+
+(voxmacs-define-command "run" (&key name)
+  "Run the Emacs command spoken as NAME, prompting as M-x does."
+  (when (active-minibuffer-window) (user-error "finish the current prompt first"))
+  (voxmacs-commands-prompt (voxmacs-commands-lookup name)))
+
+(voxmacs-define-command "go ahead" ()
+  "Confirm the current prompt."
+  (unless (voxmacs-commands-press ?\r) (user-error "no prompt to confirm")))
+
+(voxmacs-define-command "cancel" ()
+  "Cancel the current prompt."
+  (unless (voxmacs-commands-press ?\C-g) (user-error "no prompt to cancel")))
+
+;;;; Dictation
+
+(defun voxmacs--prose (words raw)
+  "Type WORDS as prose, as dictation does, RAW when already formatted."
+  (voxmacs--edit (lambda ()
+                   (let ((r (voxmacs-dictate-prose words raw)))
+                     (push (buffer-substring-no-properties (car r) (cdr r)) voxmacs--recent)
+                     (voxmacs--trim 'voxmacs--recent)
+                     (list r)))))
+
+(voxmacs-define-command "prose" (&key text)
+  "Type TEXT as prose."
+  (voxmacs--prose text nil))
+
+(voxmacs-define-command "dictate" (&key formatter text)
+  "Type TEXT as FORMATTER formats it."
+  (voxmacs--edit (lambda () (list (voxmacs-dictate-insert formatter text)))))
+
+(voxmacs-define-command "spell that" (&key formatter text)
+  "Type the letters spelled, formatted when FORMATTER says how."
+  (voxmacs--prose (if formatter (voxmacs-dictate-format formatter text) text) t))
+
+(defun voxmacs--selected-text ()
+  (unless (use-region-p) (user-error "nothing selected"))
+  (buffer-substring-no-properties (region-beginning) (region-end)))
+
+(voxmacs-define-command "format selection" (&key formatter)
+  "Reformat the selection as FORMATTER says."
+  (voxmacs--type-command (voxmacs-dictate-format formatter (voxmacs-dictate-unformat (voxmacs--selected-text)))))
+
+(voxmacs-define-command "scratch selection" ()
+  "Delete the selection."
+  (voxmacs--selected-text)
+  (voxmacs--type-command ""))
+
+(voxmacs-define-command "select that" ()
+  "Select what the last command acted on."
+  (voxmacs--run-action "take" '(:modifiers nil :mark "that")))
+
+(voxmacs-define-command "capital" ()
+  "Capitalize the next phrase."
+  (setq voxmacs-dictate-next "cap"))
+
+(voxmacs-define-command "no cap" ()
+  "Take the capital off the next phrase."
+  (setq voxmacs-dictate-next "no cap"))
+
+(voxmacs-define-command "no space" ()
+  "Join the next phrase to the text before it."
+  (setq voxmacs-dictate-next "no space"))
+
+(defun voxmacs--reformat (how)
+  "Capitalize the last phrase, take its capital away, or join it to the
+text before it, as HOW says."
+  (pcase-let ((`(,beg . ,end) (car voxmacs--that)))
+    (unless (and beg (marker-buffer beg)) (user-error "nothing to call that yet"))
+    (with-current-buffer (marker-buffer beg)
+      (voxmacs--edit
+       (lambda ()
+         (if (equal how "no space")
+             (delete-region (save-excursion (goto-char beg) (skip-chars-backward " \t") (point)) beg)
+           (save-excursion
+             (goto-char beg)
+             (when-let* ((c (and (< (point) end) (char-after))))
+               (delete-char 1)
+               (insert (if (equal how "cap") (upcase c) (downcase c))))))
+         (list (cons beg end)))))))
+
+(voxmacs-define-command "capital that" ()
+  "Capitalize the last phrase."
+  (voxmacs--reformat "cap"))
+
+(voxmacs-define-command "no cap that" ()
+  "Take the capital off the last phrase."
+  (voxmacs--reformat "no cap"))
+
+(voxmacs-define-command "no space that" ()
+  "Join the last phrase to the text before it."
+  (voxmacs--reformat "no space"))
+
+(defun voxmacs--motion-target (direction n unit)
+  "Where moving N UNITs (\"line\", \"word\" or \"char\") toward DIRECTION
+from point ends."
+  (save-excursion
+    (pcase unit
+      ("line" (let ((column (current-column)))
+                (forward-line (if (equal direction "up") (- n) n))
+                (move-to-column column)))
+      ("word" (forward-word (if (equal direction "left") (- n) n)))
+      ("char" (goto-char (max (point-min) (min (point-max) (+ (point) (if (equal direction "left") (- n) n)))))))
+    (point)))
+
+(defun voxmacs--unit (spoken)
+  (cond ((string-prefix-p "line" spoken) "line")
+        ((string-prefix-p "word" spoken) "word")
+        (t "char")))
+
+(voxmacs-define-command "go" (&key name count unit)
+  "Move point COUNT units toward NAME, a direction."
+  (deactivate-mark)
+  (goto-char (voxmacs--motion-target name (or count 1) (voxmacs--unit unit))))
+
+(voxmacs-define-command "go line start" ()
+  "Move point to the start of the line."
+  (deactivate-mark)
+  (beginning-of-line))
+
+(voxmacs-define-command "go line end" ()
+  "Move point to the end of the line."
+  (deactivate-mark)
+  (end-of-line))
+
+(voxmacs-define-command "select" (&key name count unit)
+  "Extend the selection COUNT units toward NAME, a direction."
+  (let ((target (voxmacs--motion-target name (or count 1) (voxmacs--unit unit))))
+    (unless (use-region-p) (push-mark (point) t))
+    (goto-char target)
+    (activate-mark)
+    (setq deactivate-mark nil)))
+
+(voxmacs-define-command "clear" (&key name count unit)
+  "Delete COUNT units toward NAME, a direction, and the selection, as
+Talon extends the selection and then deletes."
+  (let ((target (voxmacs--motion-target name (or count 1) (voxmacs--unit unit)))
+        (from (if (use-region-p) (mark) (point))))
+    (voxmacs--edit (lambda ()
+                     (delete-region (min from target) (max from target))
+                     (list (cons (point-marker) (point-marker)))))))
+
+(defun voxmacs--recent-phrase (n)
+  (or (nth (1- n) voxmacs--recent) (user-error "no phrase %d" n)))
+
+(voxmacs-define-command "recent list" ()
+  "Show the phrases dictated last, numbered."
+  :history nil
+  (unless voxmacs--recent (user-error "nothing dictated yet"))
+  (message "voxmacs: %s" (string-join (seq-map-indexed (lambda (p i) (format "%d: %s" (1+ i) p))
+                                                       (seq-take voxmacs--recent 10))
+                                      "  ")))
+
+(voxmacs-define-command "recent repeat" (&key count)
+  "Type the COUNTth newest phrase again."
+  :history nil
+  (voxmacs--prose (voxmacs--recent-phrase count) t))
+
+(voxmacs-define-command "recent copy" (&key count)
+  "Copy the COUNTth newest phrase to the kill ring."
+  :history nil
+  (kill-new (voxmacs--recent-phrase count)))
+
+(defun voxmacs--add-replacement (spoken)
+  "Type the selection whenever SPOKEN, or what the selection says, is
+dictated."
+  (let ((written (voxmacs--selected-text)))
+    (voxmacs-dictate-add-replacement (or spoken (voxmacs-dictate-unformat written)) written)))
+
+(voxmacs-define-command "copy to vocabulary" (&key text)
+  "Teach dictation the selected word, said as TEXT or as it reads."
+  (voxmacs--add-replacement text))
+
+(voxmacs-define-command "copy to replacements" (&key text)
+  "Type the selection whenever TEXT is dictated."
+  (voxmacs--add-replacement text))
+
+;;;; Windows and tabs
+
+(defmacro voxmacs--window-errors (&rest body)
+  "Run BODY, refusing with the message of any error it signals."
+  `(condition-case err (progn ,@body)
+     (error (user-error "%s" (error-message-string err)))))
+
+(voxmacs-define-command "split" (&key name count)
+  "Split, select, close or resize windows as NAME says; \"grow\" and
+\"shrink\" take COUNT lines, or `voxmacs-split-resize-lines'."
+  (let ((lines (or count voxmacs-split-resize-lines)))
+    (voxmacs--window-errors
+     (pcase name
+       ("right" (select-window (split-window-right)))
+       ("down" (select-window (split-window-below)))
+       ("next" (other-window 1))
+       ("last" (other-window -1))
+       ("solo" (delete-other-windows))
+       ("max" (maximize-window))
+       ("rebalance" (balance-windows))
+       ("grow" (enlarge-window lines (window-full-height-p)))
+       ("shrink" (shrink-window lines (window-full-height-p)))))))
+
+(voxmacs-define-command "go split" (&key count)
+  "Select window number COUNT."
+  (select-window (voxmacs-window count)))
+
+(voxmacs-define-command "tab" (&key name)
+  "Go to the next or previous tab, close this one or open one."
+  (voxmacs--window-errors
+   (pcase name
+     ("next" (tab-next))
+     ("previous" (tab-previous))
+     ("close" (tab-close))
+     ("open" (tab-new)))))
+
+(provide 'voxmacs-controls)
+;;; voxmacs-controls.el ends here

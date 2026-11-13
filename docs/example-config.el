@@ -1,6 +1,6 @@
 ;;; example-config.el --- Example voxmacs settings -*- lexical-binding: t -*-
 
-;; Copy what you want into your init file.  `setopt' (Emacs 29+) and
+;; Copy what you want into your init file.  `setopt' and
 ;; use-package's :custom both apply these at once, even while voxmacs
 ;; is listening; plain `setq' only works before voxmacs loads.
 ;;
@@ -24,8 +24,8 @@
 ;;; Words and letters
 
 ;; Rename words and phrases from the word lists: letters, actions,
-;; scopes, colors, shapes, symbols.  Fixed phrases such as "scratch
-;; that" keep their words.  The new words must not already mean
+;; commands, scopes, colors, shapes, symbols.  Joining words such as
+;; "at" and "with" keep their words.  The new words must not already mean
 ;; something else, unless you rename that too.
 (setopt voxmacs-spoken-forms
         '(;; Letters
@@ -35,10 +35,18 @@
           ;; Two letters swapped
           ("pit" . "sun")
           ("sun" . "pit")
-          ;; An action, a modifier and a color
+          ;; An action, a modifier, a color and a command
           ("chuck" . "remove")
           ("start of" . "beginning of")
-          ("pink" . "rose")))
+          ("pink" . "rose")
+          ("scratch that" . "undo that")))
+
+;; Actions that call an Emacs command at a target: "push down air"
+;; selects air, runs `xref-find-references' there and puts the cursor
+;; back; :stay t leaves it at the target.
+(setopt voxmacs-custom-actions
+        '(("push down" xref-find-references)
+          ("visit" xref-find-definitions :stay t)))
 
 ;; The phrase that wakes voxmacs after "sleep now".
 (setopt voxmacs-wake-phrase "hey voxmacs")

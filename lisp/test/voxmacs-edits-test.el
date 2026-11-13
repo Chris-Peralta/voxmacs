@@ -10,6 +10,15 @@
     (voxmacs-test-from-timer "paste to blue bomb")
     (should (equal (buffer-string) "alpha one\nalpha two\n"))))
 
+(ert-deftest voxmacs-paste-yanks-as-emacs-does ()
+  (voxmacs-test-at "alpha one\nbravo two\n" "one"
+    (let ((kill-ring nil)
+          (yank-transform-functions (list #'upcase)))
+      (kill-new (propertize "shout" 'field 'output))
+      (voxmacs-test-from-timer "paste to blue bomb")
+      (should (equal (buffer-string) "alpha one\nSHOUT two\n"))
+      (should-not (get-text-property (+ (string-search "SHOUT" (buffer-string)) 2) 'field)))))
+
 (ert-deftest voxmacs-carve-kills-the-target ()
   (voxmacs-test-at "alpha bravo two\n" "two"
     (voxmacs-test-from-timer "carve blue bomb")

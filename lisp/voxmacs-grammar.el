@@ -70,11 +70,12 @@
 
 (defcustom voxmacs-spoken-forms nil
   "Alist of (ENTRY . SPOKEN): say SPOKEN for a word or phrase from the
-vocabulary's word lists (letters, actions, scopes, colors, symbols...),
-as Cursorless's spoken form files.  Fixed phrases such as \"scratch
-that\" keep their words.  For example, (\"air\" . \"alpha\") makes the
-letter a \"alpha\" and (\"start of\" . \"beginning of\") renames the
-modifier.  An entry in several lists is renamed in each."
+vocabulary's word lists (letters, actions, commands, scopes, colors,
+symbols...), as Cursorless's spoken form files.  Joining words such as
+\"at\" and \"with\" keep their words.  For example, (\"air\" .
+\"alpha\") makes the letter a \"alpha\", (\"start of\" . \"beginning
+of\") renames the modifier and (\"scratch that\" . \"undo that\") the
+command.  An entry in several lists is renamed in each."
   :type '(alist :key-type string :value-type string)
   :group 'voxmacs
   :initialize #'custom-initialize-default
@@ -104,7 +105,7 @@ modifier.  An entry in several lists is renamed in each."
 in.  Commands may end with the drop phrase (\"cancel cancel\"), which
 throws the utterance away."
   (let ((wake (voxmacs-grammar-wake-phrase))
-        (drop (voxmacs-grammar--get 'commands 'drop)))
+        (drop (voxmacs-grammar--get 'drop)))
     (mapcar (lambda (tm)
               (string-replace "<wake>" wake
                               (if (or (not drop) (equal tm drop) (string-search "<wake>" tm)
@@ -392,153 +393,69 @@ spans is (:items TARGETS)."
                          (seq-filter (lambda (b) (equal (car b) "span")) (cdr binding)))))
       (if (cdr items) (list :items items) (car items)))))
 
-(defun voxmacs-grammar--action-fields (bindings)
-  "The plist of command fields, such as :name, that BINDINGS fill, as the
-vocabulary's action fields say."
-  (let ((fields (voxmacs-grammar--get 'actions 'fields)))
-    (mapcan (lambda (b)
-              (when-let* ((field (alist-get (intern (car b)) fields)))
-                (list (intern (concat ":" field)) (cdr b))))
-            bindings)))
+(defconst voxmacs-grammar--fields '(:position :name :formatter :text :language :count :keys :unit)
+  "Command fields, in the order a parse lists them.")
+
+(defun voxmacs-grammar--key-words (binding)
+  "A key's modifier and key words, from its BINDING."
+  (if (consp (cdr binding)) (mapcan #'voxmacs-grammar--key-words (cdr binding)) (list (cdr binding))))
+
+(defun voxmacs-grammar--value (field binding)
+  "What BINDING fills FIELD with: a number's count or digits, the letters
+spelled, a typed symbol's text, keys, or the words themselves."
+  (let ((name (car binding)))
+    (pcase field
+      (:count (voxmacs-grammar--number binding))
+      (:keys (if (equal name "keys")
+                 (mapcar (lambda (k) (mapcan #'voxmacs-grammar--key-words (cdr k))) (cdr binding))
+               (list (voxmacs-grammar--key-words binding))))
+      ((guard (equal name "number")) (voxmacs-grammar--digits binding))
+      ((guard (equal name "letters"))
+       (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters))) (cdr binding) ""))
+      ((guard (equal name "typed")) (alist-get (intern (cdr binding)) (voxmacs-grammar--get 'typed)))
+      (_ (cdr binding)))))
 
 (defun voxmacs-grammar-parse (text vocabulary)
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
-An action is (:action A :modifiers MODS :color C :letter L) for a hat,
-or (:action A :modifiers MODS :mark M) for \"this\" or \"that\", where
-MODS apply from the last to the first (see `voxmacs-grammar--modifier');
-a range adds :range R :end TARGET, and a list is (:action A :items
-TARGETS).  A second target follows as :position P :destination TARGET,
-with P nil for \"swap\".  Dictation is
-(:command \"dictate\" :formatter F :text WORDS); an Emacs command
-\(:command \"run\" :name SPOKEN); a forced language (:command \"force\"
-:language SPOKEN); the other commands (:command NAME),
-such as \"undo\"."
+The vocabulary's meanings say what each binding means.  An action is
+\(:action A :modifiers MODS :color C :letter L) for a hat, or (:action A
+:modifiers MODS :mark M) for \"this\" or \"that\", where MODS apply from
+the last to the first (see `voxmacs-grammar--modifier'); a range adds
+:range R :end TARGET, and a list is (:action A :items TARGETS).  A
+second target follows as :destination TARGET.  Anything else is
+\(:command C), C the word that names it, such as \"scratch that\" or
+\"split\".  Either has the fields its other words fill, in the order of
+`voxmacs-grammar--fields': (:command \"split\" :name \"grow\" :count 3)."
   (let* ((text (voxmacs-grammar-normalize text))
          (bindings (voxmacs-grammar--bindings text vocabulary))
-         (get (lambda (k) (cdr (assoc k bindings)))))
+         (meanings (voxmacs-grammar--get 'meanings))
+         (drop (voxmacs-grammar--get 'drop))
+         action command fields targets)
     (cond
      ((eq bindings 'none) nil)
-     ((let ((drop (voxmacs-grammar--get 'commands 'drop)))
-        (or (equal text drop) (string-suffix-p (concat " " drop) text)))
-      (list :command "drop"))
-     ((equal (funcall get "text") text) (list :command "prose" :text text))
-     ((voxmacs-grammar--dictation-command text bindings))
-     ((voxmacs-grammar--window-command text bindings))
-     ((voxmacs-grammar--number-command text bindings))
-     ((voxmacs-grammar--key-command text bindings))
-     ((seq-find (lambda (b) (member (car b) (voxmacs-grammar--get 'actions 'slots))) bindings)
-      (let ((targets (seq-filter (lambda (b) (member (car b) '("target" "span"))) bindings)))
-        (append (list :action (cdr (seq-find (lambda (b) (member (car b) (voxmacs-grammar--get 'actions 'slots)))
-                                             bindings)))
-                ;; "drag up" alone drags the line at the cursor.
-                (if targets (voxmacs-grammar--target (car targets)) '(:modifiers nil :mark "this"))
-                (voxmacs-grammar--action-fields bindings)
-                (when (cdr targets) (list :destination (voxmacs-grammar--target (cadr targets)))))))
-     ((and (funcall get "text") (not (funcall get "formatter")))
-      (list :command "prose" :text (funcall get "text")))
-     ((funcall get "text")
-      (list :command "dictate" :formatter (funcall get "formatter") :text (funcall get "text")))
-     ((funcall get "language") (list :command "force" :language (funcall get "language")))
-     ((funcall get "emacs") (list :command "run" :name (funcall get "emacs")))
-     ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake"))
-     (t (when-let* ((cmd (rassoc text (voxmacs-grammar--get 'commands))))
-          (list :command (symbol-name (car cmd))))))))
-
-(defconst voxmacs-grammar--units
-  '(("line" . "line") ("lines" . "line") ("word" . "word") ("words" . "word")
-    ("character" . "char") ("characters" . "char"))
-  "What a motion counts, by its spoken word.")
-
-(defun voxmacs-grammar--dictation-command (text bindings)
-  "A mode switch as (:command \"mode\" :name MODE), or one of dictation
-mode's commands: (:command \"next\" :name N) or (:command \"reformat\"
-:name N), N being \"cap\", \"no cap\" or \"no space\"; a motion as
-\(:command C :name DIRECTION :count N :unit UNIT), C being \"go\",
-\"select\" or \"delete\"; (:command \"spell\" :formatter F :text
-LETTERS); (:command \"format\" :formatter F); (:command \"recent\" :name
-N :count C); (:command \"vocab\" :text PHRASE) or (:command \"replace\"
-:text PHRASE)."
-  (let* ((text (string-remove-suffix (concat " " (voxmacs-grammar--get 'commands 'drop)) text))
-         (words (split-string text))
-         (get (lambda (k) (cdr (assoc k bindings))))
-         (count (when-let* ((n (assoc "small" bindings))) (voxmacs-grammar--number n))))
-    (cond
-     ((when-let* ((mode (rassoc text (voxmacs-grammar--get 'modes))))
-        (list :command "mode" :name (symbol-name (car mode)))))
-     ((member text '("capital" "no cap" "no space"))
-      (list :command "next" :name (string-replace "capital" "cap" text)))
-     ((member text '("capital that" "no cap that" "no space that"))
-      (list :command "reformat" :name (string-replace "capital" "cap" (string-remove-suffix " that" text))))
-     ((member text '("go line start" "go line end"))
-      (list :command "go" :name (string-remove-prefix "go " text) :count nil :unit nil))
-     ((or (assoc "vertical" bindings) (assoc "horizontal" bindings))
-      (list :command (if (equal (car words) "clear") "delete" (car words)) :name (cadr words)
-            :count count :unit (cdr (assoc (car (last words)) voxmacs-grammar--units))))
-     ((string-prefix-p "spell that " text)
-      (list :command "spell" :formatter (funcall get "formatter")
-            :text (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters)))
-                             (funcall get "letters") "")))
-     ((string-prefix-p "format selection " text)
-      (list :command "format" :formatter (funcall get "formatter")))
-     ((string-prefix-p "recent " text) (list :command "recent" :name (cadr words) :count count))
-     ((string-prefix-p "copy to vocabulary" text) (list :command "vocab" :text (funcall get "text")))
-     ((string-prefix-p "copy to replacements as " text) (list :command "replace" :text (funcall get "text"))))))
-
-(defun voxmacs-grammar--window-command (text bindings)
-  "\"split <direction> [<n>]\" or \"go split <n>\" as (:command \"split\"
-:name N :count C), N being \"go\" for the latter; \"tab <direction>\" as
-\(:command \"tab\" :name N)."
-  (let ((words (split-string (string-remove-suffix (concat " " (voxmacs-grammar--get 'commands 'drop)) text)))
-        (count (when-let* ((n (assoc "small" bindings))) (voxmacs-grammar--number n))))
-    (pcase words
-      (`("split" ,name . ,_) (list :command "split" :name name :count count))
-      (`("go" "split" . ,_) (list :command "split" :name "go" :count count))
-      (`("tab" ,name) (list :command "tab" :name name)))))
-
-(defun voxmacs-grammar--number-command (text bindings)
-  "\"number <number>\" as (:command \"type\" :text DIGITS), or a repeat as
-\(:command \"repeat\" :count N), N being how many more times the last
-command runs: \"three times\" runs it twice more, \"repeat that three
-times\" three times more."
-  (let ((num (seq-find (lambda (b) (member (car b) '("small" "number"))) bindings))
-        (text (string-remove-suffix (concat " " (voxmacs-grammar--get 'commands 'drop)) text)))
-    (cond
-     ((string-prefix-p "number " text) (list :command "type" :text (voxmacs-grammar--digits num)))
-     ((member text '("twice" "again")) (list :command "repeat" :count 1))
-     ((string-prefix-p "repeat that" text)
-      (list :command "repeat" :count (if num (voxmacs-grammar--number num) 1)))
-     ((and num (string-suffix-p " times" text))
-      (list :command "repeat" :count (1- (voxmacs-grammar--number num)))))))
-
-(defun voxmacs-grammar--key-words (bindings)
-  "A key's modifier and key words, from its BINDINGS."
-  (mapcan (lambda (b) (if (consp (cdr b)) (voxmacs-grammar--key-words (cdr b)) (list (cdr b))))
-          bindings))
-
-(defun voxmacs-grammar--key-command (text bindings)
-  "Key presses as (:command \"key\" :keys KEYS), each key its modifier
-words and then its key word; spelling and typed symbols as (:command
-\"type\" :text STRING); a paired symbol as (:command \"pair\" :name P);
-an abbreviation as (:command \"brief\" :name SPOKEN); a macro command
-as (:command \"macro\" :name WORD), with :text naming a saved macro."
-  (let ((text (string-remove-suffix (concat " " (voxmacs-grammar--get 'commands 'drop)) text))
-        (b (car bindings)))
-    (cond
-     ((string-prefix-p "macro " text)
-      (append (list :command "macro" :name (cadr (split-string text)))
-              (when-let* ((name (or (cdr (assoc "text" bindings)) (cdr (assoc "macro" bindings)))))
-                (list :text name))))
-     ((equal (car b) "abbreviation") (list :command "brief" :name (cdr b)))
-     ((or (string-prefix-p "spell " text) (string-prefix-p "ship " text))
-      (let ((letters (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters))) (cdr b) "")))
-        (list :command "type" :text (if (string-prefix-p "ship " text) (upcase letters) letters))))
-     ((equal (car b) "typed") (list :command "type" :text (alist-get (intern (cdr b)) (voxmacs-grammar--get 'typed))))
-     ((and (equal (car b) "pair") (null (cdr bindings))) (list :command "pair" :name (cdr b)))
-     ((equal (car b) "keys")
-      (list :command "key" :keys (mapcar (lambda (k) (voxmacs-grammar--key-words (cdr k))) (cdr b))))
-     ((equal (car b) "mods") (list :command "key" :keys (list (voxmacs-grammar--key-words bindings))))
-     ((member (car b) '("letter" "symbol" "arrow" "specialkey" "fkey"))
-      (list :command "key" :keys (list (list (cdr b))))))))
+     ((or (equal text drop) (string-suffix-p (concat " " drop) text)) (list :command drop))
+     ((equal (cdr (assoc "text" bindings)) text) (list :command "prose" :text text))
+     (t
+      (pcase-dolist ((and b `(,name . ,value)) bindings)
+        (let ((slot (intern name)))
+          (when (member name '("target" "span")) (push (voxmacs-grammar--target b) targets))
+          (when (and (not action) (member name (alist-get 'actions meanings))) (setq action value))
+          (when-let* ((head (and (not command) (alist-get slot (alist-get 'commands meanings)))))
+            (setq command (if (equal head "") value head)))
+          (when-let* ((field (alist-get slot (alist-get 'fields meanings))))
+            (let ((key (intern (concat ":" field))))
+              (setf (plist-get fields key) (voxmacs-grammar--value key b))))))
+      (setq targets (nreverse targets)
+            fields (mapcan (lambda (k) (when (plist-get fields k) (list k (plist-get fields k))))
+                           voxmacs-grammar--fields))
+      (cond
+       (action (append (list :action action)
+                       ;; "drag up" alone drags the line at the cursor.
+                       (or (car targets) '(:modifiers nil :mark "this"))
+                       fields
+                       (when (cdr targets) (list :destination (cadr targets)))))
+       (command (cons :command (cons command fields)))
+       ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake")))))))
 
 (defun voxmacs-grammar-protocol-vocabulary (vocabulary)
   "Grammar object for a `set_vocabulary' message for VOCABULARY."
