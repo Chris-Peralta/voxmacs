@@ -52,6 +52,8 @@ any new commands have been chosen to limit mishearings and performance.
 | glim | eye (hat shape) | "eye" was dropped; cursorfree's word |
 | tab open | tab new (Talon also has "tab open") | "tab new" was heard as the tab key |
 | tab previous | tab last (Talon also has "tab previous") | "tab last" was heard as the tab key |
+| collapse | fold | "fold" was heard as "follow" |
+| relabel | rename | "rename" was heard as "bring" |
 
 ## Behavior
 
@@ -84,12 +86,12 @@ any new commands have been chosen to limit mishearings and performance.
 | indent, dedent | the editor's indent size | `standard-indent` columns (four unless your mode sets it) |
 | arrange, shuffle, reverse | reorder several targets | also reorder the lines of a single target: "arrange air past bomb" |
 | increment, decrement | a number target | every whole number in the target |
-| fold, unfold | the editor's code folding | hide the target's lines after its first, wherever it is; "unfold" shows the folds on the target's lines |
+| collapse, unfold | the editor's code folding | hide the target's lines after its first, wherever it is; "unfold" shows the folds on the target's lines |
 | highlight | | stays until the next "highlight"; highlighting the same targets again clears it |
 | follow | opens the link | also buttons, Org links and file names, and otherwise goes to the definition |
 | scout, scout all | the editor's find in file and find in files | isearch from the cursor; the project with `project-find-regexp` |
 | hover | a popup | eldoc's documentation buffer |
-| type deaf, rename, quick fix, extract | the editor's language server | need eglot |
+| type deaf, relabel, quick fix, extract | the editor's language server | need eglot |
 | scroll up, scroll down | (Talon) scroll by the mouse wheel | half a window, or as many lines as you say; "page up" and "page down" are keys |
 
 ## Only in voxmacs

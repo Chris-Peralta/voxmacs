@@ -18,7 +18,7 @@
   },
   {
    "id": 4,
-   "text": "fold end tag green hush",
+   "text": "collapse end tag green hush",
    "vocabulary": "awake"
   },
   {
@@ -73,7 +73,7 @@
   },
   {
    "id": 15,
-   "text": "rename navy mike",
+   "text": "relabel navy mike",
    "vocabulary": "awake"
   },
   {
@@ -123,7 +123,7 @@
   },
   {
    "id": 25,
-   "text": "fold lamp",
+   "text": "collapse lamp",
    "vocabulary": "awake"
   },
   {
@@ -178,7 +178,7 @@
   },
   {
    "id": 36,
-   "text": "rename char yellow van",
+   "text": "relabel char yellow van",
    "vocabulary": "awake"
   },
   {
@@ -228,7 +228,7 @@
   },
   {
    "id": 46,
-   "text": "fold pink ox",
+   "text": "collapse pink ox",
    "vocabulary": "awake"
   },
   {
@@ -283,7 +283,7 @@
   },
   {
    "id": 57,
-   "text": "rename this",
+   "text": "relabel this",
    "vocabulary": "awake"
   },
   {
@@ -333,7 +333,7 @@
   },
   {
    "id": 67,
-   "text": "fold command bomb",
+   "text": "collapse command bomb",
    "vocabulary": "awake"
   },
   {
@@ -388,7 +388,7 @@
   },
   {
    "id": 78,
-   "text": "rename this",
+   "text": "relabel this",
    "vocabulary": "awake"
   },
   {
@@ -438,7 +438,7 @@
   },
   {
    "id": 88,
-   "text": "fold this",
+   "text": "collapse this",
    "vocabulary": "awake"
   },
   {
@@ -493,7 +493,7 @@
   },
   {
    "id": 99,
-   "text": "rename this",
+   "text": "relabel this",
    "vocabulary": "awake"
   },
   {
@@ -543,7 +543,7 @@
   },
   {
    "id": 109,
-   "text": "fold apricot air",
+   "text": "collapse apricot air",
    "vocabulary": "awake"
   },
   {
@@ -598,7 +598,7 @@
   },
   {
    "id": 120,
-   "text": "rename navy ox",
+   "text": "relabel navy ox",
    "vocabulary": "awake"
   },
   {
@@ -648,7 +648,7 @@
   },
   {
    "id": 130,
-   "text": "fold imp",
+   "text": "collapse imp",
    "vocabulary": "awake"
   },
   {
@@ -703,7 +703,7 @@
   },
   {
    "id": 141,
-   "text": "rename this",
+   "text": "relabel this",
    "vocabulary": "awake"
   },
   {
@@ -753,7 +753,7 @@
   },
   {
    "id": 151,
-   "text": "fold this",
+   "text": "collapse this",
    "vocabulary": "awake"
   },
   {
@@ -808,7 +808,7 @@
   },
   {
    "id": 162,
-   "text": "rename blue pit",
+   "text": "relabel blue pit",
    "vocabulary": "awake"
   },
   {

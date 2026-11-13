@@ -570,7 +570,7 @@ screen LINE, as `recenter' counts."
   :direct t
   (voxmacs--scroll-to sources -1))
 
-(voxmacs-define-action "fold" (sources)
+(voxmacs-define-action "collapse" (sources)
   "Hide the targets' lines after their first, with an ellipsis."
   :direct t
   (let ((folds (seq-keep (lambda (s)
@@ -581,7 +581,7 @@ screen LINE, as `recenter' counts."
                                  (let ((eol (line-end-position)))
                                    (when (< eol end) (list (current-buffer) eol end)))))))
                          sources)))
-    (unless folds (user-error "nothing to fold on one line"))
+    (unless folds (user-error "nothing to collapse on one line"))
     (pcase-dolist (`(,buffer ,beg ,end) folds)
       (with-current-buffer buffer
         (add-to-invisibility-spec '(voxmacs-fold . t))
@@ -697,7 +697,7 @@ of the symbol there."
   :direct t :check #'voxmacs--eglot-check
   (voxmacs--call-at #'eglot-find-typeDefinition (list (car sources)) t))
 
-(voxmacs-define-action "rename" (sources)
+(voxmacs-define-action "relabel" (sources)
   "Rename the symbol at the target everywhere, asking for the new name."
   :direct t :check #'voxmacs--eglot-check
   (voxmacs--call-at #'eglot-rename (list (car sources))))

@@ -534,7 +534,7 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
                                     / after it
   crown / center / bottom <target>  scroll it to the top / middle /
                                     bottom of the window
-  fold / unfold <target>            hide / show its lines after the first
+  collapse / unfold <target>        hide / show its lines after the first
   flash / highlight <target>        mark it briefly / until the next
                                     highlight
   follow <target>                   open the link or file name there
@@ -542,7 +542,7 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
                                     the project
   define / reference / hover        its definition / references /
     <target>                        documentation
-  type deaf / rename / quick fix /  language server actions (eglot)
+  type deaf / relabel / quick fix / language server actions (eglot)
     extract <target>
   front / post [color] <letter>     put the cursor before / after a word
   change [color] <letter>           delete a word, leaving the cursor there

@@ -19,8 +19,8 @@ const editsPerPhrase = 8
 var (
 	editsActions  = []string{"copy", "carve", "comment", "indent", "dedent", "join", "break", "drop", "float", "puff", "clone up", "give"}
 	edits2Actions = []string{"increment", "decrement", "arrange", "shuffle", "reverse", "extend", "extend front", "extend post"}
-	edits3Actions = []string{"crown", "center", "bottom", "fold", "unfold", "flash", "highlight", "follow", "scout", "scout all",
-		"define", "reference", "hover", "type deaf", "rename", "quick fix", "extract"}
+	edits3Actions = []string{"crown", "center", "bottom", "collapse", "unfold", "flash", "highlight", "follow", "scout", "scout all",
+		"define", "reference", "hover", "type deaf", "relabel", "quick fix", "extract"}
 )
 
 // writeEditsScript covers, in edits-script, the clipboard and
