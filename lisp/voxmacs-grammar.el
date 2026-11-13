@@ -75,7 +75,9 @@ symbols...), as Cursorless's spoken form files.  Joining words such as
 \"at\" and \"with\" keep their words.  For example, (\"air\" .
 \"alpha\") makes the letter a \"alpha\", (\"start of\" . \"beginning
 of\") renames the modifier and (\"scratch that\" . \"undo that\") the
-command.  An entry in several lists is renamed in each."
+command.  An entry in several lists is renamed in each.  Renaming leading
+words renames them in every longer entry too: (\"split\" . \"window\")
+makes \"split right\" \"window right\"."
   :type '(alist :key-type string :value-type string)
   :group 'voxmacs
   :initialize #'custom-initialize-default
@@ -86,7 +88,12 @@ command.  An entry in several lists is renamed in each."
 
 (defun voxmacs-grammar--spoken (entry)
   "How ENTRY, a word list entry, is said, after `voxmacs-spoken-forms'."
-  (alist-get entry voxmacs-spoken-forms entry nil #'equal))
+  (or (alist-get entry voxmacs-spoken-forms nil nil #'equal)
+      (seq-some (pcase-lambda (`(,from . ,to))
+                  (and (string-prefix-p (concat from " ") entry)
+                       (concat to (substring entry (length from)))))
+                voxmacs-spoken-forms)
+      entry))
 
 (defun voxmacs-grammar-slots ()
   "Slots as an alist of (NAME-STRING . WORDS)."

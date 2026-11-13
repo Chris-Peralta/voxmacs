@@ -7,8 +7,10 @@
 ;; Runs parsed commands from the selected window's buffer.  Actions
 ;; (`voxmacs-define-action') act on targets; other commands
 ;; (`voxmacs-define-command') take the fields the grammar fills.  Each
-;; is a function named after its words, `voxmacs-say-chuck' or
-;; `voxmacs-say-scratch-that', which signals a `user-error' to refuse.
+;; has a handler, which signals a `user-error' to refuse, and a command
+;; named after its words, `voxmacs-say-chuck' or
+;; `voxmacs-say-scratch-that', which a voice command counts as and M-x
+;; runs on the selection.
 ;; Targets may be in any visible window: edits happen there without
 ;; moving focus, while actions that place the cursor select the
 ;; target's window.
@@ -57,10 +59,6 @@ targets.  A prompt keeps the vocabulary of the window it was opened from."
           'code
         own))))
 
-(defvar voxmacs-vocabulary-change-hook nil
-  "Hook run when a buffer's vocabulary may have changed, as after
-\"force <language>\".")
-
 (defvar voxmacs-state 'awake
   "Core listening state: `awake' or `asleep'.")
 
@@ -98,7 +96,7 @@ not recording.  Recording starts with the list (record).")
 (defvar voxmacs--queue nil)
 
 (defvar voxmacs-running-function nil
-  "The function of the voice command being reported, such as
+  "The command of the voice command being reported, such as
 `voxmacs-say-chuck', or nil when it is not a command.")
 
 (defun voxmacs-set-state (state)
@@ -153,11 +151,21 @@ reported now instead, leaving `last-command' and any keyboard macro alone."
       (apply #'voxmacs-commands-next (mapcar (lambda (text) (list 'voxmacs-say text)) texts))
     (setq voxmacs--queue (append texts voxmacs--queue))))
 
+(defvar voxmacs--spoken nil
+  "(COMMAND . TEXT): the last voice command run from the command loop, as
+its `voxmacs-say-' command and its words, which `repeat' says again.")
+
 (defun voxmacs-voice-command (event)
-  "Run the voice command EVENT carries."
+  "Run the voice command EVENT carries.  It counts as its `voxmacs-say-'
+command, so `last-command' and `repeat' see that."
   (interactive "e")
-  (let ((voxmacs-commands--queued 0))
-    (voxmacs--run (cadr event))))
+  (let* ((text (cadr event))
+         (fn (let ((voxmacs-commands--queued 0)) (voxmacs--run text))))
+    (when (and fn (eq this-command 'voxmacs-voice-command))
+      ;; The command loop leaves `last-repeatable-command' alone after a
+      ;; list event such as this one.
+      (setq this-command fn real-this-command fn last-repeatable-command fn
+            voxmacs--spoken (cons fn text)))))
 
 (define-key global-map [voxmacs-say] #'voxmacs-voice-command)
 (dolist (command '(voxmacs-voice-command voxmacs-commands--call voxmacs-commands--read))
@@ -179,6 +187,9 @@ reported now instead, leaving `last-command' and any keyboard macro alone."
   (defun voxmacs--say-symbol (name)
     (intern (concat "voxmacs-say-" (string-replace " " "-" name))))
 
+  (defun voxmacs--handler-symbol (name)
+    (intern (concat "voxmacs--say-" (string-replace " " "-" name))))
+
   (defun voxmacs--lax-arglist (arglist)
     "ARGLIST taking, and ignoring, any keywords it does not name."
     (cond ((memq '&allow-other-keys arglist) arglist)
@@ -186,18 +197,52 @@ reported now instead, leaving `last-command' and any keyboard macro alone."
           (t (append arglist '(&key &allow-other-keys)))))
 
   (defun voxmacs--definition (registry name arglist docstring body)
-    "Code defining `voxmacs-say-NAME' and registering it in REGISTRY with
-the properties BODY starts with."
-    (let ((fn (voxmacs--say-symbol name))
+    "Code defining NAME's handler, the command `voxmacs-say-NAME', and
+registering them in REGISTRY with the properties BODY starts with."
+    (let ((handler (voxmacs--handler-symbol name))
+          (words (and (eq registry 'voxmacs--commands)
+                      (seq-some (lambda (a) (and (symbolp a) (not (memq a '(&key count))))) arglist)))
           props)
       (while (keywordp (car body))
         (push (pop body) props)
         (push (pop body) props))
       `(progn
-         (cl-defun ,fn ,(voxmacs--lax-arglist arglist) ,docstring ,@body)
-         (put ',fn 'voxmacs-name ,name)
-         (put ',fn 'find-function-type-alist '((nil . voxmacs--find-definition)))
-         (voxmacs--register ',registry ,name (list :function #',fn ,@(nreverse props)))))))
+         (cl-defun ,handler ,(voxmacs--lax-arglist arglist) ,docstring ,@body)
+         (voxmacs--register ',registry ,name
+                            (list :function #',handler
+                                  :command (voxmacs--define-say ',registry ,name ,docstring ,(and words t))
+                                  ,@(nreverse props)))
+         (put ',(voxmacs--say-symbol name) 'find-function-type-alist '((nil . voxmacs--find-definition)))))))
+
+(defun voxmacs--define-say (registry name doc &optional needs-words)
+  "Define the command `voxmacs-say-NAME', documented by DOC, which runs
+NAME from REGISTRY as `voxmacs--say-interactively' says.  With
+NEEDS-WORDS it refuses, since only speech fills its arguments.  Return
+the command."
+  (let ((fn (voxmacs--say-symbol name)))
+    (defalias fn (lambda (&optional arg)
+                   (interactive "P")
+                   (voxmacs--say-interactively registry name arg needs-words))
+      doc)
+    (put fn 'voxmacs-name name)
+    (add-to-list 'mc--default-cmds-to-run-once fn)
+    fn))
+
+(defun voxmacs--say-interactively (registry name arg needs-words)
+  "Run NAME from REGISTRY as a command: under `repeat', the words last
+spoken for it again; otherwise an action on the selection or the cursor,
+or a command with ARG as its count, refusing with NEEDS-WORDS."
+  (let ((fn (voxmacs--say-symbol name))
+        (voxmacs-commands--queued 0))
+    (cond ((and (eq real-this-command 'repeat) (eq (car voxmacs--spoken) fn))
+           (voxmacs--run (cdr voxmacs--spoken)))
+          (needs-words (user-error "`%s' takes words; say it instead" fn))
+          (t (with-current-buffer (window-buffer (selected-window))
+               (voxmacs--run-parsed
+                name (if (eq registry 'voxmacs--actions)
+                         (list :action name :modifiers nil :mark "this")
+                       (append (list :command name) (and arg (list :count (prefix-numeric-value arg)))))
+                (cdr (assoc name (symbol-value registry)))))))))
 
 (defun voxmacs--find-definition (fn)
   "Move to the `voxmacs-define-action' or `voxmacs-define-command' that
@@ -210,8 +255,9 @@ made FN in this buffer, for `find-function'."
   (setf (alist-get name (symbol-value registry) nil nil #'equal) props))
 
 (defmacro voxmacs-define-action (name arglist docstring &rest body)
-  "Define the action NAME, a word the vocabulary's action slots bind, as
-the function `voxmacs-say-NAME'.  It takes the targets, as cursorfree
+  "Define the action NAME, a word the vocabulary's action slots bind, and
+the command `voxmacs-say-NAME', which acts on the selection or the
+cursor.  BODY takes the targets, as cursorfree
 targets, then the keywords ARGLIST names from :position, :dests (the
 destinations), :name, :formatter and :here.  Afterwards \"that\" names
 the targets, or what the body passed to `voxmacs-that'.
@@ -231,17 +277,22 @@ BODY may start with:
   :direct t          run outside the undo history, changing no text
   :accepts-text t    a store or literal target is put at the destinations
   :after-store NAME  with a store destination, run action NAME on the
-                     targets after storing them"
+                     targets after storing them
+  :cursorless (LABEL THEIRS OURS)  how it differs from Cursorless or
+                     Talon, a row of the documentation's table under
+                     LABEL, or NAME when LABEL is nil"
   (declare (indent 2) (doc-string 3))
   (voxmacs--definition 'voxmacs--actions name arglist docstring body))
 
 (defmacro voxmacs-define-command (name arglist docstring &rest body)
-  "Define the command NAME, the words the vocabulary names it by, as the
-function `voxmacs-say-NAME'.  It takes the keywords ARGLIST names from
+  "Define the command NAME, the words the vocabulary names it by, and the
+command `voxmacs-say-NAME', whose prefix argument is the count.  BODY
+takes the keywords ARGLIST names from
 the fields the grammar fills (:name, :formatter, :text, :language,
 :count, :keys, :unit) and signals a `user-error' to refuse.  Returning
 `ignored' reports the command ignored.  BODY may start with:
-  :history nil   neither \"repeat that\" nor a macro records it"
+  :history nil   neither \"repeat that\" nor a macro records it
+  :cursorless    as for `voxmacs-define-action'"
   (declare (indent 2) (doc-string 3))
   (voxmacs--definition 'voxmacs--commands name arglist docstring body))
 
@@ -268,9 +319,12 @@ COMMAND, with OPTIONS as its properties."
   (pcase-dolist (`(,spoken ,command . ,options) entries)
     (when (or (voxmacs--action spoken) (voxmacs--command spoken))
       (error "voxmacs: %S already means something" spoken))
-    (let ((fn (voxmacs--say-symbol spoken)))
-      (defalias fn (funcall function command options) (format doc command))
-      (voxmacs--register registry spoken (cons :function (cons fn options))))
+    (let ((handler (voxmacs--handler-symbol spoken))
+          (doc (format doc command)))
+      (defalias handler (funcall function command options) doc)
+      (voxmacs--register registry spoken (append (list :function handler
+                                                       :command (voxmacs--define-say registry spoken doc))
+                                                 options)))
     (push spoken (alist-get table voxmacs--tables))))
 
 ;;;; Dispatch
@@ -282,21 +336,30 @@ COMMAND, with OPTIONS as its properties."
     (voxmacs-grammar-parse text (voxmacs-listening-vocabulary))))
 
 (defun voxmacs--run (text)
+  "Run the voice command TEXT.  Return its `voxmacs-say-' command, or nil
+when TEXT is not a command."
   (with-current-buffer (window-buffer (selected-window))
     (let* ((cmd (voxmacs--parse text))
-           (action (plist-get cmd :action))
-           (props (if action (voxmacs--action action) (voxmacs--command (plist-get cmd :command)))))
+           (props (if-let* ((action (plist-get cmd :action)))
+                      (voxmacs--action action)
+                    (voxmacs--command (plist-get cmd :command)))))
       (if (null cmd)
           (voxmacs--report text (if (eq voxmacs-state 'asleep) 'ignored 'rejected)
                            (unless (eq voxmacs-state 'asleep) "not a command: %S") text)
-        (let ((voxmacs-running-function (plist-get props :function)))
-          (voxmacs--dispatch text (lambda ()
-                                    (cond (action (voxmacs--run-action action (cddr cmd)))
-                                          (props (apply (plist-get props :function) (cddr cmd)))
-                                          (t (user-error "no command %s" (plist-get cmd :command)))))))
+        (voxmacs--run-parsed text cmd props)
         (unless (and (plist-member props :history) (not (plist-get props :history)))
           (setq voxmacs--last-command text)
-          (when voxmacs--macro-recording (push text voxmacs--macro-recording)))))))
+          (when voxmacs--macro-recording (push text voxmacs--macro-recording)))
+        (plist-get props :command)))))
+
+(defun voxmacs--run-parsed (text cmd props)
+  "Run CMD, parsed from TEXT, whose definition has PROPS, and report it."
+  (let ((action (plist-get cmd :action))
+        (voxmacs-running-function (plist-get props :command)))
+    (voxmacs--dispatch text (lambda ()
+                              (cond (action (voxmacs--run-action action (cddr cmd)))
+                                    (props (apply (plist-get props :function) (cddr cmd)))
+                                    (t (user-error "no command %s" (plist-get cmd :command))))))))
 
 (defun voxmacs--dispatch (text fn)
   "Call FN for the command TEXT and report how it went."

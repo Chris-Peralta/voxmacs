@@ -95,11 +95,11 @@ go back to its major mode's."
     (when (and name (not (voxmacs-languages-mode name)))
       (user-error "no mode for %s here" spoken))
     (with-current-buffer (window-buffer (or (minibuffer-selected-window) (selected-window)))
-      (setq voxmacs-language name))
-    (run-hooks 'voxmacs-vocabulary-change-hook)))
+      (setq voxmacs-language name))))
 
 (voxmacs-define-command "force" (&key language)
   "Edit the selected buffer as LANGUAGE, as inside a code block."
+  :cursorless '("force python" "sets the language everywhere" "sets it for the current buffer, and only for languages Emacs has a mode for")
   (voxmacs--force language))
 
 (voxmacs-define-command "clear language mode" ()
@@ -110,10 +110,12 @@ go back to its major mode's."
 
 (voxmacs-define-command "scratch that" ()
   "Undo the last voice command, in every buffer it changed."
+  :cursorless '(nil "undoes the last thing you dictated" "undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since")
   (voxmacs--replay 'voxmacs--history 'voxmacs--redo "undo"))
 
 (voxmacs-define-command "redo that" ()
   "Redo what \"scratch that\" undid."
+  :cursorless '(nil "(Talon) redoes the last undo" "redoes the last \"scratch that\" in every buffer it changed, until you say another command")
   (voxmacs--replay 'voxmacs--redo 'voxmacs--history "redo"))
 
 (defun voxmacs--repeat (n)
@@ -352,6 +354,7 @@ Talon extends the selection and then deletes."
 
 (voxmacs-define-command "recent list" ()
   "Show the phrases dictated last, numbered."
+  :cursorless '(nil "in a window" "in the echo area, the last ten")
   :history nil
   (unless voxmacs--recent (user-error "nothing dictated yet"))
   (message "voxmacs: %s" (string-join (seq-map-indexed (lambda (p i) (format "%d: %s" (1+ i) p))
@@ -359,12 +362,12 @@ Talon extends the selection and then deletes."
                                       "  ")))
 
 (voxmacs-define-command "recent repeat" (&key count)
-  "Type the COUNTth newest phrase again."
+  "Type a recent phrase again: COUNT 1 is the newest."
   :history nil
   (voxmacs--prose (voxmacs--recent-phrase count) t))
 
 (voxmacs-define-command "recent copy" (&key count)
-  "Copy the COUNTth newest phrase to the kill ring."
+  "Copy a recent phrase to the kill ring: COUNT 1 is the newest."
   :history nil
   (kill-new (voxmacs--recent-phrase count)))
 
@@ -376,6 +379,7 @@ dictated."
 
 (voxmacs-define-command "copy to vocabulary" (&key text)
   "Teach dictation the selected word, said as TEXT or as it reads."
+  :cursorless '("copy to vocab" "teaches the recognizer the word" "types the word when you say it, as a replacement, since the dictation model can't learn words")
   (voxmacs--add-replacement text))
 
 (voxmacs-define-command "copy to replacements" (&key text)
@@ -419,28 +423,29 @@ height, by `voxmacs-split-resize-lines' without a prefix argument."
   (interactive (list (voxmacs--resize-lines)))
   (shrink-window lines (window-full-height-p)))
 
-(defconst voxmacs--table-commands
-  '(("split" ("right" . voxmacs-split-right) ("down" . voxmacs-split-down)
-     ("next" . other-window) ("last" . voxmacs-split-last) ("solo" . delete-other-windows)
-     ("max" . maximize-window) ("rebalance" . balance-windows)
-     ("grow" . voxmacs-split-grow) ("shrink" . voxmacs-split-shrink))
-    ("tab" ("next" . tab-next) ("previous" . tab-previous) ("close" . tab-close) ("open" . tab-new)))
-  "For each command, the Emacs command each word after it calls.")
+(defun voxmacs--register-command-rows (table entries)
+  "Register ENTRIES, as `voxmacs-custom-commands' describes them, for TABLE.
+A count said after one is its prefix argument."
+  (voxmacs--register-table table 'voxmacs--commands entries
+                           (lambda (command _) (cl-function (lambda (&key count &allow-other-keys) (voxmacs-commands-call-command command count))))
+                           "Call `%s'."))
 
-(defun voxmacs--table-command (command name count)
-  "Call the Emacs command NAME names after COMMAND in
-`voxmacs--table-commands', with COUNT as its prefix argument."
-  (voxmacs-commands-call-command (alist-get name (alist-get command voxmacs--table-commands nil nil #'equal)
-                                            nil nil #'equal)
-                                 count))
+(defconst voxmacs--command-rows
+  '(("split right" voxmacs-split-right) ("split down" voxmacs-split-down)
+    ("split next" other-window) ("split last" voxmacs-split-last) ("split solo" delete-other-windows)
+    ("split max" maximize-window) ("split rebalance" balance-windows)
+    ("split grow" voxmacs-split-grow
+     :cursorless ("split grow, split shrink" "(Talon)" "five lines or columns, or as many as you say"))
+    ("split shrink" voxmacs-split-shrink)
+    ("tab next" tab-next) ("tab previous" tab-previous) ("tab close" tab-close) ("tab open" tab-new))
+  "The commands that call an Emacs command, as entries of
+`voxmacs-custom-commands'.")
 
-(voxmacs-define-command "split" (&key name count)
-  "Split, select, close or resize windows as NAME says; \"grow\" and
-\"shrink\" take COUNT lines, or `voxmacs-split-resize-lines'."
-  (voxmacs--table-command "split" name count))
+(voxmacs--register-command-rows 'command-rows voxmacs--command-rows)
 
 (voxmacs-define-command "scroll up" (&key count)
   "Scroll the window back COUNT lines, or half a window."
+  :cursorless '("scroll up, scroll down" "(Talon) scroll by the mouse wheel" "half a window, or as many lines as you say; \"page up\" and \"page down\" are keys")
   (voxmacs--window-errors (scroll-down (or count (/ (window-body-height) 2)))))
 
 (voxmacs-define-command "scroll down" (&key count)
@@ -450,10 +455,6 @@ height, by `voxmacs-split-resize-lines' without a prefix argument."
 (voxmacs-define-command "go split" (&key count)
   "Select window number COUNT."
   (select-window (voxmacs-window count)))
-
-(voxmacs-define-command "tab" (&key name)
-  "Go to the next or previous tab, close this one or open one."
-  (voxmacs--table-command "tab" name nil))
 
 ;;;; Custom commands
 
@@ -467,9 +468,7 @@ For example, (\"git stage\" vc-next-action)."
   :initialize #'custom-initialize-reset
   :set (lambda (symbol value)
          (set-default symbol value)
-         (voxmacs--register-table 'custom-commands 'voxmacs--commands value
-                                  (lambda (command _) (lambda (&rest _) (voxmacs-commands-call-command command)))
-                                  "Call `%s'.")
+         (voxmacs--register-command-rows 'custom-commands value)
          (voxmacs-grammar-set-runtime-slot "customcommand" (mapcar #'car value))))
 
 (provide 'voxmacs-controls)

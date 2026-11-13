@@ -39,9 +39,7 @@ the commands, with \"wake\" for the wake phrase and the drop phrase."
   (should (equal (voxmacs-test--slot "modkey") (mapcar #'car voxmacs-commands--modifiers)))
   (should-not (seq-difference voxmacs-dictate--prose (voxmacs-test--slot "formatter")))
   (should-not (seq-difference (mapcar #'car voxmacs-hats--spoken-shapes) (voxmacs-test--slot "shape")))
-  (should (equal (mapcar #'car (alist-get "split" voxmacs--table-commands nil nil #'equal))
-                 (append (voxmacs-test--slot "splitto") (voxmacs-test--slot "splitsize"))))
-  (should (equal (mapcar #'car (alist-get "tab" voxmacs--table-commands nil nil #'equal))
-                 (voxmacs-test--slot "tabto"))))
+  (should (equal (sort (mapcar #'car voxmacs--command-rows) #'string<)
+                 (sort (append (voxmacs-test--slot "rowcommand") (voxmacs-test--slot "countcommand")) #'string<))))
 
 (provide 'voxmacs-words-test)

@@ -29,9 +29,11 @@ Inside BODY, `received' returns the messages the helper got."
      (unwind-protect
          (voxmacs-test-with-buffer "alpha beta gamma\n" '(("default" ?a 1) ("blue" ?b 7) ("default" ?g 12))
            (add-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
+           (add-hook 'post-command-hook #'voxmacs--after-command)
            (voxmacs--start)
            ,@body)
        (remove-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
+       (remove-hook 'post-command-hook #'voxmacs--after-command)
        (when voxmacs--process (delete-process voxmacs--process))
        (setq voxmacs--process nil)
        (delete-file file)
@@ -328,6 +330,14 @@ Inside BODY, `received' returns the messages the helper got."
     (voxmacs-test--settle)
     (should (equal (mapcar (lambda (m) (alist-get 'name m)) (funcall received)) '("awake" "dictation" "awake")))
     (should (equal (buffer-string) "alpha beta gamma\nsee you"))))
+
+(ert-deftest voxmacs-bridge-switches-the-vocabulary-when-a-command-changes-the-mode ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 2)))
+    (voxmacs-test--wait (lambda () (= 1 (length (funcall received)))))
+    (let ((overriding-terminal-local-map (define-keymap "<voxmacs-test-elisp>" #'emacs-lisp-mode)))
+      (execute-kbd-macro [voxmacs-test-elisp]))
+    (voxmacs-test--wait (lambda () (= 2 (length (funcall received)))))
+    (should (equal (mapcar (lambda (m) (alist-get 'name m)) (funcall received)) '("awake" "code")))))
 
 (ert-deftest voxmacs-bridge-refuses-dictation-without-the-model ()
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))

@@ -52,7 +52,9 @@ practice text.
   hat settings.
 - `voxmacs-run-command`: type a command instead of speaking it.
 - `voxmacs-heard`: each phrase heard and how it went, linked to the
-  command's documentation.
+  command's documentation. [docs/commands.md](docs/commands.md) lists
+  every action and command; each is also an Emacs command,
+  `voxmacs-say-chuck` for "chuck", which C-x z repeats after you say it.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.
 

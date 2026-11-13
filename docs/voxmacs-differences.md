@@ -59,13 +59,10 @@ any new commands have been chosen to limit mishearings and performance.
 
 | | Cursorless / Talon | voxmacs |
 |---|---|---|
-| scratch that | undoes the last thing you dictated | undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since |
 | dictation mode | the speech model types | needs the optional dictation model |
 | punctuation in dictation | many names ("asterisk", "hash sign", "L paren"...) | comma, period, full stop, question mark, exclamation mark or point, colon, semicolon, new line, new paragraph |
 | nope that, nope selection, go head, go tail | in dictation mode | "scratch that", "scratch selection", "go line start", "go line end" only |
 | capitals in dictation | from what was dictated before, or the text before the cursor in some apps | from the text before the cursor, and "i" is always "I" |
-| copy to vocab | teaches the recognizer the word | types the word when you say it, as a replacement, since the dictation model can't learn words |
-| recent list | in a window | in the echo area, the last ten |
 | code scopes like "funk" | any language with a parser | need a tree-sitter parser, except funk, arg, statement, string, comment, call, list, map and identifier |
 | ordinal ranges | "first past third funk" | not yet |
 | symbols | several words for most symbols ("paren", "L paren", "left paren") | one each, listed in the tutorial; "-" is only "minus", since "dash" is a formatter |
@@ -78,27 +75,39 @@ any new commands have been chosen to limit mishearings and performance.
 | modifier chains | any length | up to three modifiers |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
-| force python | sets the language everywhere | sets it for the current buffer, and only for languages Emacs has a mode for |
 | hat shapes, navy and apricot | turned on in Cursorless's settings | turned on with `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` |
-| split grow, split shrink | (Talon) | five lines or columns, or as many as you say |
-| redo that | (Talon) redoes the last undo | redoes the last "scratch that" in every buffer it changed, until you say another command |
-| drag up, drag down | (Talon) move the line at the cursor | also take a target: "drag up air past bomb" |
+
+## Actions and commands
+
+<!-- Generated from the definitions by tools/docs.sh. -->
+| | Cursorless / Talon | voxmacs |
+|---|---|---|
 | indent, dedent | the editor's indent size | `standard-indent` columns (four unless your mode sets it) |
-| arrange, shuffle, reverse | reorder several targets | also reorder the lines of a single target: "arrange air past bomb" |
+| drag up, drag down | (Talon) move the line at the cursor | also take a target: "drag up air past bomb" |
 | increment, decrement | a number target | every whole number in the target |
+| arrange, shuffle, reverse | reorder several targets | also reorder the lines of a single target: "arrange air past bomb" |
 | collapse, unfold | the editor's code folding | hide the target's lines after its first, wherever it is; "unfold" shows the folds on the target's lines |
-| highlight | | stays until the next "highlight"; highlighting the same targets again clears it |
-| follow | opens the link | also buttons, Org links and file names, and otherwise goes to the definition |
+| highlight |  | stays until the next "highlight"; highlighting the same targets again clears it |
 | scout, scout all | the editor's find in file and find in files | isearch from the cursor; the project with `project-find-regexp` |
+| follow | opens the link | also buttons, Org links and file names, and otherwise goes to the definition |
 | hover | a popup | eldoc's documentation buffer |
 | type deaf, relabel, quick fix, extract | the editor's language server | need eglot |
+| force python | sets the language everywhere | sets it for the current buffer, and only for languages Emacs has a mode for |
+| scratch that | undoes the last thing you dictated | undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since |
+| redo that | (Talon) redoes the last undo | redoes the last "scratch that" in every buffer it changed, until you say another command |
+| recent list | in a window | in the echo area, the last ten |
+| copy to vocab | teaches the recognizer the word | types the word when you say it, as a replacement, since the dictation model can't learn words |
+| split grow, split shrink | (Talon) | five lines or columns, or as many as you say |
 | scroll up, scroll down | (Talon) scroll by the mouse wheel | half a window, or as many lines as you say; "page up" and "page down" are keys |
+<!-- End of generated rows. -->
 
 ## Only in voxmacs
 
 | Say | Does |
 |---|---|
 | run save buffer | `M-x save-buffer` |
+| C-x z | says the last voice command again; `M-x voxmacs-say-chuck` chucks the selection |
+| C-u, then a command | gives the Emacs command a custom action or command calls its prefix argument |
 | go ahead | RET in a prompt |
 | cancel | C-g |
 | take left paint | the target and the text before it, up to a space |
@@ -119,7 +128,8 @@ said differently from how they're spelled, set
 
 Words are renamed with `voxmacs-spoken-forms`, not Cursorless's spoken
 form files. It renames entries of the word lists (letters, actions,
-commands, scopes...), not joining words such as "at". Custom actions
+commands, scopes...), not joining words such as "at". Renaming "split"
+renames it in "split right" and the other split commands too. Custom actions
 are `voxmacs-custom-actions`, not actions_custom.csv, and custom
 commands `voxmacs-custom-commands`, not .talon files; both call Emacs
 commands. [example-config.el](example-config.el) shows them beside the

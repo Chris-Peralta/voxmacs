@@ -116,11 +116,11 @@ release archive unpacked into `user-emacs-directory'."
   (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
 
 (add-hook 'voxmacs-grammar-change-hook #'voxmacs--on-grammar-change)
-(add-hook 'voxmacs-vocabulary-change-hook #'voxmacs--on-grammar-change)
 
-(defun voxmacs--on-buffer-change (&rest _)
-  (when (and (voxmacs-running-p) (eq voxmacs-state 'awake))
-    (voxmacs--send-vocabulary)))
+(defun voxmacs--after-command ()
+  "Send the vocabulary if the command changed it: another buffer or window,
+a major or minor mode, a parser, a forced language."
+  (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
 
 ;;;; Receiving
 

@@ -54,14 +54,12 @@ now, as a phrase answering a running command's prompt does."
         (voxmacs-load-macros)
         (global-hatty-mode 1)
         (add-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
-        (add-hook 'window-buffer-change-functions #'voxmacs--on-buffer-change)
-        (add-hook 'window-selection-change-functions #'voxmacs--on-buffer-change))
+        (add-hook 'post-command-hook #'voxmacs--after-command))
     (voxmacs-off)
     (global-hatty-mode -1)
     (voxmacs-hats-restore-styles)
     (remove-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
-    (remove-hook 'window-buffer-change-functions #'voxmacs--on-buffer-change)
-    (remove-hook 'window-selection-change-functions #'voxmacs--on-buffer-change)))
+    (remove-hook 'post-command-hook #'voxmacs--after-command)))
 
 ;;;###autoload
 (defun voxmacs-on ()

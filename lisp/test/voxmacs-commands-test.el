@@ -150,6 +150,54 @@
       (customize-set-variable 'voxmacs-custom-commands nil))
     (should-not (voxmacs-grammar-parse "git stage" 'awake))))
 
+(defun voxmacs-test-prefix (arg)
+  (interactive "P")
+  (insert (format "%S" arg)))
+
+(ert-deftest voxmacs-typed-prefix-argument-reaches-the-emacs-command ()
+  (voxmacs-test-with-buffer "" nil
+    (unwind-protect
+        (progn
+          (customize-set-variable 'voxmacs-custom-commands '(("git stage" voxmacs-test-prefix)))
+          (customize-set-variable 'voxmacs-custom-actions '(("push down" voxmacs-test-prefix :stay t)))
+          (execute-kbd-macro (vector ?\C-u '(voxmacs-say "git stage") 'voxmacs-test-end))
+          (should (equal (buffer-string) "(4)"))
+          (execute-kbd-macro (vector '(voxmacs-say "git stage") 'voxmacs-test-end))
+          (should (equal (buffer-string) "(4)nil"))
+          (execute-kbd-macro (vector ?\C-u ?3 '(voxmacs-say "push down this") 'voxmacs-test-end))
+          (should (equal (buffer-string) "(4)3nil")))
+      (customize-set-variable 'voxmacs-custom-commands nil)
+      (customize-set-variable 'voxmacs-custom-actions nil))))
+
+(ert-deftest voxmacs-say-commands-run-from-m-x ()
+  (voxmacs-test-with-buffer "one two" nil
+    (transient-mark-mode 1)
+    (set-mark 1)
+    (goto-char 4)
+    (call-interactively #'voxmacs-say-chuck)
+    (should (equal (buffer-string) "two"))
+    (voxmacs-test-from-timer "spell air")
+    (let ((current-prefix-arg 2))
+      (call-interactively #'voxmacs-say-repeat-that))
+    (voxmacs-test--command-loop)
+    (should (equal (buffer-string) "aaatwo"))
+    (should-error (call-interactively #'voxmacs-say-spell) :type 'user-error)))
+
+(defvar voxmacs-test--last nil)
+
+(defun voxmacs-test-note-last ()
+  (interactive)
+  (setq voxmacs-test--last last-command))
+
+(define-key global-map [voxmacs-test-note-last] #'voxmacs-test-note-last)
+
+(ert-deftest voxmacs-voice-command-counts-as-its-command ()
+  (voxmacs-test-with-buffer "" nil
+    (execute-kbd-macro (vector '(voxmacs-say "spell air bomb") 'voxmacs-test-note-last))
+    (should (eq voxmacs-test--last 'voxmacs-say-spell))
+    (execute-kbd-macro (vconcat (vector '(voxmacs-say "spell air bomb")) (kbd "C-x z") (vector 'voxmacs-test-end)))
+    (should (equal (buffer-string) "ababab"))))
+
 (ert-deftest voxmacs-custom-command-may-not-take-a-word-in-use ()
   (should-error (customize-set-variable 'voxmacs-custom-commands '(("chuck" ignore))))
   (customize-set-variable 'voxmacs-custom-commands nil))

@@ -110,7 +110,7 @@
     (should (equal (voxmacs-grammar-parse "no cap" 'dictation) '(:command "no cap")))
     (should (equal (voxmacs-grammar-parse "undo that" 'awake) '(:command "scratch that")))
     (should-not (voxmacs-grammar-parse "scratch that" 'awake))
-    (should (equal (voxmacs-grammar-parse "window right" 'awake) '(:command "split" :name "right")))
+    (should (equal (voxmacs-grammar-parse "window right" 'awake) '(:command "split right")))
     (should (equal (plist-get (voxmacs-grammar-parse "take this window two" 'awake) :window) 2))
     (should (equal (voxmacs-grammar-parse "say air remove" 'awake)
                    '(:command "dictate" :formatter "say" :text "air remove")))

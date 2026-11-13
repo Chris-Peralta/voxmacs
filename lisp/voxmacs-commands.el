@@ -119,10 +119,12 @@ and C-g quits it."
   (call-interactively (or (command-remapping command) command)))
 
 (defun voxmacs-commands-call-command (command &optional count)
-  "Call COMMAND from the command loop, with COUNT as its prefix argument."
-  (voxmacs-commands-call (lambda ()
-                           (let ((current-prefix-arg count))
-                             (voxmacs-commands-interactively command)))))
+  "Call COMMAND from the command loop, with COUNT as its prefix argument,
+or else the one typed before the voice command."
+  (let ((arg (or count current-prefix-arg)))
+    (voxmacs-commands-call (lambda ()
+                             (let ((current-prefix-arg arg))
+                               (voxmacs-commands-interactively command))))))
 
 (defun voxmacs-commands-press (key)
   "Press KEY in the active minibuffer.  Return nil when there is none."

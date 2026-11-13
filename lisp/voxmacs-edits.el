@@ -193,6 +193,7 @@ instance\" after them (Cursorless \"from\")."
 
 (voxmacs-define-action "indent" (sources)
   "Shift the targets' lines right by `standard-indent'."
+  :cursorless '("indent, dedent" "the editor's indent size" "`standard-indent` columns (four unless your mode sets it)")
   (voxmacs--on-lines sources (lambda (beg end) (indent-rigidly beg end standard-indent))))
 
 (voxmacs-define-action "dedent" (sources)
@@ -225,6 +226,7 @@ instance\" after them (Cursorless \"from\")."
 
 (voxmacs-define-action "drag up" (sources)
   "Move the targets' lines up one line (Talon)."
+  :cursorless '("drag up, drag down" "(Talon) move the line at the cursor" "also take a target: \"drag up air past bomb\"")
   (voxmacs-that (voxmacs--each sources (lambda (r) (voxmacs--drag r t)))))
 
 (voxmacs-define-action "drag down" (sources)
@@ -256,6 +258,7 @@ instance\" after them (Cursorless \"from\")."
 
 (voxmacs-define-action "increment" (sources)
   "Add one to each number in the targets."
+  :cursorless '("increment, decrement" "a number target" "every whole number in the target")
   (voxmacs--replace-each sources (lambda (s) (voxmacs--step s 1))))
 
 (voxmacs-define-action "decrement" (sources)
@@ -264,6 +267,7 @@ instance\" after them (Cursorless \"from\")."
 
 (voxmacs-define-action "arrange" (sources)
   "Sort the targets, or one target's lines (Cursorless \"sort\")."
+  :cursorless '("arrange, shuffle, reverse" "reorder several targets" "also reorder the lines of a single target: \"arrange air past bomb\"")
   (voxmacs-that (voxmacs--permute sources 'arrange)))
 
 (voxmacs-define-action "shuffle" (sources)
@@ -480,9 +484,11 @@ it is on them.  Return markers around them."
 
 (defun voxmacs--call-at (command sources &optional stay)
   "From the command loop, select each of SOURCES in turn and call COMMAND
-interactively there; then put the cursor back, or with STAY leave it
-and push the mark where it was."
-  (let ((regions (mapcar #'voxmacs--region sources)))
+interactively there, with the prefix argument typed before the voice
+command; then put the cursor back, or with STAY leave it and push the
+mark where it was."
+  (let ((regions (mapcar #'voxmacs--region sources))
+        (arg current-prefix-arg))
     (voxmacs-commands-call
      (lambda ()
        (let ((window (selected-window))
@@ -493,7 +499,8 @@ and push the mark where it was."
            (voxmacs--focus (marker-buffer beg))
            (goto-char beg)
            (if (= beg end) (deactivate-mark) (push-mark end t t))
-           (voxmacs-commands-interactively command))
+           (let ((current-prefix-arg arg))
+             (voxmacs-commands-interactively command)))
          (if stay
              (with-current-buffer (marker-buffer pt)
                (deactivate-mark)
@@ -555,6 +562,7 @@ screen LINE, as `recenter' counts."
 
 (voxmacs-define-action "collapse" (sources)
   "Hide the targets' lines after their first, with an ellipsis."
+  :cursorless '("collapse, unfold" "the editor's code folding" "hide the target's lines after its first, wherever it is; \"unfold\" shows the folds on the target's lines")
   :direct t
   (let ((folds (seq-keep (lambda (s)
                            (pcase-let ((`(,beg . ,end) (voxmacs--region s)))
@@ -609,6 +617,7 @@ screen LINE, as `recenter' counts."
 (voxmacs-define-action "highlight" (sources)
   "Highlight the targets until the next \"highlight\"; highlighting the
 same targets again clears them."
+  :cursorless '(nil "" "stays until the next \"highlight\"; highlighting the same targets again clears it")
   :direct t
   (let ((same (equal (mapcar (lambda (s) (pcase-let ((`(,beg . ,end) (voxmacs--region s)))
                                            (list (marker-buffer beg) (marker-position beg) (marker-position end))))
@@ -631,6 +640,7 @@ or else the definition of the symbol."
 
 (voxmacs-define-action "scout" (sources)
   "Search the buffer for the target's text from the cursor, with isearch."
+  :cursorless '("scout, scout all" "the editor's find in file and find in files" "isearch from the cursor; the project with `project-find-regexp`")
   :direct t :needs-content t
   (let ((text (cursorfree-get (car sources))))
     (voxmacs-commands-call (lambda () (isearch-forward nil t) (isearch-yank-string text)))))
@@ -655,11 +665,13 @@ or else the definition of the symbol."
   (eldoc-doc-buffer t))
 
 (defconst voxmacs--command-actions
-  '(("follow" voxmacs-follow :stay t)
+  '(("follow" voxmacs-follow :stay t
+     :cursorless (nil "opens the link" "also buttons, Org links and file names, and otherwise goes to the definition"))
     ("define" xref-find-definitions :stay t)
     ("reference" xref-find-references :stay t)
-    ("hover" voxmacs-hover :stay t)
-    ("type deaf" eglot-find-typeDefinition :stay t :check voxmacs--eglot-check)
+    ("hover" voxmacs-hover :stay t :cursorless (nil "a popup" "eldoc's documentation buffer"))
+    ("type deaf" eglot-find-typeDefinition :stay t :check voxmacs--eglot-check
+     :cursorless ("type deaf, relabel, quick fix, extract" "the editor's language server" "need eglot"))
     ("relabel" eglot-rename :check voxmacs--eglot-check)
     ("quick fix" eglot-code-action-quickfix :check voxmacs--eglot-check)
     ("extract" eglot-code-action-extract :check voxmacs--eglot-check))
