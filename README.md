@@ -40,6 +40,9 @@ practice text.
   need the dictation model.
 - Hats come in more shapes and two more colors ("chuck blue fox air") once
   you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`.
+- Rename words and letters with `voxmacs-spoken-forms`.
+  [docs/example-config.el](docs/example-config.el) shows it and the hat
+  settings.
 - `voxmacs-run-command`: type a command instead of speaking it.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.

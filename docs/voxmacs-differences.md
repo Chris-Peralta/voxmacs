@@ -100,3 +100,8 @@ from every interactive command Emacs has loaded, so nothing is listed by
 hand. Names with digits or punctuation can't be said. For parts that are
 said differently from how they're spelled, set
 `voxmacs-command-spellings`, for example `(("goto" . "go to"))`.
+
+Words are renamed with `voxmacs-spoken-forms`, not Cursorless's spoken
+form files. It renames entries of the word lists (letters, actions,
+scopes...), not fixed phrases such as "scratch that". [example-config.el](example-config.el) shows it beside the
+hat settings.

@@ -68,6 +68,25 @@
   (setq voxmacs-grammar--runtime-tick (1+ voxmacs-grammar--runtime-tick))
   (run-hooks 'voxmacs-grammar-change-hook))
 
+(defcustom voxmacs-spoken-forms nil
+  "Alist of (ENTRY . SPOKEN): say SPOKEN for a word or phrase from the
+vocabulary's word lists (letters, actions, scopes, colors, symbols...),
+as Cursorless's spoken form files.  Fixed phrases such as \"scratch
+that\" keep their words.  For example, (\"air\" . \"alpha\") makes the
+letter a \"alpha\" and (\"start of\" . \"beginning of\") renames the
+modifier.  An entry in several lists is renamed in each."
+  :type '(alist :key-type string :value-type string)
+  :group 'voxmacs
+  :initialize #'custom-initialize-default
+  :set (lambda (symbol value)
+         (set-default symbol value)
+         (setq voxmacs-grammar--runtime-tick (1+ voxmacs-grammar--runtime-tick))
+         (run-hooks 'voxmacs-grammar-change-hook)))
+
+(defun voxmacs-grammar--spoken (entry)
+  "How ENTRY, a word list entry, is said, after `voxmacs-spoken-forms'."
+  (alist-get entry voxmacs-spoken-forms entry nil #'equal))
+
 (defun voxmacs-grammar-slots ()
   "Slots as an alist of (NAME-STRING . WORDS)."
   (mapcar (lambda (s)
@@ -172,7 +191,7 @@ word) names, or nil for \"special\"."
                               (pcase-let ((`(,aw . ,an) (voxmacs-grammar--first alt rules slots)))
                                 (setq ws (if (or (eq ws 'any) (eq aw 'any)) 'any (append aw ws))
                                       n (or n an)))))
-                        (cons (mapcar #'car (cdr (assoc name slots))) nil))))))
+                        (cons (mapcar #'caar (cdr (assoc name slots))) nil))))))
         (setq words (if (or (eq words 'any) (eq w 'any)) 'any (append w words))
               nullable n
               nodes (cdr nodes))))
@@ -190,9 +209,11 @@ or none."
 (defun voxmacs-grammar--compile (vocabulary)
   "Parsed templates, rules and slots of VOCABULARY, as a plist.  Rule
 alternatives are (STARTER . NODES), STARTER a set of the words they can
-start with or nil for any; slots are tables from an entry's first word
-to its entries."
-  (let* ((slots (mapcar (lambda (s) (cons (car s) (mapcar #'split-string (cdr s))))
+start with or nil for any; slots are tables from an entry's first
+spoken word to its entries, each (SPOKEN-WORDS . ENTRY)."
+  (let* ((slots (mapcar (lambda (s)
+                          (cons (car s) (mapcar (lambda (e) (cons (split-string (voxmacs-grammar--spoken e)) e))
+                                                (cdr s))))
                         (voxmacs-grammar-slots)))
          (rules (mapcar (lambda (r) (cons (car r) (mapcar #'voxmacs-grammar--parse-template (cdr r))))
                         (voxmacs-grammar-rules vocabulary))))
@@ -204,7 +225,7 @@ to its entries."
           :slots (mapcar (lambda (s)
                            (let ((index (make-hash-table :test #'equal)))
                              (dolist (entry (reverse (cdr s)))
-                               (when entry (push entry (gethash (car entry) index))))
+                               (when (car entry) (push entry (gethash (caar entry) index))))
                              (cons (car s) index)))
                          slots))))
 
@@ -213,7 +234,7 @@ to its entries."
 (defun voxmacs-grammar--compiled (vocabulary)
   (voxmacs-grammar-vocabulary)
   (let ((key (list (car voxmacs-grammar--cache) vocabulary (voxmacs-grammar-wake-phrase)
-                   voxmacs-grammar--runtime-tick)))
+                   voxmacs-grammar--runtime-tick voxmacs-spoken-forms)))
     (or (cdr (assoc key voxmacs-grammar--compiled-cache))
         (let ((g (voxmacs-grammar--compile vocabulary)))
           (setq voxmacs-grammar--compiled-cache
@@ -241,10 +262,10 @@ BINDINGS are newest first; a rule binds (NAME . SUB-BINDINGS) in order."
                   g alt words nil
                   (lambda (rest sub) (funcall next rest (cons (cons name (reverse sub)) bindings))))))
            (when-let* ((index (cdr (assoc name (plist-get g :slots)))))
-             (dolist (entry (and words (gethash (car words) index)))
-               (let ((n (length entry)))
-                 (when (equal (seq-take words n) entry)
-                   (funcall next (nthcdr n words) (cons (cons name (string-join entry " ")) bindings))))))))
+             (pcase-dolist (`(,spoken . ,entry) (and words (gethash (car words) index)))
+               (let ((n (length spoken)))
+                 (when (equal (seq-take words n) spoken)
+                   (funcall next (nthcdr n words) (cons (cons name entry) bindings))))))))
         (`(:word ,w)
          (when (equal (car words) w)
            (funcall next (cdr words) bindings)))))))
@@ -519,10 +540,12 @@ as (:command \"macro\" :name WORD), with :text naming a saved macro."
          (text (string-join (append templates (mapcan (lambda (r) (copy-sequence (cdr r))) rules)) " "))
          (used (seq-filter (lambda (s) (string-search (format "<%s>" (car s)) text))
                            (voxmacs-grammar-slots))))
-    `((slots . ,(or (mapcar (lambda (s) (cons (intern (car s)) (vconcat (cdr s)))) used)
+    `((slots . ,(or (mapcar (lambda (s) (cons (intern (car s)) (vconcat (mapcar #'voxmacs-grammar--spoken (cdr s)))))
+                            used)
                     (make-hash-table)))
       ,@(when rules
-          `((rules . ,(mapcar (lambda (r) (cons (intern (car r)) (vconcat (cdr r)))) rules))))
+          `((rules . ,(mapcar (lambda (r) (cons (intern (car r)) (vconcat (cdr r))))
+                              rules))))
       (templates . ,(vconcat templates)))))
 
 (provide 'voxmacs-grammar)

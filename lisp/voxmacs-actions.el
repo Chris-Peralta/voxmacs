@@ -117,7 +117,7 @@ not recording.  Recording starts with the list (record).")
 and overriding those in `voxmacs-vocabulary-file'."
   :type '(alist :key-type string :value-type string)
   :group 'voxmacs
-  :initialize #'custom-initialize-default
+  :initialize #'custom-initialize-reset
   :set (lambda (symbol value)
          (set-default symbol value)
          (voxmacs-grammar-set-runtime-slot
