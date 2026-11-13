@@ -30,10 +30,14 @@
       (append-to-file (point-min) (point-max) (expand-file-name "events.jsonl" (plist-get voxmacs--recording :dir))))))
 
 (defun voxmacs--hat-map ()
-  "Hats in the current buffer as (COLOR CHAR [LINE COLUMN]) lists."
+  "Hats in the current buffer as (STYLE CHAR [LINE COLUMN]) lists, STYLE
+being the color, then the shape unless plain."
   (mapcar (lambda (hat)
             (let ((pos (marker-position (hatty--hat-marker hat))))
-              (list (symbol-name (hatty--hat-color hat))
+              (list (if (eq (hatty--hat-shape hat) 'default) (symbol-name (hatty--hat-color hat))
+                      (format "%s %s" (hatty--hat-color hat)
+                              (or (car (rassq (hatty--hat-shape hat) voxmacs-hats--spoken-shapes))
+                                  (hatty--hat-shape hat))))
                     (string (hatty--hat-character hat))
                     (save-excursion (goto-char pos) (vector (line-number-at-pos) (current-column))))))
           (seq-filter (lambda (h) (eq (marker-buffer (hatty--hat-marker h)) (current-buffer)))

@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
-// Target is what an action acts on: a hat (color and grapheme, a letter,
-// digit or symbol word, in Letter) or a mark,
+// Target is what an action acts on: a hat (color, shape and grapheme, a
+// letter, digit or symbol word, in Letter) or a mark, in Window when
+// numbered ("this split two"),
 // changed by Modifiers, which apply from the last (nearest the mark) to
 // the first. A line mark ("row", "long row", "up", "down") has a Number;
 // a literal ("car dot", "number five") has only its Literal text.
@@ -17,8 +18,10 @@ type Target struct {
 	Items     []Target   `json:"items,omitempty"`
 	Modifiers []Modifier `json:"modifiers,omitempty"`
 	Color     string     `json:"color,omitempty"`
+	Shape     string     `json:"shape,omitempty"`
 	Letter    string     `json:"letter,omitempty"`
 	Mark      string     `json:"mark,omitempty"`
+	Window    int        `json:"window,omitempty"`
 	Number    *int       `json:"number,omitempty"`
 	Literal   string     `json:"literal,omitempty"`
 	Range     string     `json:"range,omitempty"`
@@ -97,6 +100,9 @@ func (p *Parser) Parse(text string) (Command, bool) {
 		return Command{Command: "prose", Text: m.Text}, true
 	}
 	if c, ok := p.dictationCommand(m); ok {
+		return c, true
+	}
+	if c, ok := p.windowCommand(m); ok {
 		return c, true
 	}
 	if c, ok := p.numberCommand(m); ok {
@@ -211,6 +217,10 @@ func (p *Parser) primitive(bs []Binding) Target {
 			}
 		case "color":
 			t.Color = b.Value
+		case "shape":
+			t.Shape = b.Value
+		case "small":
+			t.Window = p.number(b)
 		case "grapheme":
 			if literal {
 				t.Literal = p.char(b.Sub[0].Value)
@@ -412,6 +422,31 @@ func (p *Parser) dictationCommand(m Match) (Command, bool) {
 		return Command{Command: "replace", Text: m.Slots[FreeSlot]}, true
 	}
 	return Command{}, false
+}
+
+// windowCommand reads "split <direction>", "go split <n>" and "tab
+// <direction>". Count is how many lines "split grow" and "split shrink"
+// take, or which window "go split" selects.
+func (p *Parser) windowCommand(m Match) (Command, bool) {
+	words := strings.Fields(strings.TrimSuffix(m.Text, " "+p.file.Commands["drop"]))
+	if len(words) < 2 {
+		return Command{}, false
+	}
+	var c Command
+	switch {
+	case words[0] == "split" || words[0] == "tab":
+		c = Command{Command: words[0], Name: words[1]}
+	case words[0] == "go" && words[1] == "split":
+		c = Command{Command: "split", Name: "go"}
+	default:
+		return Command{}, false
+	}
+	for _, b := range m.Bindings {
+		if b.Name == "small" {
+			c.Count = p.number(b)
+		}
+	}
+	return c, true
 }
 
 // keyCommand reads key presses, spelling, typed symbols and paired

@@ -26,8 +26,6 @@
   (interactive "sVoxmacs command: ")
   (voxmacs-execute text))
 
-(defvar voxmacs--saved-hatty-shapes nil)
-
 (defun voxmacs--mode-line ()
   (pcase (voxmacs-status)
     ('off " Vox:off")
@@ -46,17 +44,14 @@
   :lighter (:eval (voxmacs--mode-line))
   (if voxmacs-mode
       (progn
-        ;; Commands name colors, not shapes, so only plain hats are reachable.
-        (setq voxmacs--saved-hatty-shapes hatty-shapes
-              hatty-shapes (list (assq 'default hatty-shapes)))
+        (voxmacs-hats-apply-styles)
         (global-hatty-mode 1)
         (add-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
         (add-hook 'window-buffer-change-functions #'voxmacs--on-buffer-change)
         (add-hook 'window-selection-change-functions #'voxmacs--on-buffer-change))
     (voxmacs-off)
     (global-hatty-mode -1)
-    (when voxmacs--saved-hatty-shapes
-      (setq hatty-shapes voxmacs--saved-hatty-shapes))
+    (voxmacs-hats-restore-styles)
     (remove-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
     (remove-hook 'window-buffer-change-functions #'voxmacs--on-buffer-change)
     (remove-hook 'window-selection-change-functions #'voxmacs--on-buffer-change)))

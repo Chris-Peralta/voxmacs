@@ -47,6 +47,9 @@ any new commands have been chosen to limit mishearings and performance.
 | capital | cap (dictation mode) | "cap" alone was mostly not heard |
 | capital that | cap that | "cap that" was heard as "tap that" |
 | copy to vocabulary | copy to vocab | "vocab" was heard as "volka" |
+| glim | eye (hat shape) | "eye" was dropped; cursorfree's word |
+| tab open | tab new (Talon also has "tab open") | "tab new" was heard as the tab key |
+| tab previous | tab last (Talon also has "tab previous") | "tab last" was heard as the tab key |
 
 ## Behavior
 
@@ -72,6 +75,8 @@ any new commands have been chosen to limit mishearings and performance.
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
 | force python | sets the language everywhere | sets it for the current buffer, and only for languages Emacs has a mode for |
+| hat shapes, navy and apricot | turned on in Cursorless's settings | turned on with `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` |
+| split grow, split shrink | (Talon) | five lines or columns, or as many as you say |
 
 ## Only in voxmacs
 
@@ -88,6 +93,7 @@ any new commands have been chosen to limit mishearings and performance.
 | take inside car dollar | the inside of the $...$ around the cursor; "outside" with the dollars |
 | bring car dot after air | brings a character; "number five" brings a number |
 | bring clip after air | pastes the last kill; "bring air to clip" copies, "primary" is the X selection |
+| bring this split two | brings the selection in window two; "split two" alone is the same, and "visible split two" or "line split two" work like other marks. Windows are numbered by winum when it's on, otherwise from the top left |
 
 "run" takes a command's name with its hyphens as spaces. The names come
 from every interactive command Emacs has loaded, so nothing is listed by

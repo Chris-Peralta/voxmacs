@@ -72,7 +72,7 @@
   "Slots as an alist of (NAME-STRING . WORDS)."
   (mapcar (lambda (s)
             (let ((name (symbol-name (car s))))
-              (cons name (or (cdr (assoc name voxmacs-grammar--runtime-slots)) (cdr s)))))
+              (cons name (cdr (or (assoc name voxmacs-grammar--runtime-slots) s)))))
           (voxmacs-grammar--get 'slots)))
 
 (defun voxmacs-grammar--parts (vocabulary)
@@ -325,20 +325,25 @@ for a modifier such as \"inside\"."
          (t (list :type "containing" :scope scope))))))))
 
 (defun voxmacs-grammar--primitive (bindings)
-  "Target plist from a primitive rule's BINDINGS."
-  (let ((get (lambda (k) (cdr (assoc k bindings)))))
+  "Target plist from a primitive rule's BINDINGS.  A hat adds :shape when
+spoken, and a numbered window (\"this split two\") adds :window."
+  (let ((get (lambda (k) (cdr (assoc k bindings))))
+        (window (assoc "small" bindings)))
     (cons :modifiers
           (cons (mapcar (lambda (m) (voxmacs-grammar--modifier (cdr m))) (funcall get "chain"))
-                (cond
+                (append
+                 (cond
                  ((funcall get "car")
                   (list :literal (string (voxmacs-grammar-letter-char (cdar (funcall get "grapheme"))))))
                  ((funcall get "numb") (list :literal (voxmacs-grammar--digits (assoc "number" bindings))))
                  ((funcall get "grapheme")
-                  (list :color (or (funcall get "color") "default") :letter (cdar (funcall get "grapheme"))))
+                  (append (list :color (or (funcall get "color") "default") :letter (cdar (funcall get "grapheme")))
+                          (when-let* ((shape (funcall get "shape"))) (list :shape shape))))
                  ((funcall get "line")
                   (let ((line (funcall get "line")))
                     (list :mark (cdar line) :number (voxmacs-grammar--number (cadr line)))))
-                 (t (list :mark (or (funcall get "mark") "this"))))))))
+                 (t (list :mark (or (funcall get "mark") "this"))))
+                 (when window (list :window (voxmacs-grammar--number window))))))))
 
 (defun voxmacs-grammar--span (bindings)
   "Target plist from a span rule's BINDINGS: a primitive, with :range
@@ -390,6 +395,7 @@ such as \"undo\"."
       (list :command "drop"))
      ((equal (funcall get "text") text) (list :command "prose" :text text))
      ((voxmacs-grammar--dictation-command text bindings))
+     ((voxmacs-grammar--window-command text bindings))
      ((voxmacs-grammar--number-command text bindings))
      ((voxmacs-grammar--key-command text bindings))
      ((seq-some (lambda (b) (member (car b) voxmacs-grammar--action-slots)) bindings)
@@ -449,6 +455,17 @@ N :count C); (:command \"vocab\" :text PHRASE) or (:command \"replace\"
      ((string-prefix-p "recent " text) (list :command "recent" :name (cadr words) :count count))
      ((string-prefix-p "copy to vocabulary" text) (list :command "vocab" :text (funcall get "text")))
      ((string-prefix-p "copy to replacements as " text) (list :command "replace" :text (funcall get "text"))))))
+
+(defun voxmacs-grammar--window-command (text bindings)
+  "\"split <direction> [<n>]\" or \"go split <n>\" as (:command \"split\"
+:name N :count C), N being \"go\" for the latter; \"tab <direction>\" as
+\(:command \"tab\" :name N)."
+  (let ((words (split-string (string-remove-suffix (concat " " (voxmacs-grammar--get 'commands 'drop)) text)))
+        (count (when-let* ((n (assoc "small" bindings))) (voxmacs-grammar--number n))))
+    (pcase words
+      (`("split" ,name . ,_) (list :command "split" :name name :count count))
+      (`("go" "split" . ,_) (list :command "split" :name "go" :count count))
+      (`("tab" ,name) (list :command "tab" :name name)))))
 
 (defun voxmacs-grammar--number-command (text bindings)
   "\"number <number>\" as (:command \"type\" :text DIGITS), or a repeat as

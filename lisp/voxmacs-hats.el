@@ -5,8 +5,8 @@
 ;;; Commentary:
 
 ;; Hats are allocated and drawn by hatty.el.  This file maps spoken
-;; colors and letters onto hatty and adds a pinned hat map for tests,
-;; where window geometry is not reliable.
+;; colors, shapes and letters onto hatty and adds a pinned hat map for
+;; tests, where window geometry is not reliable.
 
 ;;; Code:
 
@@ -15,10 +15,71 @@
 
 (defgroup voxmacs nil "Voice editing." :group 'editing)
 
+(defface voxmacs-hat-navy '((t :foreground "#3a3fa8")) "Navy hat color.")
+(defface voxmacs-hat-apricot '((t :foreground "#f2a66b")) "Apricot hat color.")
+
+(defun voxmacs-hats--set-style (symbol value)
+  (set-default symbol value)
+  (when (bound-and-true-p voxmacs-mode)
+    (voxmacs-hats-apply-styles)))
+
+(defcustom voxmacs-hat-shapes nil
+  "Hat shapes drawn besides the plain one, as in Cursorless's hat shape
+settings, which are off by default.  More shapes put hats on more tokens
+but make commands longer: \"chuck blue fox air\"."
+  :type '(set (const ex) (const fox) (const wing) (const hole) (const frame)
+              (const curve) (const eye) (const play) (const cross) (const bolt))
+  :set #'voxmacs-hats--set-style)
+
+(defcustom voxmacs-hat-extra-colors nil
+  "Hat colors drawn besides the default five, as Cursorless's user colors."
+  :type '(set (const navy) (const apricot))
+  :set #'voxmacs-hats--set-style)
+
+(defconst voxmacs-hats--spoken-shapes '(("glim" . eye))
+  "Spoken shape words that are not hatty's name for the shape.")
+
+(defun voxmacs-hats--shape (word)
+  "hatty's shape symbol for spoken shape WORD."
+  (or (cdr (assoc word voxmacs-hats--spoken-shapes)) (intern word)))
+
+(defvar voxmacs-hats--saved nil
+  "hatty's shapes and colors, as (SHAPES . COLORS), before voxmacs changed them.")
+
+(defun voxmacs-hats-apply-styles ()
+  "Draw the plain shape and `voxmacs-hat-shapes' in the default colors and
+`voxmacs-hat-extra-colors', and let the grammar name only those."
+  (unless voxmacs-hats--saved
+    (setq voxmacs-hats--saved (cons hatty-shapes hatty-colors)))
+  (pcase-let ((`(,shapes . ,colors) voxmacs-hats--saved))
+    (setq hatty-shapes (seq-filter (lambda (s) (memq (car s) (cons 'default voxmacs-hat-shapes))) shapes)
+          hatty-colors (append colors (mapcar (lambda (c) (cons c (intern (format "voxmacs-hat-%s" c))))
+                                              voxmacs-hat-extra-colors))))
+  (voxmacs-grammar-set-runtime-slot
+   "shape" (seq-filter (lambda (w) (assq (voxmacs-hats--shape w) hatty-shapes))
+                       (voxmacs-grammar--get 'slots 'shape)))
+  (voxmacs-grammar-set-runtime-slot
+   "color" (seq-filter (lambda (w) (assq (intern w) hatty-colors))
+                       (voxmacs-grammar--get 'slots 'color)))
+  (when global-hatty-mode
+    (global-hatty-mode -1)
+    (global-hatty-mode 1)))
+
+(defun voxmacs-hats-restore-styles ()
+  "Give hatty back the shapes and colors it had before voxmacs."
+  (when voxmacs-hats--saved
+    (setq hatty-shapes (car voxmacs-hats--saved)
+          hatty-colors (cdr voxmacs-hats--saved)
+          voxmacs-hats--saved nil))
+  (setq voxmacs-grammar--runtime-slots
+        (seq-remove (lambda (s) (member (car s) '("shape" "color"))) voxmacs-grammar--runtime-slots)
+        voxmacs-grammar--runtime-tick (1+ voxmacs-grammar--runtime-tick))
+  (run-hooks 'voxmacs-grammar-change-hook))
+
 (defvar voxmacs-hats-test-map nil
   "When non-nil, pins hats and bypasses hatty.
 A list of (COLOR CHAR POS [BUFFER]), where COLOR is a color name or
-\"default\", CHAR a character, POS a buffer position or (LINE . COLUMN)
+\"default\", followed by a shape name for a shaped hat (\"blue fox\"), CHAR a character, POS a buffer position or (LINE . COLUMN)
 at the start of the session, and BUFFER a buffer name, by default the
 current buffer when the first hat resolves.  Pinned hats are markers,
 so they move with edits like real ones and are never reallocated.")
@@ -60,25 +121,28 @@ so they move with edits like real ones and are never reallocated.")
 a spoken word (\"special\")."
   (if char (eq ch char) (not (memq ch (voxmacs-grammar-graphemes)))))
 
-(defun voxmacs-hats-resolve (color char)
-  "Markers (BEG . END) around the token under the COLOR hat on CHAR, or
-with CHAR nil on a character without a spoken word.  The hat may be in
-any visible window.  Return nil when there is none."
+(defun voxmacs-hats-resolve (color char &optional shape)
+  "Markers (BEG . END) around the token under the COLOR hat of SHAPE (nil
+for the plain one) on CHAR, or with CHAR nil on a character without a
+spoken word.  The hat may be in any visible window.  Return nil when
+there is none."
   (if voxmacs-hats-test-map
-      (when-let* ((hat (seq-find (pcase-lambda (`(,c ,ch ,m))
-                                   (and (equal c color) (voxmacs-hats--matches-p ch char)
+      (when-let* ((style (if shape (concat color " " shape) color))
+                  (hat (seq-find (pcase-lambda (`(,c ,ch ,m))
+                                   (and (equal c style) (voxmacs-hats--matches-p ch char)
                                         (get-buffer-window (marker-buffer m) t)
                                         (< m (with-current-buffer (marker-buffer m) (point-max)))))
                                  (voxmacs-hats--pinned))))
         (voxmacs-hats--token-at (nth 2 hat)))
-    (when-let* ((region (if char (hatty-locate-token char (intern color))
-                          (voxmacs-hats--special (intern color)))))
+    (when-let* ((shape (if shape (voxmacs-hats--shape shape) 'default))
+                (region (if char (hatty-locate-token char (intern color) shape)
+                          (voxmacs-hats--special (intern color) shape))))
       (cons (copy-marker (car region)) (copy-marker (cdr region))))))
 
-(defun voxmacs-hats--special (color)
-  "Token region of the COLOR hat on a character without a spoken word."
+(defun voxmacs-hats--special (color shape)
+  "Token region of the COLOR hat of SHAPE on a character without a spoken word."
   (when-let* ((hat (seq-find (lambda (hat) (and (eq (hatty--hat-color hat) color)
-                                                (eq (hatty--hat-shape hat) 'default)
+                                                (eq (hatty--hat-shape hat) shape)
                                                 (voxmacs-hats--matches-p (hatty--hat-character hat) nil)))
                              (mapcan (lambda (buffer) (copy-sequence (buffer-local-value 'hatty--hats buffer)))
                                      (delete-dups (mapcar #'window-buffer (window-list-1 nil nil 'visible)))))))

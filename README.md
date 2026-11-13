@@ -38,6 +38,8 @@ practice text.
 - Say "dictation mode" to type everything you say, "mixed mode" to run
   commands and type everything else, and "command mode" to go back. Both
   need the dictation model.
+- Hats come in more shapes and two more colors ("chuck blue fox air") once
+  you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`.
 - `voxmacs-run-command`: type a command instead of speaking it.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.

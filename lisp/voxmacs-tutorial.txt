@@ -552,6 +552,12 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   dotted / dub string / string /
   dunder / packed / padded /
   slasher / conga / smash <words>
+  split right / down / next / last  split or switch windows; also
+    / solo / max / rebalance /      grow and shrink [<n>]
+    go split <n>
+  this split <n>, line split <n>    a mark in window <n>
+  tab next / previous / close /    tabs
+    open
   scratch that                      undo the last voice command
   sleep now / wake up               sleep and wake
   run <command name>                open M-x with that command

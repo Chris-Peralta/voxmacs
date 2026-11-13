@@ -216,6 +216,10 @@ waits its turn."
                                                   (buffer-substring-no-properties (region-beginning) (region-end)))))
            (voxmacs--report text 'failed "nothing selected")))
         (`(:command "recent" :name ,verb :count ,n) (voxmacs--recent-command text verb n))
+        (`(:command "split" :name ,name :count ,n) (voxmacs--windows text (voxmacs--split-function name n)))
+        (`(:command "tab" :name ,name)
+         (voxmacs--windows text (pcase name ("next" #'tab-next) ("previous" #'tab-previous)
+                                       ("close" #'tab-close) ("open" #'tab-new))))
         (`(:command ,(or "vocab" "replace") :text ,spoken)
          (if (not (use-region-p))
              (voxmacs--report text 'failed "select the word first")
@@ -226,6 +230,31 @@ waits its turn."
       (unless (member (plist-get cmd :command) '(nil "repeat" "drop" "wake" "sleep" "macro" "mode" "recent"))
         (setq voxmacs--last-command text)
         (when voxmacs--recording (push text voxmacs--recording))))))
+
+(defcustom voxmacs-split-resize-lines 5
+  "Lines or columns \"split grow\" and \"split shrink\" take without a number."
+  :type 'natnum)
+
+(defun voxmacs--split-function (name n)
+  "What \"split NAME\" does, N its number if spoken."
+  (let ((lines (or n voxmacs-split-resize-lines)))
+    (pcase name
+      ("right" (lambda () (select-window (split-window-right))))
+      ("down" (lambda () (select-window (split-window-below))))
+      ("next" (lambda () (other-window 1)))
+      ("last" (lambda () (other-window -1)))
+      ("solo" #'delete-other-windows)
+      ("max" #'maximize-window)
+      ("rebalance" #'balance-windows)
+      ("grow" (lambda () (enlarge-window lines (window-full-height-p))))
+      ("shrink" (lambda () (shrink-window lines (window-full-height-p))))
+      ("go" (lambda () (select-window (voxmacs-window n)))))))
+
+(defun voxmacs--windows (text f)
+  "Call F, a window or tab command, reporting its errors as a failure."
+  (condition-case err
+      (progn (funcall f) (voxmacs--report text 'executed))
+    (error (voxmacs--report text 'failed "%s" (error-message-string err)))))
 
 (defun voxmacs--macro-command (text name macro)
   "Record, stop, play or save a voice macro; MACRO names a saved one."
@@ -436,7 +465,7 @@ in spoken order, as Cursorless infers it: \"bring air after line its\"."
                       (append (list :modifiers (seq-remove (lambda (m) (equal (plist-get m :type) "its")) mods))
                               previous
                               (cl-loop for (k v) on p by #'cddr
-                                       unless (memq k '(:modifiers :color :letter :mark :number :literal))
+                                       unless (memq k '(:modifiers :color :shape :letter :mark :number :literal :window))
                                        append (list k v))))))
                 (span (p)
                   (let ((start (primitive p)))
@@ -454,7 +483,9 @@ in spoken order, as Cursorless infers it: \"bring air after line its\"."
           main)))))
 
 (defun voxmacs--mark-of (spec)
-  (cond ((plist-get spec :letter) (list :color (plist-get spec :color) :letter (plist-get spec :letter)))
+  (cond ((plist-get spec :letter)
+         (append (list :color (plist-get spec :color) :letter (plist-get spec :letter))
+                 (when-let* ((shape (plist-get spec :shape))) (list :shape shape))))
         ((plist-get spec :literal) (list :literal (plist-get spec :literal)))
         ((plist-get spec :number) (list :mark (plist-get spec :mark) :number (plist-get spec :number)))
         (t (list :mark (plist-get spec :mark)))))
@@ -519,8 +550,25 @@ lines with nothing there."
         (forward-line 1))
       (nreverse out))))
 
+(declare-function winum-get-window-by-number "winum")
+
+(defun voxmacs-window (n)
+  "Window number N: winum's when `winum-mode' is on, otherwise counting
+from the frame's top left window, as winum does by default."
+  (or (if (bound-and-true-p winum-mode)
+          (winum-get-window-by-number n)
+        (nth (1- n) (window-list nil 'no-mini (frame-first-window))))
+      (user-error "No window %d" n)))
+
 (defun voxmacs--primitive (spec)
-  "Targets for one end of SPEC: a hat or mark, changed by its modifiers."
+  "Targets for one end of SPEC: a hat or mark, changed by its modifiers,
+in window :window when SPEC numbers one."
+  (if-let* ((n (plist-get spec :window)))
+      (with-selected-window (voxmacs-window n)
+        (voxmacs--primitive (plist-put (copy-sequence spec) :window nil)))
+    (voxmacs--primitive-here spec)))
+
+(defun voxmacs--primitive-here (spec)
   (voxmacs-modifiers-apply
    (plist-get spec :modifiers)
    (if (plist-get spec :number)
@@ -569,9 +617,9 @@ text before it, as HOW says."
 With BARE, \"this\" without a selection is the cursor itself, for a
 modifier to widen, rather than the symbol there."
   (pcase mark
-    (`(:color ,color :letter ,letter)
-     (list (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter))
-               (user-error "no %s hat on %s" color letter))))
+    (`(:color ,color :letter ,letter . ,shape)
+     (list (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter) (plist-get shape :shape))
+               (user-error "no %s hat on %s" (string-join (delq nil (list color (plist-get shape :shape))) " ") letter))))
     ('(:mark "this")
      (mapcar (lambda (r) (cons (copy-marker (car r)) (copy-marker (cdr r)))) (voxmacs--this-regions bare)))
     ('(:mark "that") (voxmacs--live voxmacs--that "that"))
