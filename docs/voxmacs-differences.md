@@ -72,7 +72,7 @@ any new commands have been chosen to limit mishearings and performance.
 | trot, proud, leap | take one word | take any words |
 | abbreviations | a long list | a short one; add yours in `voxmacs-abbreviations` |
 | macros | also macro copy and macro list | record, stop, play and save as |
-| not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike" | |
+| not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike", "follow split", "inspect", "visualize" | |
 | modifier chains | any length | up to three modifiers |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
@@ -84,6 +84,13 @@ any new commands have been chosen to limit mishearings and performance.
 | indent, dedent | the editor's indent size | `standard-indent` columns (four unless your mode sets it) |
 | arrange, shuffle, reverse | reorder several targets | also reorder the lines of a single target: "arrange air past bomb" |
 | increment, decrement | a number target | every whole number in the target |
+| fold, unfold | the editor's code folding | hide the target's lines after its first, wherever it is; "unfold" shows the folds on the target's lines |
+| highlight | | stays until the next "highlight"; highlighting the same targets again clears it |
+| follow | opens the link | also buttons, Org links and file names, and otherwise goes to the definition |
+| scout, scout all | the editor's find in file and find in files | isearch from the cursor; the project with `project-find-regexp` |
+| hover | a popup | eldoc's documentation buffer |
+| type deaf, rename, quick fix, extract | the editor's language server | need eglot |
+| scroll up, scroll down | (Talon) scroll by the mouse wheel | half a window, or as many lines as you say; "page up" and "page down" are keys |
 
 ## Only in voxmacs
 

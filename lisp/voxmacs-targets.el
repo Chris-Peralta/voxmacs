@@ -25,14 +25,25 @@
     (insert-for-yank string)
     (buffer-string)))
 
+(defvar voxmacs--stores
+  `(("clip" ,(lambda () (or (ignore-errors (current-kill 0 t)) (user-error "The kill ring is empty")))
+     ,#'kill-new)
+    ("primary" ,(lambda () (or (ignore-errors (gui-get-primary-selection)) (user-error "No primary selection")))
+     ,(lambda (text) (gui-set-selection 'PRIMARY text))))
+  "Marks that hold text outside any buffer: (MARK READ WRITE), READ
+returning the text and WRITE replacing it.")
+
+(defun voxmacs--store (spec)
+  "The entry of `voxmacs--stores' SPEC's mark names, if any."
+  (assoc (plist-get spec :mark) voxmacs--stores))
+
 (defun voxmacs--text-of (spec)
-  "The text SPEC stands for when it is not in a buffer: the kill ring
-\(\"clip\"), the primary selection, or a literal without modifiers."
+  "The text SPEC stands for when it is not in a buffer: a store, as
+yanking it would insert it, or a literal; nil with modifiers."
   (unless (or (plist-get spec :modifiers) (plist-get spec :items) (plist-get spec :end))
-    (pcase (plist-get spec :mark)
-      ("clip" (voxmacs--yanked (or (ignore-errors (current-kill 0 t)) (user-error "The kill ring is empty"))))
-      ("primary" (voxmacs--yanked (or (ignore-errors (gui-get-primary-selection)) (user-error "No primary selection"))))
-      (_ (plist-get spec :literal)))))
+    (if-let* ((store (voxmacs--store spec)))
+        (voxmacs--yanked (funcall (nth 1 store)))
+      (plist-get spec :literal))))
 
 (defun voxmacs--infer-its (spec)
   "SPEC with each \"its\" replaced by the mark of the target before it,

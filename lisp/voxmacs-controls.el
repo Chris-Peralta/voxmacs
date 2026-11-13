@@ -405,6 +405,14 @@ dictated."
        ("grow" (enlarge-window lines (window-full-height-p)))
        ("shrink" (shrink-window lines (window-full-height-p)))))))
 
+(voxmacs-define-command "scroll up" (&key count)
+  "Scroll the window back COUNT lines, or half a window."
+  (voxmacs--window-errors (scroll-down (or count (/ (window-body-height) 2)))))
+
+(voxmacs-define-command "scroll down" (&key count)
+  "Scroll the window forward COUNT lines, or half a window."
+  (voxmacs--window-errors (scroll-up (or count (/ (window-body-height) 2)))))
+
 (voxmacs-define-command "go split" (&key count)
   "Select window number COUNT."
   (select-window (voxmacs-window count)))

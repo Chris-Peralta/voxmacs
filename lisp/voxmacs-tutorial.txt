@@ -532,6 +532,18 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
     <target>                        or one target's lines
   extend [front / post] <target>    add a selection / a cursor before
                                     / after it
+  crown / center / bottom <target>  scroll it to the top / middle /
+                                    bottom of the window
+  fold / unfold <target>            hide / show its lines after the first
+  flash / highlight <target>        mark it briefly / until the next
+                                    highlight
+  follow <target>                   open the link or file name there
+  scout [all] <target>              search for it in the buffer /
+                                    the project
+  define / reference / hover        its definition / references /
+    <target>                        documentation
+  type deaf / rename / quick fix /  language server actions (eglot)
+    extract <target>
   front / post [color] <letter>     put the cursor before / after a word
   change [color] <letter>           delete a word, leaving the cursor there
   <action> this / that              the selection or word at the cursor /
@@ -586,6 +598,7 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   this split <n>, line split <n>    a mark in window <n>
   tab next / previous / close /    tabs
     open
+  scroll up / down [<n>]            scroll half a window or n lines
   scratch that / redo that          undo the last voice command / the
                                     last undo
   sleep now / wake up               sleep and wake

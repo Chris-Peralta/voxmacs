@@ -14,15 +14,19 @@ import (
 const editsPerPhrase = 8
 
 // editsActions are the actions added with the clipboard and line edits,
-// edits2Actions those added with wrapping, formatting and cursors.
+// edits2Actions those added with wrapping, formatting and cursors,
+// edits3Actions the view and language server actions.
 var (
 	editsActions  = []string{"copy", "carve", "comment", "indent", "dedent", "join", "break", "drop", "float", "puff", "clone up", "give"}
 	edits2Actions = []string{"increment", "decrement", "arrange", "shuffle", "reverse", "extend", "extend front", "extend post"}
+	edits3Actions = []string{"crown", "center", "bottom", "fold", "unfold", "flash", "highlight", "follow", "scout", "scout all",
+		"define", "reference", "hover", "type deaf", "rename", "quick fix", "extract"}
 )
 
 // writeEditsScript covers, in edits-script, the clipboard and
 // line-editing actions, paste, drag and "redo that"; in edits2-script
-// wrap, repack, call, format, increment, arrange and extend.
+// wrap, repack, call, format, increment, arrange and extend; in
+// edits3-script the view and language server actions and scroll.
 func writeEditsScript(name string) error {
 	g, err := loadGrammar()
 	if err != nil {
@@ -64,6 +68,13 @@ func writeEditsScript(name string) error {
 			}
 			return append(out, "paste "+pick(g.Slots["position"])+" "+target(),
 				"drag up", "drag down", "drag up "+target(), "drag down "+target(), "redo that")
+		}
+		if name == "edits3-script" {
+			for _, a := range edits3Actions {
+				out = append(out, a+" "+target())
+			}
+			small := func() string { return spokenNumber(g, 1+r.Intn(9)) }
+			return append(out, "scroll up", "scroll down", "scroll up "+small(), "scroll down "+small())
 		}
 		for _, a := range edits2Actions {
 			out = append(out, a+" "+target())

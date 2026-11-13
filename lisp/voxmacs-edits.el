@@ -17,6 +17,13 @@
 (require 'voxmacs-dictate)
 (require 'voxmacs-scopes)
 
+(declare-function eglot-code-action-extract "eglot")
+(declare-function eglot-code-action-quickfix "eglot")
+(declare-function eglot-find-typeDefinition "eglot")
+(declare-function eglot-rename "eglot")
+(declare-function ffap-file-at-point "ffap")
+(declare-function org-open-at-point "org")
+
 ;;;; Selecting and placing cursors
 
 (voxmacs-define-action "take" (sources)
@@ -537,6 +544,173 @@ or (\"follow\" xref-find-definitions :stay t)."
   :set (lambda (symbol value)
          (set-default symbol value)
          (voxmacs--set-custom-actions value)))
+
+;;;; View
+
+(defun voxmacs--scroll-to (sources line)
+  "Scroll the window showing the first of SOURCES so that it starts at
+screen LINE, as `recenter' counts."
+  (let* ((beg (car (voxmacs--region (car sources))))
+         (buffer (marker-buffer beg)))
+    (with-selected-window (or (get-buffer-window buffer) (progn (voxmacs--focus buffer) (selected-window)))
+      (save-excursion (goto-char beg) (recenter line)))))
+
+(voxmacs-define-action "crown" (sources)
+  "Scroll the target to the top of its window."
+  :direct t
+  (voxmacs--scroll-to sources 0))
+
+(voxmacs-define-action "center" (sources)
+  "Scroll the target to the middle of its window."
+  :direct t
+  (voxmacs--scroll-to sources nil))
+
+(voxmacs-define-action "bottom" (sources)
+  "Scroll the target to the bottom of its window."
+  :direct t
+  (voxmacs--scroll-to sources -1))
+
+(voxmacs-define-action "fold" (sources)
+  "Hide the targets' lines after their first, with an ellipsis."
+  :direct t
+  (let ((folds (seq-keep (lambda (s)
+                           (pcase-let ((`(,beg . ,end) (voxmacs--region s)))
+                             (with-current-buffer (marker-buffer beg)
+                               (save-excursion
+                                 (goto-char beg)
+                                 (let ((eol (line-end-position)))
+                                   (when (< eol end) (list (current-buffer) eol end)))))))
+                         sources)))
+    (unless folds (user-error "nothing to fold on one line"))
+    (pcase-dolist (`(,buffer ,beg ,end) folds)
+      (with-current-buffer buffer
+        (add-to-invisibility-spec '(voxmacs-fold . t))
+        (let ((ov (make-overlay beg end nil t)))
+          (overlay-put ov 'voxmacs-fold t)
+          (overlay-put ov 'invisible 'voxmacs-fold)
+          (overlay-put ov 'evaporate t)
+          (overlay-put ov 'isearch-open-invisible #'delete-overlay))))))
+
+(voxmacs-define-action "unfold" (sources)
+  "Show the folds on the targets' lines."
+  :direct t
+  (dolist (s sources)
+    (pcase-let ((`(,beg . ,end) (voxmacs--region s)))
+      (with-current-buffer (marker-buffer beg)
+        (let ((from (save-excursion (goto-char beg) (line-beginning-position)))
+              (to (save-excursion (goto-char end) (min (point-max) (1+ (line-end-position))))))
+          (dolist (ov (overlays-in from to))
+            (when (overlay-get ov 'voxmacs-fold) (delete-overlay ov))))))))
+
+(defun voxmacs--overlays (sources face &optional property)
+  "Overlays with FACE, and PROPERTY if given, on each of SOURCES."
+  (mapcar (lambda (s)
+            (pcase-let* ((`(,beg . ,end) (voxmacs--region s))
+                         (ov (make-overlay beg end (marker-buffer beg))))
+              (overlay-put ov 'face face)
+              (when property (overlay-put ov property t))
+              ov))
+          sources))
+
+(voxmacs-define-action "flash" (sources)
+  "Highlight the targets for a second."
+  :direct t
+  (let ((overlays (voxmacs--overlays sources 'voxmacs-flash)))
+    (run-at-time 1 nil #'mapc #'delete-overlay overlays)))
+
+(defface voxmacs-highlight '((t :inherit highlight)) "Targets \"highlight\" marked." :group 'voxmacs)
+
+(defvar voxmacs--highlights nil
+  "Overlays of the last \"highlight\".")
+
+(voxmacs-define-action "highlight" (sources)
+  "Highlight the targets until the next \"highlight\"; highlighting the
+same targets again clears them."
+  :direct t
+  (let ((same (equal (mapcar (lambda (s) (pcase-let ((`(,beg . ,end) (voxmacs--region s)))
+                                           (list (marker-buffer beg) (marker-position beg) (marker-position end))))
+                             sources)
+                     (mapcar (lambda (ov) (list (overlay-buffer ov) (overlay-start ov) (overlay-end ov)))
+                             voxmacs--highlights))))
+    (mapc #'delete-overlay voxmacs--highlights)
+    (setq voxmacs--highlights (unless same (voxmacs--overlays sources 'voxmacs-highlight)))))
+
+(defun voxmacs-follow ()
+  "Open what is at point: a button, an Org link, a URL or a file name,
+or else the definition of the symbol."
+  (interactive)
+  (require 'ffap)
+  (cond ((button-at (point)) (push-button))
+        ((derived-mode-p 'org-mode) (org-open-at-point))
+        ((thing-at-point 'url) (browse-url (thing-at-point 'url)))
+        ((ffap-file-at-point) (find-file (ffap-file-at-point)))
+        (t (call-interactively #'xref-find-definitions))))
+
+(voxmacs-define-action "follow" (sources)
+  "Open the link, URL or file name at the target, or go to the definition
+of the symbol there."
+  :direct t
+  (voxmacs--call-at #'voxmacs-follow (list (car sources)) t))
+
+(voxmacs-define-action "scout" (sources)
+  "Search the buffer for the target's text from the cursor, with isearch."
+  :direct t :needs-content t
+  (let ((text (cursorfree-get (car sources))))
+    (voxmacs-commands-call (lambda () (isearch-forward nil t) (isearch-yank-string text)))))
+
+(voxmacs-define-action "scout all" (sources)
+  "Search the project for the target's text."
+  :direct t :needs-content t
+  (let ((text (cursorfree-get (car sources))))
+    (voxmacs-commands-call (lambda () (project-find-regexp (regexp-quote text))))))
+
+;;;; Language server
+
+(defun voxmacs--eglot-check (targets)
+  (unless (seq-every-p (lambda (tg) (with-current-buffer (cursorfree-buffer tg) (bound-and-true-p eglot--managed-mode)))
+                       targets)
+    "needs a language server (eglot)"))
+
+(defun voxmacs-hover ()
+  "Show the documentation of the symbol at point in its own buffer."
+  (interactive)
+  (eldoc-print-current-symbol-info t)
+  (eldoc-doc-buffer t))
+
+(voxmacs-define-action "define" (sources)
+  "Go to the definition of the symbol at the target."
+  :direct t
+  (voxmacs--call-at #'xref-find-definitions (list (car sources)) t))
+
+(voxmacs-define-action "reference" (sources)
+  "List the references to the symbol at the target."
+  :direct t
+  (voxmacs--call-at #'xref-find-references (list (car sources)) t))
+
+(voxmacs-define-action "hover" (sources)
+  "Show the documentation of the symbol at the target, as eldoc does."
+  :direct t
+  (voxmacs--call-at #'voxmacs-hover (list (car sources)) t))
+
+(voxmacs-define-action "type deaf" (sources)
+  "Go to the type definition of the symbol at the target."
+  :direct t :check #'voxmacs--eglot-check
+  (voxmacs--call-at #'eglot-find-typeDefinition (list (car sources)) t))
+
+(voxmacs-define-action "rename" (sources)
+  "Rename the symbol at the target everywhere, asking for the new name."
+  :direct t :check #'voxmacs--eglot-check
+  (voxmacs--call-at #'eglot-rename (list (car sources))))
+
+(voxmacs-define-action "quick fix" (sources)
+  "Offer the language server's quick fixes for the target."
+  :direct t :check #'voxmacs--eglot-check
+  (voxmacs--call-at #'eglot-code-action-quickfix (list (car sources))))
+
+(voxmacs-define-action "extract" (sources)
+  "Offer the language server's extractions of the target."
+  :direct t :check #'voxmacs--eglot-check
+  (voxmacs--call-at #'eglot-code-action-extract (list (car sources))))
 
 (provide 'voxmacs-edits)
 ;;; voxmacs-edits.el ends here

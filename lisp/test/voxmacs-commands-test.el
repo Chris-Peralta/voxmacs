@@ -113,3 +113,56 @@
             (should (= (point) 7)))
         (customize-set-variable 'voxmacs-custom-actions nil)))
     (should-not (voxmacs-grammar-parse "shout blue bomb" 'awake))))
+
+(ert-deftest voxmacs-scout-searches-for-the-target-text ()
+  (voxmacs-test-with-buffer "alpha beta alpha beta" '(("blue" ?b 7))
+    (let ((unread-command-events nil))
+      (goto-char 1)
+      (voxmacs-test-from-timer "scout blue bomb")
+      (voxmacs-test--command-loop)
+      (should (equal (car search-ring) "beta"))
+      (should (= (point) 11)))))
+
+(require 'xref)
+
+(cl-defmethod xref-backend-identifier-at-point ((_ (eql voxmacs-test)))
+  (thing-at-point 'symbol))
+
+(cl-defmethod xref-backend-definitions ((_ (eql voxmacs-test)) identifier)
+  "The first occurrence of IDENTIFIER."
+  (save-excursion
+    (goto-char (point-min))
+    (search-forward identifier)
+    (list (xref-make identifier (xref-make-buffer-location (current-buffer) (match-beginning 0))))))
+
+(ert-deftest voxmacs-define-goes-to-the-definition-at-the-target ()
+  (voxmacs-test-with-buffer "alpha beta gamma beta" '(("blue" ?b 18))
+    (let ((unread-command-events nil)
+          (xref-backend-functions (list (lambda () 'voxmacs-test))))
+      (voxmacs-test-from-timer "define blue bomb")
+      (voxmacs-test--command-loop)
+      (should (= (point) 7)))))
+
+(ert-deftest voxmacs-follow-opens-the-file-named-at-the-target ()
+  (let ((file (make-temp-file "voxmacs-follow" nil ".txt" "inside\n")))
+    (unwind-protect
+        (voxmacs-test-with-buffer (concat "see " file) '(("default" ?a 5))
+          (let ((unread-command-events nil))
+            (voxmacs-test-from-timer "follow air")
+            (voxmacs-test--command-loop)
+            (should (equal (buffer-file-name) file))
+            (kill-buffer)))
+      (delete-file file))))
+
+(ert-deftest voxmacs-scroll-moves-the-window-and-refuses-at-the-top ()
+  (voxmacs-test-with-buffer "" nil
+    (dotimes (i 100) (insert (format "line %d\n" i)))
+    (goto-char (point-min))
+    (set-window-start nil (point-min))
+    (let ((results nil))
+      (let ((record (lambda (_text result) (push result results))))
+        (add-hook 'voxmacs-command-functions record)
+        (unwind-protect (voxmacs-test-from-timer "scroll up" "scroll down three")
+          (remove-hook 'voxmacs-command-functions record)))
+      (should (equal results '(executed failed)))
+      (should (= (line-number-at-pos (window-start)) 4)))))
