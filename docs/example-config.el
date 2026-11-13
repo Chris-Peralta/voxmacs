@@ -48,6 +48,10 @@
         '(("push down" xref-find-references)
           ("visit" xref-find-definitions :stay t)))
 
+;; Phrases that call an Emacs command.
+(setopt voxmacs-custom-commands
+        '(("git stage" vc-next-action)))
+
 ;; The phrase that wakes voxmacs after "sleep now".
 (setopt voxmacs-wake-phrase "hey voxmacs")
 

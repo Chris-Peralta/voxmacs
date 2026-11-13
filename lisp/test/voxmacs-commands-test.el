@@ -122,8 +122,37 @@
 (ert-deftest voxmacs-define-goes-to-the-definition-at-the-target ()
   (voxmacs-test-with-buffer "alpha beta gamma beta" '(("blue" ?b 18))
     (let ((xref-backend-functions (list (lambda () 'voxmacs-test))))
+      (goto-char 3)
       (voxmacs-test-from-timer "define blue bomb")
-      (should (= (point) 7)))))
+      (should (= (point) 7))
+      (pop-to-mark-command)
+      (should (= (point) 3)))))
+
+(defun voxmacs-test-shout ()
+  (interactive)
+  (insert "shout"))
+
+(defun voxmacs-test-whisper ()
+  (interactive)
+  (insert "whisper"))
+
+(ert-deftest voxmacs-custom-command-calls-a-command-or-its-remapping ()
+  (voxmacs-test-with-buffer "" nil
+    (unwind-protect
+        (progn
+          (customize-set-variable 'voxmacs-custom-commands '(("git stage" voxmacs-test-shout)))
+          (voxmacs-test-from-timer "git stage")
+          (should (equal (buffer-string) "shout"))
+          (let ((map (define-keymap "<remap> <voxmacs-test-shout>" #'voxmacs-test-whisper)))
+            (use-local-map map)
+            (voxmacs-test-from-timer "git stage"))
+          (should (equal (buffer-string) "shoutwhisper")))
+      (customize-set-variable 'voxmacs-custom-commands nil))
+    (should-not (voxmacs-grammar-parse "git stage" 'awake))))
+
+(ert-deftest voxmacs-custom-command-may-not-take-a-word-in-use ()
+  (should-error (customize-set-variable 'voxmacs-custom-commands '(("chuck" ignore))))
+  (customize-set-variable 'voxmacs-custom-commands nil))
 
 (ert-deftest voxmacs-follow-opens-the-file-named-at-the-target ()
   (let ((file (make-temp-file "voxmacs-follow" nil ".txt" "inside\n")))

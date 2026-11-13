@@ -97,6 +97,10 @@ not recording.  Recording starts with the list (record).")
 
 (defvar voxmacs--queue nil)
 
+(defvar voxmacs-running-function nil
+  "The function of the voice command being reported, such as
+`voxmacs-say-chuck', or nil when it is not a command.")
+
 (defun voxmacs-set-state (state)
   (unless (eq state voxmacs-state)
     (setq voxmacs-state state)
@@ -172,6 +176,9 @@ reported now instead, leaving `last-command' and any keyboard macro alone."
   "Alist of (NAME . PROPERTIES), the commands `voxmacs-define-command' made.")
 
 (eval-and-compile
+  (defun voxmacs--say-symbol (name)
+    (intern (concat "voxmacs-say-" (string-replace " " "-" name))))
+
   (defun voxmacs--lax-arglist (arglist)
     "ARGLIST taking, and ignoring, any keywords it does not name."
     (cond ((memq '&allow-other-keys arglist) arglist)
@@ -181,14 +188,21 @@ reported now instead, leaving `last-command' and any keyboard macro alone."
   (defun voxmacs--definition (registry name arglist docstring body)
     "Code defining `voxmacs-say-NAME' and registering it in REGISTRY with
 the properties BODY starts with."
-    (let ((fn (intern (concat "voxmacs-say-" (string-replace " " "-" name))))
+    (let ((fn (voxmacs--say-symbol name))
           props)
       (while (keywordp (car body))
         (push (pop body) props)
         (push (pop body) props))
       `(progn
          (cl-defun ,fn ,(voxmacs--lax-arglist arglist) ,docstring ,@body)
+         (put ',fn 'voxmacs-name ,name)
+         (put ',fn 'find-function-type-alist '((nil . voxmacs--find-definition)))
          (voxmacs--register ',registry ,name (list :function #',fn ,@(nreverse props)))))))
+
+(defun voxmacs--find-definition (fn)
+  "Move to the `voxmacs-define-action' or `voxmacs-define-command' that
+made FN in this buffer, for `find-function'."
+  (re-search-forward (format "^(voxmacs-define-\\(?:action\\|command\\) %S" (get fn 'voxmacs-name)) nil t))
 
 (defun voxmacs--register (registry name props)
   (when (assoc name (symbol-value (if (eq registry 'voxmacs--actions) 'voxmacs--commands 'voxmacs--actions)))
@@ -199,8 +213,8 @@ the properties BODY starts with."
   "Define the action NAME, a word the vocabulary's action slots bind, as
 the function `voxmacs-say-NAME'.  It takes the targets, as cursorfree
 targets, then the keywords ARGLIST names from :position, :dests (the
-destinations), :name, :formatter and :here.  It returns markers around
-what \"that\" names afterwards; any other value means the targets.
+destinations), :name, :formatter and :here.  Afterwards \"that\" names
+the targets, or what the body passed to `voxmacs-that'.
 BODY may start with:
   :cursor t          leave cursors on the targets, in their window
   :needs-content t   refuse an empty target
@@ -214,7 +228,10 @@ BODY may start with:
                      to run instead
   :default-dests FN  FN gives the destinations when none was said
   :on-nothing FN     run FN when there are no targets, instead of failing
-  :direct t          run outside the undo history, changing no text"
+  :direct t          run outside the undo history, changing no text
+  :accepts-text t    a store or literal target is put at the destinations
+  :after-store NAME  with a store destination, run action NAME on the
+                     targets after storing them"
   (declare (indent 2) (doc-string 3))
   (voxmacs--definition 'voxmacs--actions name arglist docstring body))
 
@@ -237,6 +254,25 @@ the fields the grammar fills (:name, :formatter, :text, :language,
   "The properties of command NAME."
   (cdr (assoc name voxmacs--commands)))
 
+(defvar voxmacs--tables nil
+  "Alist of (TABLE . NAMES), what `voxmacs--register-table' registered.")
+
+(defun voxmacs--register-table (table registry entries function doc)
+  "Register ENTRIES, each (SPOKEN COMMAND . OPTIONS), in REGISTRY in place
+of what TABLE, a symbol, registered before.  Each is `voxmacs-say-SPOKEN',
+FUNCTION of COMMAND and OPTIONS, documented by DOC formatted with
+COMMAND, with OPTIONS as its properties."
+  (dolist (name (alist-get table voxmacs--tables))
+    (set registry (assoc-delete-all name (symbol-value registry))))
+  (setf (alist-get table voxmacs--tables) nil)
+  (pcase-dolist (`(,spoken ,command . ,options) entries)
+    (when (or (voxmacs--action spoken) (voxmacs--command spoken))
+      (error "voxmacs: %S already means something" spoken))
+    (let ((fn (voxmacs--say-symbol spoken)))
+      (defalias fn (funcall function command options) (format doc command))
+      (voxmacs--register registry spoken (cons :function (cons fn options))))
+    (push spoken (alist-get table voxmacs--tables))))
+
 ;;;; Dispatch
 
 (defun voxmacs--parse (text)
@@ -253,10 +289,11 @@ the fields the grammar fills (:name, :formatter, :text, :language,
       (if (null cmd)
           (voxmacs--report text (if (eq voxmacs-state 'asleep) 'ignored 'rejected)
                            (unless (eq voxmacs-state 'asleep) "not a command: %S") text)
-        (voxmacs--dispatch text (lambda ()
-                                  (cond (action (voxmacs--run-action action (cddr cmd)))
-                                        (props (apply (plist-get props :function) (cddr cmd)))
-                                        (t (user-error "no command %s" (plist-get cmd :command))))))
+        (let ((voxmacs-running-function (plist-get props :function)))
+          (voxmacs--dispatch text (lambda ()
+                                    (cond (action (voxmacs--run-action action (cddr cmd)))
+                                          (props (apply (plist-get props :function) (cddr cmd)))
+                                          (t (user-error "no command %s" (plist-get cmd :command)))))))
         (unless (and (plist-member props :history) (not (plist-get props :history)))
           (setq voxmacs--last-command text)
           (when voxmacs--macro-recording (push text voxmacs--macro-recording)))))))
@@ -305,10 +342,6 @@ around it."
 
 ;;;; Running actions
 
-(defun voxmacs--without (spec keys)
-  "SPEC without the properties KEYS."
-  (cl-loop for (k v) on spec by #'cddr unless (memq k keys) append (list k v)))
-
 (defun voxmacs--run-action (action spec)
   "Resolve the targets in SPEC, a parsed action plist, and run ACTION."
   (let ((props (or (voxmacs--action action) (user-error "no action %s" action)))
@@ -317,15 +350,15 @@ around it."
      ((plist-get props :redirect)
       (pcase-let ((`(,redirected . ,command) (funcall (plist-get props :redirect) spec)))
         (voxmacs--run-action redirected command)))
-     ((and (member action '("bring" "move")) (voxmacs--text-of spec))
+     ((and (plist-get props :accepts-text) (voxmacs--text-of spec))
       (let ((content (voxmacs--text-of spec))
             (dests (if dest-spec (voxmacs--pieces dest-spec) (voxmacs--here))))
         (voxmacs--edit (lambda () (voxmacs--put content (plist-get spec :position) dests))
                        (mapcar #'cursorfree-buffer dests))))
      ((voxmacs--store dest-spec)
       (funcall (nth 2 (voxmacs--store dest-spec)) (voxmacs--joined (voxmacs--pieces spec)))
-      (when (equal action "move")
-        (voxmacs--run-action "chuck" (voxmacs--without spec '(:destination :position)))))
+      (when-let* ((after (plist-get props :after-store)))
+        (voxmacs--run-action after (voxmacs--without spec '(:destination :position)))))
      ((or (voxmacs--store spec) (voxmacs--store dest-spec))
       (user-error "%s is not in a buffer" (plist-get (if (voxmacs--store spec) spec dest-spec) :mark)))
      (t (voxmacs--run-targets action props spec)))))
@@ -343,7 +376,7 @@ around it."
       (user-error "nothing to %s" action))
      ((and (plist-get props :needs-content)
            (seq-some (lambda (tg) (and (not (voxmacs-scopes-prop tg :position))
-                                       (not (member (voxmacs-scopes-prop tg :scope) '("line" "full line")))
+                                       (not (voxmacs-scopes-line-p (voxmacs-scopes-prop tg :scope)))
                                        (let ((r (voxmacs--region tg))) (= (car r) (cdr r)))))
                      targets))
       (user-error "nothing to %s here" action))
@@ -371,19 +404,29 @@ around it."
   "Markers around REGION that grow with text inserted at its end."
   (cons (copy-marker (car region)) (copy-marker (cdr region) t)))
 
+(defvar voxmacs--named nil
+  "What the running action passed to `voxmacs-that'.")
+
+(defun voxmacs-that (regions)
+  "Have \"that\" name REGIONS, marker pairs, after the running action
+instead of its targets.  Return REGIONS."
+  (setq voxmacs--named regions))
+
 (defun voxmacs--act-on (props sources context)
   "Call the action with PROPS on SOURCES with CONTEXT, the plist of its
 keywords.  Return markers around each region \"that\" names afterwards."
   (let ((that (mapcar (lambda (s) (voxmacs--markers (voxmacs--region s))) sources))
         (context (if (plist-get props :here) (append (list :here (voxmacs--here)) context) context)))
     (when (plist-get props :cursor)
+      (push-mark nil t)
       (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0))
       (voxmacs--focus (cursorfree-buffer (car sources)))
       (when (bound-and-true-p multiple-cursors-mode) (multiple-cursors-mode 0)))
     (when (plist-get props :source)
       (setq voxmacs--source (mapcar (lambda (s) (voxmacs--markers (voxmacs--region s))) sources)))
-    (let ((result (apply (plist-get props :function) sources context)))
-      (if (and (consp result) (consp (car result)) (markerp (caar result))) result that))))
+    (let ((voxmacs--named nil))
+      (apply (plist-get props :function) sources context)
+      (or voxmacs--named that))))
 
 (defun voxmacs--focus (buffer)
   "Select a window showing BUFFER and make it current."

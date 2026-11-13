@@ -389,21 +389,55 @@ dictated."
   `(condition-case err (progn ,@body)
      (error (user-error "%s" (error-message-string err)))))
 
+(defun voxmacs-split-right ()
+  "Split the selected window and select the new one on the right."
+  (interactive)
+  (select-window (split-window-right)))
+
+(defun voxmacs-split-down ()
+  "Split the selected window and select the new one below."
+  (interactive)
+  (select-window (split-window-below)))
+
+(defun voxmacs-split-last ()
+  "Select the previous window."
+  (interactive)
+  (other-window -1))
+
+(defun voxmacs--resize-lines ()
+  (if current-prefix-arg (prefix-numeric-value current-prefix-arg) voxmacs-split-resize-lines))
+
+(defun voxmacs-split-grow (lines)
+  "Make the selected window LINES taller, or wider when it is full height,
+by `voxmacs-split-resize-lines' without a prefix argument."
+  (interactive (list (voxmacs--resize-lines)))
+  (enlarge-window lines (window-full-height-p)))
+
+(defun voxmacs-split-shrink (lines)
+  "Make the selected window LINES shorter, or narrower when it is full
+height, by `voxmacs-split-resize-lines' without a prefix argument."
+  (interactive (list (voxmacs--resize-lines)))
+  (shrink-window lines (window-full-height-p)))
+
+(defconst voxmacs--table-commands
+  '(("split" ("right" . voxmacs-split-right) ("down" . voxmacs-split-down)
+     ("next" . other-window) ("last" . voxmacs-split-last) ("solo" . delete-other-windows)
+     ("max" . maximize-window) ("rebalance" . balance-windows)
+     ("grow" . voxmacs-split-grow) ("shrink" . voxmacs-split-shrink))
+    ("tab" ("next" . tab-next) ("previous" . tab-previous) ("close" . tab-close) ("open" . tab-new)))
+  "For each command, the Emacs command each word after it calls.")
+
+(defun voxmacs--table-command (command name count)
+  "Call the Emacs command NAME names after COMMAND in
+`voxmacs--table-commands', with COUNT as its prefix argument."
+  (voxmacs-commands-call-command (alist-get name (alist-get command voxmacs--table-commands nil nil #'equal)
+                                            nil nil #'equal)
+                                 count))
+
 (voxmacs-define-command "split" (&key name count)
   "Split, select, close or resize windows as NAME says; \"grow\" and
 \"shrink\" take COUNT lines, or `voxmacs-split-resize-lines'."
-  (let ((lines (or count voxmacs-split-resize-lines)))
-    (voxmacs--window-errors
-     (pcase name
-       ("right" (select-window (split-window-right)))
-       ("down" (select-window (split-window-below)))
-       ("next" (other-window 1))
-       ("last" (other-window -1))
-       ("solo" (delete-other-windows))
-       ("max" (maximize-window))
-       ("rebalance" (balance-windows))
-       ("grow" (enlarge-window lines (window-full-height-p)))
-       ("shrink" (shrink-window lines (window-full-height-p)))))))
+  (voxmacs--table-command "split" name count))
 
 (voxmacs-define-command "scroll up" (&key count)
   "Scroll the window back COUNT lines, or half a window."
@@ -419,12 +453,24 @@ dictated."
 
 (voxmacs-define-command "tab" (&key name)
   "Go to the next or previous tab, close this one or open one."
-  (voxmacs--window-errors
-   (pcase name
-     ("next" (tab-next))
-     ("previous" (tab-previous))
-     ("close" (tab-close))
-     ("open" (tab-new)))))
+  (voxmacs--table-command "tab" name nil))
+
+;;;; Custom commands
+
+(defcustom voxmacs-custom-commands nil
+  "Commands that call an Emacs command, as Talon's commands do: entries
+\(SPOKEN COMMAND).  \"SPOKEN\" calls COMMAND interactively, or the
+command remapped in its place.  SPOKEN must not already mean something.
+For example, (\"git stage\" vc-next-action)."
+  :type '(alist :key-type (string :tag "Spoken") :value-type (list (function :tag "Command")))
+  :group 'voxmacs
+  :initialize #'custom-initialize-reset
+  :set (lambda (symbol value)
+         (set-default symbol value)
+         (voxmacs--register-table 'custom-commands 'voxmacs--commands value
+                                  (lambda (command _) (lambda (&rest _) (voxmacs-commands-call-command command)))
+                                  "Call `%s'.")
+         (voxmacs-grammar-set-runtime-slot "customcommand" (mapcar #'car value))))
 
 (provide 'voxmacs-controls)
 ;;; voxmacs-controls.el ends here

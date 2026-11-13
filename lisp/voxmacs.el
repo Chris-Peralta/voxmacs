@@ -20,6 +20,7 @@
 (require 'voxmacs-process)
 (require 'voxmacs-install)
 (require 'voxmacs-record)
+(require 'voxmacs-heard)
 (require 'voxmacs-tutorial)
 
 ;;;###autoload

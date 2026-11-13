@@ -44,11 +44,14 @@ practice text.
   need the dictation model.
 - Hats come in more shapes and two more colors ("chuck blue fox air") once
   you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`.
-- Rename words, letters and commands with `voxmacs-spoken-forms`, and
-  call any Emacs command at a target with `voxmacs-custom-actions`.
+- Rename words, letters and commands with `voxmacs-spoken-forms`. Call
+  any Emacs command at a target with `voxmacs-custom-actions`, or with
+  no target with `voxmacs-custom-commands`.
   [docs/example-config.el](docs/example-config.el) shows them and the
   hat settings.
 - `voxmacs-run-command`: type a command instead of speaking it.
+- `voxmacs-heard`: each phrase heard and how it went, linked to the
+  command's documentation.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.
 

@@ -120,6 +120,7 @@ said differently from how they're spelled, set
 Words are renamed with `voxmacs-spoken-forms`, not Cursorless's spoken
 form files. It renames entries of the word lists (letters, actions,
 commands, scopes...), not joining words such as "at". Custom actions
-are `voxmacs-custom-actions`, not actions_custom.csv, and call Emacs
-commands. [example-config.el](example-config.el) shows both beside the
+are `voxmacs-custom-actions`, not actions_custom.csv, and custom
+commands `voxmacs-custom-commands`, not .talon files; both call Emacs
+commands. [example-config.el](example-config.el) shows them beside the
 hat settings.

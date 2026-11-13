@@ -45,6 +45,10 @@ yanking it would insert it, or a literal; nil with modifiers."
         (voxmacs--yanked (funcall (nth 1 store)))
       (plist-get spec :literal))))
 
+(defun voxmacs--without (spec keys)
+  "SPEC without the properties KEYS."
+  (cl-loop for (k v) on spec by #'cddr unless (memq k keys) append (list k v)))
+
 (defun voxmacs--infer-its (spec)
   "SPEC with each \"its\" replaced by the mark of the target before it,
 in spoken order, as Cursorless infers it: \"bring air after line its\"."
@@ -56,9 +60,7 @@ in spoken order, as Cursorless infers it: \"bring air after line its\"."
                       (unless previous (user-error "\"its\" needs a target before it"))
                       (append (list :modifiers (seq-remove (lambda (m) (equal (plist-get m :type) "its")) mods))
                               previous
-                              (cl-loop for (k v) on p by #'cddr
-                                       unless (memq k '(:modifiers :color :shape :letter :mark :number :literal :window))
-                                       append (list k v))))))
+                              (voxmacs--without p '(:modifiers :color :shape :letter :mark :number :literal :window))))))
                 (span (p)
                   (let ((start (primitive p)))
                     (if-let* ((end (plist-get p :end)))
@@ -68,8 +70,7 @@ in spoken order, as Cursorless infers it: \"bring air after line its\"."
                   (if-let* ((items (plist-get p :items)))
                       (plist-put (copy-sequence p) :items (mapcar #'span items))
                     (span p))))
-      (let ((main (target (cl-loop for (k v) on spec by #'cddr
-                                   unless (memq k '(:destination :position)) append (list k v)))))
+      (let ((main (target (voxmacs--without spec '(:destination :position)))))
         (if-let* ((dest (plist-get spec :destination)))
             (append main (list :position (plist-get spec :position) :destination (target dest)))
           main)))))

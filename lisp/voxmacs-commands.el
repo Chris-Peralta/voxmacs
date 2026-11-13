@@ -114,6 +114,16 @@ and C-g quits it."
 
 (define-key global-map [voxmacs-call] #'voxmacs-commands--call)
 
+(defun voxmacs-commands-interactively (command)
+  "Call COMMAND interactively, or the command remapped in its place."
+  (call-interactively (or (command-remapping command) command)))
+
+(defun voxmacs-commands-call-command (command &optional count)
+  "Call COMMAND from the command loop, with COUNT as its prefix argument."
+  (voxmacs-commands-call (lambda ()
+                           (let ((current-prefix-arg count))
+                             (voxmacs-commands-interactively command)))))
+
 (defun voxmacs-commands-press (key)
   "Press KEY in the active minibuffer.  Return nil when there is none."
   (when (active-minibuffer-window)

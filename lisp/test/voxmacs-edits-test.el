@@ -266,3 +266,11 @@
           (remove-hook 'voxmacs-command-functions record)))
       (should (equal results '(failed failed)))
       (should (equal (buffer-string) "alpha beta")))))
+
+(ert-deftest voxmacs-moving-the-cursor-leaves-the-mark-behind ()
+  (voxmacs-test-with-buffer "alpha beta" '(("blue" ?b 7))
+    (goto-char 3)
+    (voxmacs-test-from-timer "post blue bomb")
+    (should (= (point) 11))
+    (pop-to-mark-command)
+    (should (= (point) 3))))

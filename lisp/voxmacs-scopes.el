@@ -199,6 +199,10 @@ does not include them.")
     (let ((escaped (assoc scope voxmacs-scopes--escaped-delimiters)))
       (cons (nth 1 escaped) (nth 2 escaped)))))
 
+(defun voxmacs-scopes-line-p (scope)
+  "Whether SCOPE is a line, which may be empty."
+  (member scope '("line" "full line")))
+
 (defun voxmacs-scopes-delimited-p (scope)
   "Whether SCOPE is a pair of delimiters or a string."
   (or (member scope '("pair" "string"))
@@ -682,7 +686,7 @@ Signal `user-error' when there is none."
       (seq-filter (lambda (b) (and (>= (car b) beg) (<= (cdr b) end)))
                   (mapcan (lambda (r) (voxmacs-scopes--branches (treesit-node-on (car r) (cdr r))))
                           (voxmacs-scopes--nodes region (voxmacs-scopes--node-predicate "branch")))))
-     ((member scope '("line" "full line"))
+     ((voxmacs-scopes-line-p scope)
       (let (out (more t))
         (save-excursion
           (goto-char beg)
@@ -876,7 +880,7 @@ EVERY."
 An argument or item takes one neighboring comma with it: the one
 before, or for a first one the one after.  A blank line goes whole."
   (cond
-   ((and (member scope '("line" "full line"))
+   ((and (voxmacs-scopes-line-p scope)
          (with-current-buffer (marker-buffer (car region))
            (string-blank-p (buffer-substring (car region) (cdr region)))))
     (with-current-buffer (marker-buffer (car region))
