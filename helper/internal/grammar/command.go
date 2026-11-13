@@ -69,7 +69,8 @@ type Command struct {
 }
 
 // actionSlots name the action word of a template that takes targets.
-var actionSlots = []string{"action", "transfer", "exchange"}
+// "drag up" alone drags the line at the cursor.
+var actionSlots = []string{"action", "transfer", "exchange", "paste", "drag"}
 
 // Parser reads a phrase in one vocabulary into a Command.
 type Parser struct {
@@ -151,6 +152,9 @@ func (p *Parser) actionCommand(action string, bs []Binding) Command {
 		case "position":
 			cmd.Position = b.Value
 		}
+	}
+	if len(targets) == 0 {
+		targets = []Target{{Mark: "this"}}
 	}
 	cmd.Target = targets[0]
 	if len(targets) > 1 {

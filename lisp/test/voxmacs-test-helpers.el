@@ -24,6 +24,7 @@ HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
                  (voxmacs--queue nil)
                  (voxmacs--busy nil)
                  (voxmacs--history nil)
+                 (voxmacs--redo nil)
                  (voxmacs--that nil))
              ,@body))
        (kill-buffer buf))))

@@ -58,9 +58,9 @@
    ((alist-get 'command expect) (list :command (alist-get 'command expect)))
    (t (append (list :action (alist-get 'action expect))
               (voxmacs-test--expect->target expect)
+              (when-let* ((position (alist-get 'position expect))) (list :position position))
               (when-let* ((dest (alist-get 'destination expect)))
-                (list :position (alist-get 'position expect)
-                      :destination (voxmacs-test--expect->target dest)))))))
+                (list :destination (voxmacs-test--expect->target dest)))))))
 
 (ert-deftest voxmacs-grammar-conformance ()
   (let* ((conf (json-parse-string

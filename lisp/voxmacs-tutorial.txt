@@ -291,6 +291,12 @@ after typing is what you typed.
    saying "scratch that" again would undo the command before.  C-/ also
    undoes exactly one voice command.
 
+>> Say "redo that".
+
+   Expect: "worth" disappears again.  "redo that" undoes the last
+   "scratch that", until you say another command.  Say "scratch that"
+   to bring "worth" back.
+
 >> Say "chuck" and the hat of "worth" again.  Type any letter with the
    keyboard.  Then say "scratch that".
 
@@ -504,6 +510,18 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   swap <target> with <target>       exchange two words
   clone <target>                    copy a word after itself
   drink / pour <target>             open a line above / below a word
+  copy / carve <target>             copy / cut to the kill ring
+  paste to / after / before         paste the last kill over, after or
+    <target>                        before a target
+  comment / indent / dedent         toggle comments on / shift the
+    <target>                        target's lines
+  join / break <target>             join its lines with the next / start
+                                    a new line at it
+  drop / float / puff <target>      a blank line above / below / both
+  clone up <target>                 copy a target before itself
+  give <target>                     drop the selection on a target
+  drag up / down [<target>]         move the line, or the target's
+                                    lines, up or down
   front / post [color] <letter>     put the cursor before / after a word
   change [color] <letter>           delete a word, leaving the cursor there
   <action> this / that              the selection or word at the cursor /
@@ -558,7 +576,8 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   this split <n>, line split <n>    a mark in window <n>
   tab next / previous / close /    tabs
     open
-  scratch that                      undo the last voice command
+  scratch that / redo that          undo the last voice command / the
+                                    last undo
   sleep now / wake up               sleep and wake
   run <command name>                open M-x with that command
   go ahead / cancel                 RET / C-g in a prompt

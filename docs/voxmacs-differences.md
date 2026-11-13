@@ -77,6 +77,9 @@ any new commands have been chosen to limit mishearings and performance.
 | force python | sets the language everywhere | sets it for the current buffer, and only for languages Emacs has a mode for |
 | hat shapes, navy and apricot | turned on in Cursorless's settings | turned on with `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` |
 | split grow, split shrink | (Talon) | five lines or columns, or as many as you say |
+| redo that | (Talon) redoes the last undo | redoes the last "scratch that" in every buffer it changed, until you say another command |
+| drag up, drag down | (Talon) move the line at the cursor | also take a target: "drag up air past bomb" |
+| indent, dedent | the editor's indent size | `standard-indent` columns (four unless your mode sets it) |
 
 ## Only in voxmacs
 

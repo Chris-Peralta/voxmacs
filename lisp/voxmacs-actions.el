@@ -94,6 +94,10 @@ Each entry is (WINDOW . CHANGES): the window selected before the
 command, and for each buffer it touched (BUFFER UNDO-ENTRIES POINT MARK
 MARK-ACTIVE BUFFER-WINDOW).")
 
+(defvar voxmacs--redo nil
+  "Voice commands \"scratch that\" undid, newest first, as in
+`voxmacs--history', for \"redo that\".  A new voice command clears it.")
+
 (defconst voxmacs--history-length 100)
 
 (defvar-local voxmacs--tick nil
@@ -168,7 +172,8 @@ waits its turn."
                                (unless (eq voxmacs-state 'asleep) "not a command: %S") text))
         (`(:command "wake") (voxmacs-set-state 'awake) (voxmacs--report text 'executed))
         (`(:command "sleep") (voxmacs-set-state 'asleep) (voxmacs--report text 'executed))
-        (`(:command "undo") (voxmacs--nope text))
+        (`(:command "undo") (voxmacs--replay text 'voxmacs--history 'voxmacs--redo "undo"))
+        (`(:command "redo") (voxmacs--replay text 'voxmacs--redo 'voxmacs--history "redo"))
         (`(:command "drop") (voxmacs--report text 'ignored))
         (`(:command "repeat" :count ,n) (voxmacs--repeat text n))
         (`(:command "type" :text ,string) (voxmacs--act text 'type string))
@@ -233,7 +238,8 @@ waits its turn."
 
 (defcustom voxmacs-split-resize-lines 5
   "Lines or columns \"split grow\" and \"split shrink\" take without a number."
-  :type 'natnum)
+  :type 'natnum
+  :group 'voxmacs)
 
 (defun voxmacs--split-function (name n)
   "What \"split NAME\" does, N its number if spoken."
@@ -361,6 +367,14 @@ go back to its major mode's."
 (defun voxmacs--run-action-1 (text action spec)
   (let ((dest-spec (plist-get spec :destination)))
     (cond
+     ((member action '("copy" "carve"))
+      (voxmacs--run-action-1 text (if (equal action "copy") "bring" "move")
+                             (append spec '(:position "to" :destination (:modifiers nil :mark "clip")))))
+     ((equal action "paste")
+      (voxmacs--run-action-1 text "bring" (list :modifiers nil :mark "clip"
+                                                :position (plist-get spec :position)
+                                                :destination (cl-loop for (k v) on spec by #'cddr
+                                                                       unless (eq k :position) append (list k v)))))
      ((and (member action '("bring" "move")) (voxmacs--text-of spec))
       (let ((dest (if dest-spec (voxmacs--pieces dest-spec) (voxmacs--here))))
         (if (stringp dest) (voxmacs--report text 'failed "%s" dest)
@@ -406,6 +420,9 @@ go back to its major mode's."
      ((and (member action voxmacs--cursor-actions)
            (cdr (delete-dups (mapcar #'cursorfree-buffer targets))))
       (voxmacs--report text 'failed "cursors can't span buffers"))
+     ((and (equal action "comment")
+           (seq-some (lambda (tg) (not (buffer-local-value 'comment-start (cursorfree-buffer tg)))) targets))
+      (voxmacs--report text 'failed "no comment syntax here"))
      ((equal action "chuck")
       (let* ((just (seq-filter #'voxmacs--exact-removal-p targets))
              (regions (voxmacs--merge
@@ -725,6 +742,7 @@ remember it for voice undo."
                                      (setq voxmacs--tick (buffer-chars-modified-tick)))))
                                buffers heads states))
               voxmacs--history)
+        (setq voxmacs--redo nil)
         (when (nthcdr voxmacs--history-length voxmacs--history)
           (setcdr (nthcdr (1- voxmacs--history-length) voxmacs--history) nil))
         (voxmacs--report text 'executed)))))
@@ -823,6 +841,26 @@ Return markers around each region \"that\" names afterwards."
        (cursorfree-swap target (car dests)))
       ('clone
        (setq that (mapcan (lambda (s) (voxmacs--put (cursorfree-get s) "after" (list s))) sources)))
+      ('comment (voxmacs--on-lines sources #'comment-or-uncomment-region))
+      ((or 'indent 'dedent)
+       (voxmacs--on-lines sources (lambda (beg end)
+                                    (indent-rigidly beg end (if (eq action 'indent) standard-indent
+                                                              (- standard-indent))))))
+      ('join (voxmacs--each sources (lambda (r)
+                                      (if (voxmacs--one-line-p r)
+                                          (save-excursion (goto-char (car r)) (join-line t))
+                                        (join-line nil (car r) (cdr r))))))
+      ('break (voxmacs--each sources (lambda (r)
+                                       (save-excursion (goto-char (car r)) (delete-horizontal-space t))))
+              (cursorfree-break target))
+      ('drop (mapc #'cursorfree-drop sources))
+      ('float (mapc #'cursorfree-float sources))
+      ('puff (mapc #'cursorfree-puff sources))
+      ('clone\ up
+       (setq that (mapcan (lambda (s) (voxmacs--put (cursorfree-get s) "before" (list s))) sources)))
+      ('give (voxmacs--give sources))
+      ((or 'drag\ up 'drag\ down)
+       (setq that (voxmacs--each sources (lambda (r) (voxmacs--drag r (eq action 'drag\ up))))))
       ((or 'drink 'pour)
        (deactivate-mark)
        (cursorfree-on-content-region-cursor-effect target
@@ -832,6 +870,70 @@ Return markers around each region \"that\" names afterwards."
            (when (derived-mode-p 'prog-mode) (indent-according-to-mode))))
        (setq that (list (voxmacs--markers (cons (point) (point)))))))
     that))
+
+(defun voxmacs--each (sources f)
+  "Call F with the region of each of SOURCES, last first, in its buffer.
+Return what F returns, in order."
+  (nreverse (mapcar (lambda (s)
+                      (with-current-buffer (cursorfree-buffer s)
+                        (funcall f (voxmacs--region s))))
+                    (reverse sources))))
+
+(defun voxmacs--line-span (r)
+  "Markers at the start of the first line and the end of the last line
+REGION R touches.  A region ending at a line start ends on the line
+before."
+  (save-excursion
+    (let ((beg (progn (goto-char (car r)) (line-beginning-position))))
+      (goto-char (cdr r))
+      (when (and (bolp) (> (point) beg)) (backward-char))
+      (cons (copy-marker beg) (copy-marker (line-end-position) t)))))
+
+(defun voxmacs--one-line-p (r)
+  (let ((lines (voxmacs--line-span r)))
+    (not (string-search "\n" (buffer-substring (car lines) (cdr lines))))))
+
+(defun voxmacs--on-lines (sources f)
+  "Call F with the start and end of the lines each of SOURCES touches."
+  (voxmacs--each sources (lambda (r) (let ((lines (voxmacs--line-span r))) (funcall f (car lines) (cdr lines))))))
+
+(defun voxmacs--give (sources)
+  "Drop the selection and the cursors inside SOURCES."
+  (voxmacs--each sources
+                 (lambda (r)
+                   (when (and (region-active-p) (< (region-beginning) (cdr r)) (> (region-end) (car r)))
+                     (deactivate-mark))
+                   (when (bound-and-true-p multiple-cursors-mode)
+                     (dolist (c (mc/all-fake-cursors))
+                       (when (<= (car r) (overlay-get c 'point) (cdr r))
+                         (mc/remove-fake-cursor c)))
+                     (when (= (mc/num-cursors) 1) (multiple-cursors-mode 0))))))
+
+(defun voxmacs--drag (r up)
+  "Move the lines region R touches one line UP or down, by moving the
+line next to them, so markers in them stay.  Point moves with them if
+it is on them.  Return markers around them."
+  (let* ((lines (voxmacs--line-span r))
+         (beg (marker-position (car lines)))
+         (end (marker-position (cdr lines)))
+         (pt (point))
+         (start
+          (if up
+              (let ((above (save-excursion (goto-char beg) (forward-line -1) (point))))
+                (when (= above beg) (user-error "Nothing above to drag past"))
+                (let ((line (buffer-substring above (1- beg))))
+                  (delete-region above beg)
+                  (goto-char (- end (- beg above)))
+                  (insert "\n" line)
+                  above))
+            (when (= end (point-max)) (user-error "Nothing below to drag past"))
+            (let ((line (buffer-substring (1+ end) (save-excursion (goto-char (1+ end)) (line-end-position)))))
+              (delete-region end (+ end 1 (length line)))
+              (goto-char beg)
+              (insert-before-markers line "\n")
+              (+ beg (length line) 1)))))
+    (goto-char (if (<= beg pt end) (+ start (- pt beg)) pt))
+    (cons (copy-marker start) (copy-marker (+ start (- end beg)) t))))
 
 (defun voxmacs--focus (buffer)
   "Select a window showing BUFFER and make it current."
@@ -869,28 +971,40 @@ Return markers around each region \"that\" names afterwards."
            (cons at (copy-marker (+ at (length content)) t))))))
    dests))
 
-(defun voxmacs--nope (text)
-  "Undo the newest voice command, in every buffer it changed."
-  (let* ((changes (cdar voxmacs--history))
+(defun voxmacs--replay (text from to verb)
+  "Undo the newest command on the stack FROM, in every buffer it changed,
+and push what undoes that onto the stack TO.  VERB names it in messages."
+  (let* ((changes (cdr (car (symbol-value from))))
          (edited (seq-filter (lambda (c) (nth 1 c)) changes)))
     (cond
-     ((null voxmacs--history)
-      (voxmacs--report text 'failed "nothing to undo"))
+     ((null (symbol-value from))
+      (voxmacs--report text 'failed "nothing to %s" verb))
      ((seq-some (lambda (c) (not (buffer-live-p (car c)))) edited)
-      (pop voxmacs--history)
+      (set from (cdr (symbol-value from)))
       (voxmacs--report text 'failed "a buffer the last voice command changed was killed"))
      ((seq-some (lambda (c) (with-current-buffer (car c)
                               (/= voxmacs--tick (buffer-chars-modified-tick))))
                 edited)
       (voxmacs--report text 'failed "buffer was edited since the last voice command"))
      (t
-      (let ((window (car (pop voxmacs--history))))
+      (let ((window (car (car (symbol-value from))))
+            (selected (selected-window))
+            inverse)
+        (set from (cdr (symbol-value from)))
         (pcase-dolist (`(,buffer ,entries ,pt ,mk ,active ,buffer-window) changes)
           (when (buffer-live-p buffer)
             (with-current-buffer buffer
-              (voxmacs--restore entries pt mk active)
+              (let ((state (voxmacs--cursor-state buffer))
+                    (head buffer-undo-list))
+                (voxmacs--restore entries pt mk active)
+                (push (cons buffer (cons (cl-loop for tail on buffer-undo-list
+                                                  until (eq tail head)
+                                                  when (car tail) collect (car tail))
+                                         state))
+                      inverse))
               (when (and (window-live-p buffer-window) (eq (window-buffer buffer-window) buffer))
                 (set-window-point buffer-window pt)))))
+        (set to (cons (cons selected (nreverse inverse)) (symbol-value to)))
         (when (window-live-p window) (select-window window))
         (setq deactivate-mark nil)
         (voxmacs--report text 'executed))))))

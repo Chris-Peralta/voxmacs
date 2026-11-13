@@ -392,7 +392,8 @@ spans is (:items TARGETS)."
                          (seq-filter (lambda (b) (equal (car b) "span")) (cdr binding)))))
       (if (cdr items) (list :items items) (car items)))))
 
-(defconst voxmacs-grammar--action-slots '("action" "transfer" "exchange"))
+(defconst voxmacs-grammar--action-slots '("action" "transfer" "exchange" "paste" "drag")
+  "Slots naming an action.  \"drag up\" alone drags the line at the cursor.")
 
 (defun voxmacs-grammar-parse (text vocabulary)
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
@@ -423,10 +424,9 @@ such as \"undo\"."
       (let ((targets (seq-filter (lambda (b) (member (car b) '("target" "span"))) bindings)))
         (append (list :action (cdr (seq-find (lambda (b) (member (car b) voxmacs-grammar--action-slots))
                                              bindings)))
-                (voxmacs-grammar--target (car targets))
-                (when (cdr targets)
-                  (list :position (funcall get "position")
-                        :destination (voxmacs-grammar--target (cadr targets)))))))
+                (if targets (voxmacs-grammar--target (car targets)) '(:modifiers nil :mark "this"))
+                (when (funcall get "position") (list :position (funcall get "position")))
+                (when (cdr targets) (list :destination (voxmacs-grammar--target (cadr targets)))))))
      ((and (funcall get "text") (not (funcall get "formatter")))
       (list :command "prose" :text (funcall get "text")))
      ((funcall get "text")
