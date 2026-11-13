@@ -52,7 +52,9 @@ type Modifier struct {
 // Elisp parser. An action's first target is inline; a second one, as in
 // "bring air after bomb", is the Destination. Keys are key presses, each
 // its modifier words and then its key word. A motion ("go left three
-// words") has a Name, the direction, a Count and a Unit.
+// words") has a Name, the direction, a Count and a Unit. "wrap" and
+// "repack" name their delimiter in Name ("void" for spaces), and
+// "format" its formatter in Formatter.
 type Command struct {
 	Command string `json:"command,omitempty"`
 	Action  string `json:"action,omitempty"`
@@ -67,10 +69,6 @@ type Command struct {
 	Keys        [][]string `json:"keys,omitempty"`
 	Unit        string     `json:"unit,omitempty"`
 }
-
-// actionSlots name the action word of a template that takes targets.
-// "drag up" alone drags the line at the cursor.
-var actionSlots = []string{"action", "transfer", "exchange", "paste", "drag"}
 
 // Parser reads a phrase in one vocabulary into a Command.
 type Parser struct {
@@ -112,7 +110,7 @@ func (p *Parser) Parse(text string) (Command, bool) {
 	if c, ok := p.keyCommand(m); ok {
 		return c, true
 	}
-	for _, slot := range actionSlots {
+	for _, slot := range p.file.Actions.Slots {
 		if action, ok := m.Slots[slot]; ok {
 			return p.actionCommand(action, m.Bindings), true
 		}
@@ -149,10 +147,17 @@ func (p *Parser) actionCommand(action string, bs []Binding) Command {
 			targets = append(targets, p.list(b.Sub))
 		case "span":
 			targets = append(targets, p.span(b.Sub))
+		}
+		switch p.file.Actions.Fields[b.Name] {
 		case "position":
 			cmd.Position = b.Value
+		case "name":
+			cmd.Name = b.Value
+		case "formatter":
+			cmd.Formatter = b.Value
 		}
 	}
+	// "drag up" alone drags the line at the cursor.
 	if len(targets) == 0 {
 		targets = []Target{{Mark: "this"}}
 	}
@@ -484,7 +489,7 @@ func (p *Parser) keyCommand(m Match) (Command, bool) {
 		return Command{Command: "type", Text: out.String()}, true
 	case b.Name == "typed":
 		return Command{Command: "type", Text: p.file.Typed[b.Value]}, true
-	case b.Name == "pair":
+	case b.Name == "pair" && len(m.Bindings) == 1:
 		return Command{Command: "pair", Name: b.Value}, true
 	case b.Name == "keys":
 		var keys [][]string

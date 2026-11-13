@@ -44,7 +44,9 @@ any new commands have been chosen to limit mishearings and performance.
 | meta | alt | Emacs's name; "alt" was dropped more |
 | pound | hash | "hash" was heard as "hush" or not at all |
 | double quote | dub quote | "dub quote" was heard as "web" |
-| capital | cap (dictation mode) | "cap" alone was mostly not heard |
+| capital | cap (dictation mode, and "format cap at") | "cap" alone was mostly not heard |
+| extend, extend front, extend post | append, append pre, append post | "append" was dropped, leaving "front air" or "post air" |
+| arrange | sort | "sort" was heard as "post" |
 | capital that | cap that | "cap that" was heard as "tap that" |
 | copy to vocabulary | copy to vocab | "vocab" was heard as "volka" |
 | glim | eye (hat shape) | "eye" was dropped; cursorfree's word |
@@ -80,6 +82,8 @@ any new commands have been chosen to limit mishearings and performance.
 | redo that | (Talon) redoes the last undo | redoes the last "scratch that" in every buffer it changed, until you say another command |
 | drag up, drag down | (Talon) move the line at the cursor | also take a target: "drag up air past bomb" |
 | indent, dedent | the editor's indent size | `standard-indent` columns (four unless your mode sets it) |
+| arrange, shuffle, reverse | reorder several targets | also reorder the lines of a single target: "arrange air past bomb" |
+| increment, decrement | a number target | every whole number in the target |
 
 ## Only in voxmacs
 

@@ -102,3 +102,106 @@
     (should (equal (buffer-string) "alpha bravo two\n"))
     (voxmacs-test-from-timer "chuck air" "redo that")
     (should (equal (buffer-string) "bravo two\n"))))
+
+(ert-deftest voxmacs-wrap-puts-delimiters-around-the-target ()
+  (voxmacs-test-at "alpha bravo\n" "alpha"
+    (voxmacs-test-from-timer "round wrap air" "escaped quad wrap blue bomb")
+    (should (equal (buffer-string) "(alpha) \\\"bravo\\\"\n"))))
+
+(ert-deftest voxmacs-void-wrap-puts-spaces-around-the-target ()
+  (voxmacs-test-at "alpha\n" "alpha"
+    (voxmacs-test-from-timer "void wrap air")
+    (should (equal (buffer-string) " alpha \n"))))
+
+(ert-deftest voxmacs-repack-swaps-the-delimiters-around-the-target ()
+  (voxmacs-test-at "f(alpha) [bravo]\n" "alpha"
+    (voxmacs-test-from-timer "box repack air")
+    (should (equal (buffer-string) "f[alpha] [bravo]\n"))
+    (voxmacs-test-from-timer "curly repack box blue bomb")
+    (should (equal (buffer-string) "f[alpha] {bravo}\n"))))
+
+(ert-deftest voxmacs-call-wraps-a-target-as-a-call ()
+  (voxmacs-test-at "alpha bravo\n" "alpha"
+    (voxmacs-test-from-timer "call air on blue bomb")
+    (should (equal (buffer-string) "alpha alpha(bravo)\n"))))
+
+(ert-deftest voxmacs-call-alone-wraps-the-selection ()
+  (voxmacs-test-at "alpha bravo\n" "alpha"
+    (transient-mark-mode 1)
+    (voxmacs-test-from-timer "take blue bomb" "call air")
+    (should (equal (buffer-string) "alpha alpha(bravo)\n"))))
+
+(ert-deftest voxmacs-format-rewrites-the-target ()
+  (voxmacs-test-at "alpha bravoTwo\n" "alpha"
+    (voxmacs-test-from-timer "format snake at blue bomb")
+    (should (equal (buffer-string) "alpha bravo_two\n"))
+    (voxmacs-test-from-timer "format unformat at blue bomb")
+    (should (equal (buffer-string) "alpha bravo two\n"))
+    (voxmacs-test-from-timer "format capital at line air")
+    (should (equal (buffer-string) "Alpha Bravo Two\n"))))
+
+(ert-deftest voxmacs-increment-and-decrement-change-numbers ()
+  (voxmacs-test-at "alpha9 bravo-1\n" "alpha"
+    (voxmacs-test-from-timer "increment air")
+    (should (equal (buffer-string) "alpha10 bravo-1\n"))
+    (voxmacs-test-from-timer "decrement line air")
+    (should (equal (buffer-string) "alpha9 bravo-0\n"))))
+
+(ert-deftest voxmacs-increment-fails-without-a-number ()
+  (voxmacs-test-at "alpha\n" "alpha"
+    (voxmacs-test-from-timer "increment air")
+    (should (equal (buffer-string) "alpha\n"))))
+
+(ert-deftest voxmacs-arrange-orders-the-lines-of-a-target ()
+  (voxmacs-test-at "charlie\nbravo\nalpha\n" "charlie"
+    (voxmacs-test-from-timer "arrange this past air")
+    (should (equal (buffer-string) "alpha\nbravo\ncharlie\n"))))
+
+(ert-deftest voxmacs-reverse-swaps-the-texts-of-targets ()
+  (voxmacs-test-at "alpha\nbravo\ncharlie\n" "charlie"
+    (voxmacs-test-from-timer "reverse air and blue bomb")
+    (should (equal (buffer-string) "bravo\nalpha\ncharlie\n"))))
+
+(ert-deftest voxmacs-shuffle-keeps-the-lines ()
+  (voxmacs-test-at "alpha\nbravo\ncharlie\n" "alpha"
+    (voxmacs-test-from-timer "shuffle air past line this")
+    (should (equal (sort (split-string (buffer-string) "\n" t) #'string<) '("alpha" "bravo" "charlie")))))
+
+(ert-deftest voxmacs-extend-adds-to-the-cursors ()
+  (voxmacs-test-at "alpha bravo\n" "alpha"
+    (transient-mark-mode 1)
+    (voxmacs-test-from-timer "take air" "extend blue bomb")
+    (should (equal (voxmacs-test-selections) '("alpha" "bravo")))
+    (voxmacs-test-from-timer "take air" "extend post blue bomb")
+    (should (equal (voxmacs-test-selections) '("alpha" "")))))
+
+(ert-deftest voxmacs-increment-leaves-hyphens-and-decimals-alone ()
+  (voxmacs-test-at "alpha n-1 1.5 2026-11-12 -3\n" "alpha"
+    (voxmacs-test-from-timer "increment line air")
+    (should (equal (buffer-string) "alpha n-2 2.5 2027-12-13 -2\n"))))
+
+(ert-deftest voxmacs-repack-knows-string-delimiters ()
+  (voxmacs-test-at "f\"alpha\" \"\"\"bravo\"\"\"\n" "alpha"
+    (voxmacs-test-from-timer "round repack air" "box repack blue bomb")
+    (should (equal (buffer-string) "f(alpha) [bravo]\n"))))
+
+(ert-deftest voxmacs-repack-keeps-an-escaped-backslash ()
+  (voxmacs-test-at "\"alpha\\\\\"\n" "alpha"
+    (voxmacs-test-from-timer "round repack air")
+    (should (equal (buffer-string) "(alpha\\\\)\n"))))
+
+(ert-deftest voxmacs-repack-takes-each-item-of-a-list ()
+  (voxmacs-test-at "(alpha) (bravo)\n" "alpha"
+    (voxmacs-test-from-timer "curly repack air and blue bomb")
+    (should (equal (buffer-string) "{alpha} {bravo}\n"))))
+
+(ert-deftest voxmacs-arrange-orders-targets-by-position ()
+  (voxmacs-test-at "bravo alpha\n" "alpha"
+    (voxmacs-test-from-timer "arrange blue bomb and air")
+    (should (equal (buffer-string) "alpha bravo\n"))))
+
+(ert-deftest voxmacs-call-on-an-empty-cursor-leaves-point-inside ()
+  (voxmacs-test-at "alpha x\n" "x"
+    (voxmacs-test-from-timer "call air")
+    (should (equal (buffer-string) "alpha alpha()x\n"))
+    (should (looking-at ")x"))))

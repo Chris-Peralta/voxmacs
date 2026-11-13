@@ -15,6 +15,7 @@
 (require 'voxmacs-grammar)
 (require 'voxmacs-hats)
 (require 'voxmacs-actions)
+(require 'voxmacs-edits)
 (require 'voxmacs-process)
 (require 'voxmacs-install)
 (require 'voxmacs-record)

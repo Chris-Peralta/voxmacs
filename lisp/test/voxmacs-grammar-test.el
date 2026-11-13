@@ -51,7 +51,8 @@
     (append (list :command "macro" :name (alist-get 'name expect))
             (when-let* ((text (alist-get 'text expect))) (list :text text))))
    ((equal (alist-get 'command expect) "repeat") (list :command "repeat" :count (alist-get 'count expect 0)))
-   ((alist-get 'name expect) (list :command "run" :name (alist-get 'name expect)))
+   ((and (alist-get 'name expect) (not (alist-get 'action expect)))
+    (list :command "run" :name (alist-get 'name expect)))
    ((alist-get 'language expect) (list :command "force" :language (alist-get 'language expect)))
    ((alist-get 'text expect)
     (list :command "dictate" :formatter (alist-get 'formatter expect) :text (alist-get 'text expect)))
@@ -59,6 +60,8 @@
    (t (append (list :action (alist-get 'action expect))
               (voxmacs-test--expect->target expect)
               (when-let* ((position (alist-get 'position expect))) (list :position position))
+              (when-let* ((name (alist-get 'name expect))) (list :name name))
+              (when-let* ((formatter (alist-get 'formatter expect))) (list :formatter formatter))
               (when-let* ((dest (alist-get 'destination expect)))
                 (list :destination (voxmacs-test--expect->target dest)))))))
 

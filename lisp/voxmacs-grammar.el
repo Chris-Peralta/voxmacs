@@ -392,8 +392,14 @@ spans is (:items TARGETS)."
                          (seq-filter (lambda (b) (equal (car b) "span")) (cdr binding)))))
       (if (cdr items) (list :items items) (car items)))))
 
-(defconst voxmacs-grammar--action-slots '("action" "transfer" "exchange" "paste" "drag")
-  "Slots naming an action.  \"drag up\" alone drags the line at the cursor.")
+(defun voxmacs-grammar--action-fields (bindings)
+  "The plist of command fields, such as :name, that BINDINGS fill, as the
+vocabulary's action fields say."
+  (let ((fields (voxmacs-grammar--get 'actions 'fields)))
+    (mapcan (lambda (b)
+              (when-let* ((field (alist-get (intern (car b)) fields)))
+                (list (intern (concat ":" field)) (cdr b))))
+            bindings)))
 
 (defun voxmacs-grammar-parse (text vocabulary)
   "Parse TEXT as a complete command in VOCABULARY, or return nil.
@@ -420,12 +426,13 @@ such as \"undo\"."
      ((voxmacs-grammar--window-command text bindings))
      ((voxmacs-grammar--number-command text bindings))
      ((voxmacs-grammar--key-command text bindings))
-     ((seq-some (lambda (b) (member (car b) voxmacs-grammar--action-slots)) bindings)
+     ((seq-find (lambda (b) (member (car b) (voxmacs-grammar--get 'actions 'slots))) bindings)
       (let ((targets (seq-filter (lambda (b) (member (car b) '("target" "span"))) bindings)))
-        (append (list :action (cdr (seq-find (lambda (b) (member (car b) voxmacs-grammar--action-slots))
+        (append (list :action (cdr (seq-find (lambda (b) (member (car b) (voxmacs-grammar--get 'actions 'slots)))
                                              bindings)))
+                ;; "drag up" alone drags the line at the cursor.
                 (if targets (voxmacs-grammar--target (car targets)) '(:modifiers nil :mark "this"))
-                (when (funcall get "position") (list :position (funcall get "position")))
+                (voxmacs-grammar--action-fields bindings)
                 (when (cdr targets) (list :destination (voxmacs-grammar--target (cadr targets)))))))
      ((and (funcall get "text") (not (funcall get "formatter")))
       (list :command "prose" :text (funcall get "text")))
@@ -526,7 +533,7 @@ as (:command \"macro\" :name WORD), with :text naming a saved macro."
       (let ((letters (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters))) (cdr b) "")))
         (list :command "type" :text (if (string-prefix-p "ship " text) (upcase letters) letters))))
      ((equal (car b) "typed") (list :command "type" :text (alist-get (intern (cdr b)) (voxmacs-grammar--get 'typed))))
-     ((equal (car b) "pair") (list :command "pair" :name (cdr b)))
+     ((and (equal (car b) "pair") (null (cdr bindings))) (list :command "pair" :name (cdr b)))
      ((equal (car b) "keys")
       (list :command "key" :keys (mapcar (lambda (k) (voxmacs-grammar--key-words (cdr k))) (cdr b))))
      ((equal (car b) "mods") (list :command "key" :keys (list (voxmacs-grammar--key-words bindings))))

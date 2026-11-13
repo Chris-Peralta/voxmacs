@@ -268,17 +268,23 @@ or nil."
 
 (defun voxmacs-scopes--quotes (quote beg end)
   "Smallest QUOTE...QUOTE pair containing BEG to END, on BEG's line.
-QUOTE is a string.  Quotes on the line pair up from its start."
+QUOTE is a string.  Quotes on the line pair up from its start, and three
+of a one-character QUOTE in a row are one delimiter, as in Python."
   (save-excursion
     (goto-char beg)
     (let ((line-end (line-end-position)) (pos (line-beginning-position)) found)
       (while (and (not found) (< pos line-end))
         (let ((open (save-excursion (goto-char pos) (search-forward quote line-end t))))
           (if (null open) (setq pos line-end)
-            (let ((close (save-excursion (goto-char open) (search-forward quote line-end t))))
+            (let* ((triple (and (= (length quote) 1)
+                                (equal (buffer-substring-no-properties open (min line-end (+ open 2)))
+                                       (concat quote quote))))
+                   (q (if triple (concat quote quote quote) quote))
+                   (open (if triple (+ open 2) open))
+                   (close (save-excursion (goto-char open) (search-forward q line-end t))))
               (if (null close) (setq pos line-end)
-                (when (and (<= (- open (length quote)) beg) (>= close end))
-                  (setq found (cons (- open (length quote)) close)))
+                (when (and (<= (- open (length q)) beg) (>= close end))
+                  (setq found (cons (- open (length q)) close)))
                 (setq pos close))))))
       found)))
 

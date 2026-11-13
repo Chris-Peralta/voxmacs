@@ -522,6 +522,16 @@ The buffer *voxmacs-log* shows what the recognizer hears as you speak.
   give <target>                     drop the selection on a target
   drag up / down [<target>]         move the line, or the target's
                                     lines, up or down
+  <delimiter> wrap / repack         put delimiters around it / swap
+    <target>                        the ones around it; "void" is spaces
+  call <target> [on <target>]       wrap the selection or the second
+                                    target as a call to the first
+  format <formatter> at <target>    rewrite it; also capital, unformat
+  increment / decrement <target>    add / take one from its numbers
+  arrange / shuffle / reverse       sort / shuffle / reverse targets,
+    <target>                        or one target's lines
+  extend [front / post] <target>    add a selection / a cursor before
+                                    / after it
   front / post [color] <letter>     put the cursor before / after a word
   change [color] <letter>           delete a word, leaving the cursor there
   <action> this / that              the selection or word at the cursor /

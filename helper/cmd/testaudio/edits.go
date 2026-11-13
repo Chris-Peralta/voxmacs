@@ -13,12 +13,17 @@ import (
 
 const editsPerPhrase = 8
 
-// editsActions are the actions added with the clipboard and line edits.
-var editsActions = []string{"copy", "carve", "comment", "indent", "dedent", "join", "break", "drop", "float", "puff", "clone up", "give"}
+// editsActions are the actions added with the clipboard and line edits,
+// edits2Actions those added with wrapping, formatting and cursors.
+var (
+	editsActions  = []string{"copy", "carve", "comment", "indent", "dedent", "join", "break", "drop", "float", "puff", "clone up", "give"}
+	edits2Actions = []string{"increment", "decrement", "arrange", "shuffle", "reverse", "extend", "extend front", "extend post"}
+)
 
-// writeEditsScript covers the clipboard and line-editing actions, paste,
-// drag and "redo that", written to testdata/edits-script.json.
-func writeEditsScript() error {
+// writeEditsScript covers, in edits-script, the clipboard and
+// line-editing actions, paste, drag and "redo that"; in edits2-script
+// wrap, repack, call, format, increment, arrange and extend.
+func writeEditsScript(name string) error {
 	g, err := loadGrammar()
 	if err != nil {
 		return err
@@ -51,16 +56,25 @@ func writeEditsScript() error {
 			return hat
 		}
 	}
-	for range editsPerPhrase {
-		for _, a := range editsActions {
-			if err := add(a + " " + target()); err != nil {
-				return err
+	phrases := func() []string {
+		var out []string
+		if name == "edits-script" {
+			for _, a := range editsActions {
+				out = append(out, a+" "+target())
 			}
+			return append(out, "paste "+pick(g.Slots["position"])+" "+target(),
+				"drag up", "drag down", "drag up "+target(), "drag down "+target(), "redo that")
 		}
-		for _, c := range []string{
-			"paste " + pick(g.Slots["position"]) + " " + target(),
-			"drag up", "drag down", "drag up " + target(), "drag down " + target(), "redo that",
-		} {
+		for _, a := range edits2Actions {
+			out = append(out, a+" "+target())
+		}
+		pair := pick(g.Slots["pair"])
+		return append(out, pair+" wrap "+target(), pick(g.Slots["pair"])+" repack "+target(),
+			"void wrap "+target(), "void repack "+target(), "call "+target(), "call "+target()+" on "+target(),
+			"format "+pick(g.Slots["formatter"])+" at "+target(), "format "+pick(g.Slots["reformatter"])+" at "+target())
+	}
+	for range editsPerPhrase {
+		for _, c := range phrases() {
 			if err := add(c); err != nil {
 				return err
 			}
@@ -70,5 +84,5 @@ func writeEditsScript() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(*root, "testdata", "edits-script.json"), append(data, '\n'), 0o644)
+	return os.WriteFile(filepath.Join(*root, "testdata", name+".json"), append(data, '\n'), 0o644)
 }

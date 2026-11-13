@@ -1,0 +1,487 @@
+;;; voxmacs-edits.el --- The actions voice commands name -*- lexical-binding: t -*-
+
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
+;;; Commentary:
+
+;; Every action a command can name, each defined once with
+;; `voxmacs-define-action', and the helpers they share.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'cursorfree-core)
+(require 'multiple-cursors)
+(require 'voxmacs-actions)
+(require 'voxmacs-dictate)
+(require 'voxmacs-scopes)
+
+;;;; Selecting and placing cursors
+
+(voxmacs-define-action "take" (sources)
+  "Select the targets, or put a cursor at each position."
+  :cursor t :needs-content t :on-nothing #'deactivate-mark
+  (let ((target (voxmacs--parallel sources)))
+    (if (seq-every-p (lambda (s) (voxmacs-scopes-prop s :position)) sources)
+        (progn (deactivate-mark)
+               (cursorfree-on-content-region-cursor-effect target (lambda (r) (goto-char (car r)))))
+      (cursorfree-select target)
+      (activate-mark)
+      (setq deactivate-mark nil)))
+  nil)
+
+(defun voxmacs--cursor-at (sources side)
+  "Put a cursor at the start or, with SIDE `end', the end of each of SOURCES."
+  (deactivate-mark)
+  (cursorfree-on-content-region-cursor-effect (voxmacs--parallel sources)
+    (lambda (r) (goto-char (if (eq side 'end) (cdr r) (car r)))))
+  nil)
+
+(voxmacs-define-action "front" (sources)
+  "Put a cursor before each target."
+  :cursor t
+  (voxmacs--cursor-at sources 'start))
+
+(voxmacs-define-action "post" (sources)
+  "Put a cursor after each target."
+  :cursor t
+  (voxmacs--cursor-at sources 'end))
+
+(voxmacs-define-action "change" (sources)
+  "Delete the targets, leaving a cursor in each place."
+  :cursor t :flash t
+  (deactivate-mark)
+  (cursorfree-change (voxmacs--parallel sources))
+  nil)
+
+(defun voxmacs--open-line (sources above)
+  "Open a line ABOVE or below each of SOURCES, with a cursor on it."
+  (deactivate-mark)
+  (cursorfree-on-content-region-cursor-effect (voxmacs--parallel sources)
+    (lambda (r)
+      (funcall (if above #'cursorfree-drink #'cursorfree-pour) (cursorfree-make-target r))
+      (when (derived-mode-p 'prog-mode) (indent-according-to-mode))))
+  (list (voxmacs--markers (cons (point) (point)))))
+
+(voxmacs-define-action "drink" (sources)
+  "Open a line above each target."
+  :cursor t
+  (voxmacs--open-line sources t))
+
+(voxmacs-define-action "pour" (sources)
+  "Open a line below each target."
+  :cursor t
+  (voxmacs--open-line sources nil))
+
+(defun voxmacs--extend (sources here side)
+  "Select HERE, the cursors before, and SOURCES, or with SIDE `start' or
+`end' a cursor there."
+  (let ((new (mapcar (lambda (s)
+                       (let ((r (voxmacs--region s)))
+                         (pcase side
+                           ('start (cons (car r) (car r)))
+                           ('end (cons (cdr r) (cdr r)))
+                           (_ r))))
+                     sources)))
+    (cursorfree-select (voxmacs--parallel
+                        (mapcar #'cursorfree-make-target
+                                (sort (append (mapcar #'voxmacs--region here) new) #'car-less-than-car))))
+    (activate-mark)
+    (setq deactivate-mark nil)
+    nil))
+
+(defun voxmacs--same-buffer (targets)
+  (unless (eq (cursorfree-buffer (car targets)) (current-buffer))
+    "cursors can't span buffers"))
+
+(voxmacs-define-action "extend" (sources &key here)
+  "Select the targets too (Cursorless \"append\")."
+  :cursor t :here t :check #'voxmacs--same-buffer
+  (voxmacs--extend sources here nil))
+
+(voxmacs-define-action "extend front" (sources &key here)
+  "Add a cursor before each target."
+  :cursor t :here t :check #'voxmacs--same-buffer
+  (voxmacs--extend sources here 'start))
+
+(voxmacs-define-action "extend post" (sources &key here)
+  "Add a cursor after each target."
+  :cursor t :here t :check #'voxmacs--same-buffer
+  (voxmacs--extend sources here 'end))
+
+(voxmacs-define-action "place" (sources)
+  "Limit the next \"every instance\" to the targets, or start \"next
+instance\" after them (Cursorless \"from\")."
+  :direct t
+  (setq voxmacs-scopes-instance-reference (mapcar #'voxmacs--region sources)))
+
+;;;; Removing, copying and moving
+
+(defun voxmacs--chuck-targets (targets)
+  "TARGETS as what deleting them removes, and the regions to flash."
+  (let* ((just (seq-filter #'voxmacs--exact-removal-p targets))
+         (regions (voxmacs--merge
+                   (mapcar (lambda (tg) (voxmacs-scopes-removal (voxmacs-scopes-prop tg :scope) (voxmacs--region tg)))
+                           (seq-remove #'voxmacs--exact-removal-p targets))))
+         (exact (mapcar (lambda (tg) (voxmacs-scopes-removal (voxmacs-scopes-prop tg :scope) (voxmacs--region tg)))
+                        just)))
+    (cons (append (mapcar #'cursorfree-make-target regions)
+                  (mapcar (lambda (r) (cursorfree-make-target r :deletion-region r)) exact))
+          (append regions exact))))
+
+(voxmacs-define-action "chuck" (sources)
+  "Delete the targets and the space around them."
+  :needs-content t :prepare #'voxmacs--chuck-targets
+  (save-excursion (cursorfree-delete (voxmacs--parallel sources)))
+  nil)
+
+(voxmacs-define-action "bring" (sources &key position dests)
+  "Copy the targets to the cursor, or POSITION the destinations."
+  :needs-content t :source t
+  (voxmacs--put (voxmacs--joined sources) position (or dests (voxmacs--here))))
+
+(voxmacs-define-action "move" (sources &key position dests)
+  "Bring the targets, then delete them."
+  :needs-content t :source t :flash t
+  (prog1 (voxmacs--put (voxmacs--joined sources) position (or dests (voxmacs--here)))
+    (save-excursion (cursorfree-delete (voxmacs--parallel sources)))))
+
+(voxmacs-define-action "swap" (sources &key dests)
+  "Exchange the targets with the destination."
+  :needs-content t :source t
+  (prog1 (list (voxmacs--markers (voxmacs--region (car dests))))
+    (cursorfree-swap (voxmacs--parallel sources) (car dests))))
+
+(voxmacs-define-action "clone" (sources)
+  "Copy each target after itself."
+  :needs-content t :source t
+  (mapcan (lambda (s) (voxmacs--put (cursorfree-get s) "after" (list s))) sources))
+
+(voxmacs-define-action "clone up" (sources)
+  "Copy each target before itself."
+  (mapcan (lambda (s) (voxmacs--put (cursorfree-get s) "before" (list s))) sources))
+
+(voxmacs-define-action "copy" (_sources)
+  "Copy the targets to the kill ring."
+  :redirect (lambda (spec) (cons "bring" (append spec '(:position "to" :destination (:modifiers nil :mark "clip"))))))
+
+(voxmacs-define-action "carve" (_sources)
+  "Kill the targets."
+  :redirect (lambda (spec) (cons "move" (append spec '(:position "to" :destination (:modifiers nil :mark "clip"))))))
+
+(voxmacs-define-action "paste" (_sources)
+  "Bring the last kill to or beside the target."
+  :redirect (lambda (spec)
+              (cons "bring" (list :modifiers nil :mark "clip" :position (plist-get spec :position)
+                                  :destination (cl-loop for (k v) on spec by #'cddr
+                                                        unless (eq k :position) append (list k v))))))
+
+(voxmacs-define-action "give" (sources)
+  "Drop the selection and the cursors on the targets (Cursorless \"give\")."
+  (voxmacs--give sources)
+  nil)
+
+;;;; Lines
+
+(voxmacs-define-action "comment" (sources)
+  "Comment or uncomment the targets' lines."
+  :check (lambda (targets)
+           (when (seq-some (lambda (tg) (not (buffer-local-value 'comment-start (cursorfree-buffer tg)))) targets)
+             "no comment syntax here"))
+  (voxmacs--on-lines sources #'comment-or-uncomment-region)
+  nil)
+
+(voxmacs-define-action "indent" (sources)
+  "Shift the targets' lines right by `standard-indent'."
+  (voxmacs--on-lines sources (lambda (beg end) (indent-rigidly beg end standard-indent)))
+  nil)
+
+(voxmacs-define-action "dedent" (sources)
+  "Shift the targets' lines left by `standard-indent'."
+  (voxmacs--on-lines sources (lambda (beg end) (indent-rigidly beg end (- standard-indent))))
+  nil)
+
+(voxmacs-define-action "join" (sources)
+  "Join each target's lines, or its line with the next."
+  (voxmacs--each sources (lambda (r)
+                           (if (voxmacs--one-line-p r)
+                               (save-excursion (goto-char (car r)) (join-line t))
+                             (join-line nil (car r) (cdr r)))))
+  nil)
+
+(voxmacs-define-action "break" (sources)
+  "Start a new line at each target."
+  (voxmacs--each sources (lambda (r) (save-excursion (goto-char (car r)) (delete-horizontal-space t))))
+  (cursorfree-break (voxmacs--parallel sources))
+  nil)
+
+(voxmacs-define-action "drop" (sources)
+  "Insert a blank line above each target."
+  (mapc #'cursorfree-drop sources)
+  nil)
+
+(voxmacs-define-action "float" (sources)
+  "Insert a blank line below each target."
+  (mapc #'cursorfree-float sources)
+  nil)
+
+(voxmacs-define-action "puff" (sources)
+  "Insert a blank line above and below each target."
+  (mapc #'cursorfree-puff sources)
+  nil)
+
+(voxmacs-define-action "drag up" (sources)
+  "Move the targets' lines up one line (Talon)."
+  (voxmacs--each sources (lambda (r) (voxmacs--drag r t))))
+
+(voxmacs-define-action "drag down" (sources)
+  "Move the targets' lines down one line (Talon)."
+  (voxmacs--each sources (lambda (r) (voxmacs--drag r nil))))
+
+;;;; Rewriting text
+
+(voxmacs-define-action "wrap" (sources &key name)
+  "Put the delimiters NAME, or spaces for \"void\", around the targets."
+  (let ((d (if (equal name "void") '(" " . " ") (voxmacs-scopes-delimiters name))))
+    (voxmacs--each sources (lambda (r) (voxmacs--wrap r d)))))
+
+(voxmacs-define-action "repack" (sources &key name)
+  "Replace the delimiters around the targets with NAME's."
+  :spec #'voxmacs--with-pair
+  (let ((d (if (equal name "void") '(" " . " ") (voxmacs-scopes-delimiters name))))
+    (voxmacs--each sources (lambda (r) (voxmacs--wrap r d t)))))
+
+(voxmacs-define-action "call" (sources &key dests)
+  "Wrap the destinations, or the selection, as a call to the targets."
+  :default-dests #'voxmacs--here
+  (let ((d (cons (concat (voxmacs--joined sources) "(") ")")))
+    (voxmacs--each dests (lambda (r) (voxmacs--wrap r d)))))
+
+(voxmacs-define-action "format" (sources &key formatter)
+  "Rewrite the targets as FORMATTER says."
+  (voxmacs--replace-each sources (lambda (s) (voxmacs--reformat-text formatter s))))
+
+(voxmacs-define-action "increment" (sources)
+  "Add one to each number in the targets."
+  (voxmacs--replace-each sources (lambda (s) (voxmacs--step s 1))))
+
+(voxmacs-define-action "decrement" (sources)
+  "Take one from each number in the targets."
+  (voxmacs--replace-each sources (lambda (s) (voxmacs--step s -1))))
+
+(voxmacs-define-action "arrange" (sources)
+  "Sort the targets, or one target's lines (Cursorless \"sort\")."
+  (voxmacs--permute sources 'arrange))
+
+(voxmacs-define-action "shuffle" (sources)
+  "Shuffle the targets, or one target's lines."
+  (voxmacs--permute sources 'shuffle))
+
+(voxmacs-define-action "reverse" (sources)
+  "Reverse the targets, or one target's lines."
+  (voxmacs--permute sources 'reverse))
+
+;;;; Helpers
+
+(defun voxmacs--with-pair (spec)
+  "SPEC, or each item of its list, as the pair around it, unless it
+already names a pair or string scope."
+  (if-let* ((items (plist-get spec :items)))
+      (plist-put (copy-sequence spec) :items (mapcar #'voxmacs--with-pair items))
+    (let ((m (car (plist-get spec :modifiers))))
+      (if (and (equal (plist-get m :type) "containing") (voxmacs-scopes-delimited-p (plist-get m :scope)))
+          spec
+        (plist-put (copy-sequence spec) :modifiers
+                   (cons '(:type "containing" :scope "pair") (plist-get spec :modifiers)))))))
+
+(defun voxmacs--exact-removal-p (target)
+  "Whether deleting TARGET removes only its text: with \"just\", for a
+blank line, or for delimiters stuck to the text before them, as in
+\"call(x)\"."
+  (or (voxmacs-scopes-prop target :just)
+      (and (member (voxmacs-scopes-prop target :scope) '("line" "full line"))
+           (with-current-buffer (cursorfree-buffer target)
+             (let ((r (voxmacs-scopes-region target)))
+               (string-blank-p (buffer-substring (car r) (cdr r))))))
+      (and (let ((scope (voxmacs-scopes-prop target :scope)))
+             (or (voxmacs-scopes-delimited-p scope) (equal scope "call")))
+           (with-current-buffer (cursorfree-buffer target)
+             (let ((c (char-before (car (voxmacs-scopes-region target)))))
+               (and c (not (memq c '(?\s ?\t ?\n)))))))))
+
+(defun voxmacs--merge (regions)
+  "REGIONS, marker pairs, in order per buffer, joining those that overlap
+or have only whitespace between them, so that they are removed as one."
+  (mapcan (lambda (buffer)
+            (with-current-buffer buffer
+              (voxmacs--merge-1 (seq-filter (lambda (r) (eq (marker-buffer (car r)) buffer)) regions))))
+          (delete-dups (mapcar (lambda (r) (marker-buffer (car r))) regions))))
+
+(defun voxmacs--merge-1 (regions)
+  (let (out)
+    (dolist (r (sort (copy-sequence regions) #'car-less-than-car) (nreverse out))
+      (if (and out (or (<= (car r) (cdar out))
+                       (string-blank-p (buffer-substring (cdar out) (car r)))))
+          (setcdr (car out) (max (cdr r) (cdar out)))
+        (push (cons (car r) (cdr r)) out)))))
+
+
+(defun voxmacs--each (sources f)
+  "Call F with the region of each of SOURCES, last first, in its buffer.
+Return what F returns, in order."
+  (nreverse (mapcar (lambda (s)
+                      (with-current-buffer (cursorfree-buffer s)
+                        (funcall f (voxmacs--region s))))
+                    (reverse sources))))
+
+(defun voxmacs--line-span (r)
+  "Markers at the start of the first line and the end of the last line
+REGION R touches.  A region ending at a line start ends on the line
+before."
+  (save-excursion
+    (let ((beg (progn (goto-char (car r)) (line-beginning-position))))
+      (goto-char (cdr r))
+      (when (and (bolp) (> (point) beg)) (backward-char))
+      (cons (copy-marker beg) (copy-marker (line-end-position) t)))))
+
+(defun voxmacs--one-line-p (r)
+  (let ((lines (voxmacs--line-span r)))
+    (not (string-search "\n" (buffer-substring (car lines) (cdr lines))))))
+
+(defun voxmacs--on-lines (sources f)
+  "Call F with the start and end of the lines each of SOURCES touches."
+  (voxmacs--each sources (lambda (r) (let ((lines (voxmacs--line-span r))) (funcall f (car lines) (cdr lines))))))
+
+(defun voxmacs--give (sources)
+  "Drop the selection and the cursors inside SOURCES."
+  (voxmacs--each sources
+                 (lambda (r)
+                   (when (and (region-active-p) (< (region-beginning) (cdr r)) (> (region-end) (car r)))
+                     (deactivate-mark))
+                   (when (bound-and-true-p multiple-cursors-mode)
+                     (dolist (c (mc/all-fake-cursors))
+                       (when (<= (car r) (overlay-get c 'point) (cdr r))
+                         (mc/remove-fake-cursor c)))
+                     (when (= (mc/num-cursors) 1) (multiple-cursors-mode 0))))))
+
+(defun voxmacs--wrap (r delimiters &optional repack)
+  "Put DELIMITERS, (OPEN . CLOSE), around region R, in place of the pair
+or string delimiters R has with REPACK.  Point at an empty R ends up
+inside.  Return markers around the result."
+  (let* ((inner (if repack (voxmacs-scopes-interior r) r))
+         (beg (copy-marker (car r)))
+         (end (copy-marker (cdr r) t))
+         (inside (and (= (car inner) (cdr inner)) (= (point) (car inner)))))
+    (when (and repack (= (car inner) (car r))) (user-error "No delimiters to repack"))
+    (save-excursion
+      (goto-char (cdr inner))
+      (delete-region (cdr inner) end)
+      (insert (cdr delimiters))
+      (goto-char beg)
+      (delete-region beg (car inner))
+      (insert (car delimiters)))
+    (when inside (goto-char (+ beg (length (car delimiters)))))
+    (cons beg end)))
+
+(defun voxmacs--replace (r text)
+  "Replace region R with TEXT, keeping markers in unchanged parts.
+Return markers around it."
+  (let ((beg (copy-marker (car r))))
+    (replace-region-contents (car r) (cdr r) (lambda () text))
+    (cons beg (copy-marker (+ beg (length text)) t))))
+
+(defun voxmacs--replace-each (sources f)
+  "Replace the text of each of SOURCES with F called on it."
+  (voxmacs--each sources (lambda (r) (voxmacs--replace r (funcall f (buffer-substring-no-properties (car r) (cdr r)))))))
+
+(defun voxmacs--reformat-text (formatter text)
+  (pcase formatter
+    ("unformat" (voxmacs-dictate-unformat text))
+    ("capital" (upcase-initials text))
+    (_ (voxmacs-dictate-format formatter (voxmacs-dictate-unformat text)))))
+
+(defun voxmacs--step (text n)
+  "TEXT with N added to each whole number in it.  A minus sign counts
+only when no word character comes before it, and digits after a decimal
+point are left alone: \"n-1\" steps 1, \"1.5\" steps 1."
+  (let ((pos 0) (out nil) found)
+    (while (string-match "-?[0-9]+" text pos)
+      (let ((beg (match-beginning 0))
+            (end (match-end 0)))
+        (when (and (eq (aref text beg) ?-) (> beg 0)
+                   (string-match-p "[[:word:]]" (string (aref text (1- beg)))))
+          (setq beg (1+ beg)))
+        (push (substring text pos beg) out)
+        (push (if (and (> beg 1) (eq (aref text (1- beg)) ?.)
+                       (string-match-p "[0-9]" (string (aref text (- beg 2)))))
+                  (substring text beg end)
+                (setq found t)
+                (number-to-string (+ n (string-to-number (substring text beg end)))))
+              out)
+        (setq pos end)))
+    (unless found (user-error "No number there"))
+    (apply #'concat (nreverse (cons (substring text pos) out)))))
+
+(defun voxmacs--shuffle (list)
+  (let ((v (vconcat list)))
+    (cl-loop for i from (1- (length v)) downto 1
+             do (cl-rotatef (aref v i) (aref v (random (1+ i)))))
+    (append v nil)))
+
+(defun voxmacs--permute (sources action)
+  "Arrange (sort), shuffle or reverse, as ACTION says, the texts of SOURCES in
+buffer order, or the lines of a single one.  Return markers around each."
+  (if (cdr sources)
+      (let* ((ordered (sort (copy-sequence sources)
+                            (lambda (a b)
+                              (let ((ba (buffer-name (cursorfree-buffer a))) (bb (buffer-name (cursorfree-buffer b))))
+                                (if (equal ba bb) (< (car (voxmacs--region a)) (car (voxmacs--region b)))
+                                  (string< ba bb))))))
+             (texts (mapcar #'cursorfree-get ordered)))
+        (cl-mapcar (lambda (s text) (with-current-buffer (cursorfree-buffer s) (voxmacs--replace (voxmacs--region s) text)))
+                   ordered (pcase action
+                             ('arrange (sort texts #'string<))
+                             ('reverse (reverse texts))
+                             (_ (voxmacs--shuffle texts)))))
+    (voxmacs--each sources
+                   (lambda (r)
+                     (let ((lines (voxmacs--line-span r)))
+                       (pcase action
+                         ('arrange (sort-lines nil (car lines) (cdr lines)))
+                         ('reverse (reverse-region (car lines) (cdr lines)))
+                         (_ (voxmacs--replace lines (string-join (voxmacs--shuffle
+                                                                  (split-string (buffer-substring
+                                                                                 (car lines) (cdr lines))
+                                                                                "\n"))
+                                                                 "\n"))))
+                       lines)))))
+
+(defun voxmacs--drag (r up)
+  "Move the lines region R touches one line UP or down, by moving the
+line next to them, so markers in them stay.  Point moves with them if
+it is on them.  Return markers around them."
+  (let* ((lines (voxmacs--line-span r))
+         (beg (marker-position (car lines)))
+         (end (marker-position (cdr lines)))
+         (pt (point))
+         (start
+          (if up
+              (let ((above (save-excursion (goto-char beg) (forward-line -1) (point))))
+                (when (= above beg) (user-error "Nothing above to drag past"))
+                (let ((line (buffer-substring above (1- beg))))
+                  (delete-region above beg)
+                  (goto-char (- end (- beg above)))
+                  (insert "\n" line)
+                  above))
+            (when (= end (point-max)) (user-error "Nothing below to drag past"))
+            (let ((line (buffer-substring (1+ end) (save-excursion (goto-char (1+ end)) (line-end-position)))))
+              (delete-region end (+ end 1 (length line)))
+              (goto-char beg)
+              (insert-before-markers line "\n")
+              (+ beg (length line) 1)))))
+    (goto-char (if (<= beg pt end) (+ start (- pt beg)) pt))
+    (cons (copy-marker start) (copy-marker (+ start (- end beg)) t))))
+
+
+(provide 'voxmacs-edits)
+;;; voxmacs-edits.el ends here
