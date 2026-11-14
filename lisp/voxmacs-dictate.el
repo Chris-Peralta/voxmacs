@@ -65,6 +65,7 @@ around the inserted text."
     (when (voxmacs-dictate--joins-p (char-before) prose) (insert " "))
     (let ((beg (point-marker)))
       (insert (voxmacs-dictate-format formatter text))
+      (when prose (voxmacs-dictate--fill))
       (prog1 (cons beg (point-marker))
         (when (voxmacs-dictate--joins-p (char-after) nil)
           (save-excursion (insert " ")))))))
@@ -185,10 +186,15 @@ without the space before it."
     (deactivate-mark))
   (let* ((typed (voxmacs-dictate-prose-string
                  text (buffer-substring-no-properties (max (point-min) (- (point) 200)) (point)) raw))
-         (lead (if (string-prefix-p " " typed) 1 0)))
+         (start (+ (point) (if (string-prefix-p " " typed) 1 0))))
     (setq voxmacs-dictate-next nil)
     (insert typed)
-    (cons (copy-marker (+ (- (point) (length typed)) lead)) (point-marker))))
+    (prog1 (cons (copy-marker start) (point-marker))
+      (voxmacs-dictate--fill))))
+
+(defun voxmacs-dictate--fill ()
+  "Break the line as typing a space at point would."
+  (when auto-fill-function (funcall auto-fill-function)))
 
 (defun voxmacs-dictate-unformat (text)
   "TEXT split back into lower-case words: \"getUserName\" and

@@ -33,6 +33,24 @@
     (insert-text-button (symbol-name command) 'type 'help-function 'help-args (list command))
     (insert "  " (voxmacs-help-summary command) "\n")))
 
+(defun voxmacs-help-sayings (function)
+  "What to say to call FUNCTION: the actions and commands that are it or
+call it, and \"run\" for a command."
+  (append
+   (mapcan (pcase-lambda (`(,name . ,props))
+             (when (memq function (list (plist-get props :command) (plist-get props :calls)))
+               (copy-sequence (or (voxmacs-grammar-sayings name) (list name)))))
+           (append (reverse voxmacs--actions) (reverse voxmacs--commands)))
+   (when-let* (((commandp function))
+               (spoken (voxmacs-commands--spoken function))
+               ((eq (voxmacs-commands-lookup spoken) function)))
+     (list (concat (voxmacs-grammar--spoken "run") " " spoken)))))
+
+(defun voxmacs-help-describe-function (function)
+  "Say how to call FUNCTION by voice, for `describe-function'."
+  (when-let* ((sayings (voxmacs-help-sayings function)))
+    (insert "\n  Say: " (mapconcat (lambda (s) (format "\"%s\"" s)) sayings ", ") "\n")))
+
 ;;;###autoload
 (defun voxmacs-help ()
   "List what to say for every action and command."

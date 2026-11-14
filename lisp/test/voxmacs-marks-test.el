@@ -101,4 +101,46 @@
     (voxmacs-test-from-timer "take funk this")
     (should (equal (voxmacs-test--selection) "(defun two (b)\n  (+ b 2))"))))
 
+(ert-deftest voxmacs-mark-is-the-emacs-mark ()
+  (voxmacs-test-with-words
+    (goto-char 1)
+    (set-mark 12)
+    (deactivate-mark)
+    (voxmacs-test-from-timer "take this past mark")
+    (should (equal (voxmacs-test--selection) "alpha beta ")))
+  (voxmacs-test-with-buffer "alpha" nil
+    (should (equal (voxmacs-test--results "take mark") '(failed)))))
+
+(ert-deftest voxmacs-yank-is-the-nearest-yanked-text ()
+  (voxmacs-test-with-words
+    (let ((kill-ring '("beta")) (kill-ring-yank-pointer nil))
+      (setq kill-ring-yank-pointer kill-ring)
+      (goto-char 1)
+      (voxmacs-test-from-timer "chuck yank")
+      (should (equal (buffer-string) "alpha gamma\n")))))
+
+(ert-deftest voxmacs-match-is-the-nearest-match-of-the-last-search ()
+  (voxmacs-test-with-words
+    (let ((search-ring '("gam")) (isearch-regexp nil))
+      (voxmacs-test-from-timer "take match")
+      (should (equal (voxmacs-test--selection) "gam")))
+    (let ((regexp-search-ring '("b[a-z]+")) (isearch-regexp t))
+      (goto-char (point-max))
+      (voxmacs-test-from-timer "take match")
+      (should (equal (voxmacs-test--selection) "beta")))))
+
+(ert-deftest voxmacs-problem-is-the-diagnostic-on-the-line ()
+  (voxmacs-test-with-words
+    (setq-local flymake-diagnostic-functions
+                (list (lambda (report &rest _)
+                        (funcall report (list (flymake-make-diagnostic (current-buffer) 7 11 :error "bad"))))))
+    (let ((trusted-content :all))
+      (flymake-mode 1)
+      (flymake-start nil t))
+    (goto-char 1)
+    (voxmacs-test-from-timer "chuck problem")
+    (should (equal (buffer-string) "alpha gamma\n"))
+    (flymake-mode -1)
+    (should (equal (voxmacs-test--results "chuck problem") '(failed)))))
+
 (provide 'voxmacs-marks-test)

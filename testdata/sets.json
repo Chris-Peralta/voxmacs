@@ -1,0 +1,19 @@
+[
+  {"name": "commands", "covers": "the main 300 commands across the grammar, and the wake phrase"},
+  {"name": "run", "covers": "\"run\" with Emacs command names"},
+  {"name": "marks", "covers": "this and that, front, post and change, scopes said alone"},
+  {"name": "marks2", "covers": "the marks Emacs keeps: mark, yank, match and problem, beside mike and yard"},
+  {"name": "transfer", "covers": "two-target commands, clone, drink and pour"},
+  {"name": "lists", "covers": "ranges, head and tail, lists and \"every\""},
+  {"name": "scopes", "covers": "modifier chains, scopes, ordinals and relative scopes"},
+  {"name": "scopes2", "covers": "the second round of scope words: content, its, slice, funk name, branch"},
+  {"name": "scopes3", "covers": "markup scopes, place and force <language>"},
+  {"name": "counts", "covers": "counts, plurals, ordinals past fifth, line marks, numbers and repeat"},
+  {"name": "keys", "covers": "graphemes, glyphs, keys, symbols, spelling, formatters, abbreviations, macros, marks and literals"},
+  {"name": "dictate", "covers": "dictation; score it by WER, not exact match"},
+  {"name": "modes", "covers": "dictation and mixed modes (the dictation, mixed and mixed-code vocabularies)"},
+  {"name": "windows", "covers": "hat shapes, extra colors, window marks and the split and tab commands"},
+  {"name": "edits", "covers": "clipboard and line-edit actions, paste, drag and redo"},
+  {"name": "edits2", "covers": "wrap, repack, call, format, increment, arrange and extend"},
+  {"name": "edits3", "covers": "the view and language server actions and scroll"}
+]

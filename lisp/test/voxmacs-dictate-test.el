@@ -49,4 +49,18 @@
     (voxmacs-test-from-timer "snake new name" "take that")
     (should (equal (buffer-substring (region-beginning) (region-end)) "new_name"))))
 
+(ert-deftest voxmacs-dictate-fills-as-typing-does ()
+  (voxmacs-test-with-buffer "" nil
+    (auto-fill-mode 1)
+    (setq-local fill-column 20)
+    (voxmacs-test-from-timer "say one two three four five six seven eight")
+    (should (equal (buffer-string) "one two three four\nfive six seven eight"))
+    (voxmacs-test-from-timer "snake nine ten eleven twelve")
+    (should (equal (cl-count ?\n (buffer-string)) 1)))
+  (voxmacs-test-with-buffer "" nil
+    (auto-fill-mode 1)
+    (setq-local fill-column 20)
+    (voxmacs-test-from-timer "dictation mode" "one two three four five six")
+    (should (equal (buffer-string) "One two three four\nfive six"))))
+
 (provide 'voxmacs-dictate-test)

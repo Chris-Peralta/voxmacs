@@ -320,7 +320,7 @@ COMMAND, with OPTIONS as its properties."
     (let ((handler (voxmacs--handler-symbol spoken))
           (doc (format doc command)))
       (defalias handler (funcall function command options) doc)
-      (voxmacs--register registry spoken (append (list :function handler
+      (voxmacs--register registry spoken (append (list :function handler :calls command
                                                        :command (voxmacs--define-say registry spoken doc))
                                                  options)))
     (push spoken (alist-get table voxmacs--tables))))
@@ -418,7 +418,7 @@ around it."
         (voxmacs--edit (lambda () (voxmacs--put content (plist-get spec :position) dests))
                        (mapcar #'cursorfree-buffer dests))))
      ((voxmacs--store dest-spec)
-      (funcall (nth 2 (voxmacs--store dest-spec)) (voxmacs--joined (voxmacs--pieces spec)))
+      (funcall (plist-get (voxmacs--store dest-spec) :write) (voxmacs--joined (voxmacs--pieces spec)))
       (when-let* ((after (plist-get props :after-store)))
         (voxmacs--run-action after (voxmacs--without spec '(:destination :position)))))
      ((or (voxmacs--store spec) (voxmacs--store dest-spec))

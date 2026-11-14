@@ -88,4 +88,40 @@
             (should (string-search "git stage\n      voxmacs-say-git-stage  Call `vc-next-action'." (buffer-string)))))
       (customize-set-variable 'voxmacs-custom-commands nil))))
 
+(defmacro voxmacs-test-with-mode (&rest body)
+  (declare (indent 0))
+  `(progn (voxmacs-mode 1)
+          (unwind-protect (save-window-excursion ,@body) (voxmacs-mode -1))))
+
+(ert-deftest voxmacs-describe-function-says-how-to-call-it ()
+  (let ((voxmacs-spoken-forms '(("run" . "launch"))))
+    (unwind-protect
+        (voxmacs-test-with-mode
+          (customize-set-variable 'voxmacs-custom-commands '(("git stage" vc-next-action)))
+          (describe-function 'vc-next-action)
+          (with-current-buffer (help-buffer)
+            (should (string-search "Say: \"git stage\", \"launch vc next action\"" (buffer-string))))
+          (describe-function 'voxmacs-say-chuck)
+          (with-current-buffer (help-buffer)
+            (should (string-search "Say: \"chuck <target>\"" (buffer-string))))
+          (describe-function 'car)
+          (with-current-buffer (help-buffer)
+            (should-not (string-search "Say:" (buffer-string)))))
+      (customize-set-variable 'voxmacs-custom-commands nil))))
+
+(ert-deftest voxmacs-state-shows-without-minor-mode-lighters ()
+  (let ((shown (lambda () (string-search "voxmacs" (format "%S" mode-line-misc-info)))))
+    (voxmacs-test-with-mode
+      (should (funcall shown))
+      (should-not (cadr (assq (quote voxmacs-mode) minor-mode-alist))))
+    (should-not (funcall shown))))
+
+(ert-deftest voxmacs-run-command-completes-what-can-be-said ()
+  (let* ((offered nil)
+         (completing-read-function (lambda (_prompt table &rest _) (setq offered (all-completions "" table)) "")))
+    (cl-letf (((symbol-function 'voxmacs--say-later) #'ignore))
+      (call-interactively #'voxmacs-run-command))
+    (should (member "chuck <target>" offered))
+    (should (member "split right" offered))))
+
 (provide 'voxmacs-docs-test)

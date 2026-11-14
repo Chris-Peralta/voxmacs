@@ -26,24 +26,28 @@
     (insert-for-yank string)
     (buffer-string)))
 
-(defvar voxmacs--stores
-  `(("clip" ,(lambda () (or (ignore-errors (current-kill 0 t)) (user-error "The kill ring is empty")))
-     ,#'kill-new)
-    ("primary" ,(lambda () (or (ignore-errors (gui-get-primary-selection)) (user-error "No primary selection")))
-     ,(lambda (text) (gui-set-selection 'PRIMARY text))))
-  "Marks that hold text outside any buffer: (MARK READ WRITE), READ
-returning the text and WRITE replacing it.")
+(defvar voxmacs--marks nil
+  "Alist of (NAME . PROPERTIES), what `voxmacs-define-mark' defined.")
+
+(defun voxmacs-define-mark (name &rest properties)
+  "Define the mark NAME, a word of the grammar's mark list, by PROPERTIES:
+  :regions FN       FN, called with BARE as `voxmacs--mark-regions' is,
+                    returns marker pairs (BEG . END)
+  :read, :write FN  for text outside any buffer: READ returns it and
+                    WRITE replaces it"
+  (setf (alist-get name voxmacs--marks nil nil #'equal) properties))
 
 (defun voxmacs--store (spec)
-  "The entry of `voxmacs--stores' SPEC's mark names, if any."
-  (assoc (plist-get spec :mark) voxmacs--stores))
+  "The properties of SPEC's mark when it holds text outside any buffer."
+  (let ((props (alist-get (plist-get spec :mark) voxmacs--marks nil nil #'equal)))
+    (and (plist-get props :read) props)))
 
 (defun voxmacs--text-of (spec)
   "The text SPEC stands for when it is not in a buffer: a store, as
 yanking it would insert it, or a literal; nil with modifiers."
   (unless (or (plist-get spec :modifiers) (plist-get spec :items) (plist-get spec :end))
     (if-let* ((store (voxmacs--store spec)))
-        (voxmacs--yanked (funcall (nth 1 store)))
+        (voxmacs--yanked (funcall (plist-get store :read)))
       (plist-get spec :literal))))
 
 (defun voxmacs--without (spec keys)
@@ -142,6 +146,9 @@ lines with nothing there."
       (nreverse out))))
 
 (declare-function winum-get-window-by-number "winum")
+(declare-function flymake-diagnostics "flymake")
+(declare-function flymake-diagnostic-beg "flymake")
+(declare-function flymake-diagnostic-end "flymake")
 
 (defun voxmacs-window (n)
   "Window number N: winum's when `winum-mode' is on, otherwise counting
@@ -202,12 +209,41 @@ modifier to widen, rather than the symbol there."
     (`(:color ,color :letter ,letter . ,shape)
      (list (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter) (plist-get shape :shape))
                (user-error "no %s hat on %s" (string-join (delq nil (list color (plist-get shape :shape))) " ") letter))))
-    ('(:mark "this")
-     (mapcar (lambda (r) (cons (copy-marker (car r)) (copy-marker (cdr r)))) (voxmacs--this-regions bare)))
-    ('(:mark "that") (voxmacs--live voxmacs--that "that"))
-    ('(:mark "source") (voxmacs--live voxmacs--source "source"))
-    ('(:mark "nothing") nil)
+    (`(:mark ,name)
+     (funcall (or (plist-get (alist-get name voxmacs--marks nil nil #'equal) :regions)
+                  (user-error "%s is not in a buffer" name))
+              bare))
     (`(:literal ,literal) (list (voxmacs--nearest literal)))))
+
+(voxmacs-define-mark "this"
+  :regions (lambda (bare)
+             (mapcar (lambda (r) (cons (copy-marker (car r)) (copy-marker (cdr r)))) (voxmacs--this-regions bare))))
+(voxmacs-define-mark "that" :regions (lambda (_) (voxmacs--live voxmacs--that "that")))
+(voxmacs-define-mark "source" :regions (lambda (_) (voxmacs--live voxmacs--source "source")))
+(voxmacs-define-mark "nothing" :regions #'ignore)
+(voxmacs-define-mark "clip"
+  :read (lambda () (or (ignore-errors (current-kill 0 t)) (user-error "The kill ring is empty")))
+  :write #'kill-new)
+(voxmacs-define-mark "primary"
+  :read (lambda () (or (ignore-errors (gui-get-primary-selection)) (user-error "No primary selection")))
+  :write (lambda (text) (gui-set-selection 'PRIMARY text)))
+(voxmacs-define-mark "mark"
+  :regions (lambda (_) (let ((m (or (mark t) (user-error "No mark set")))) (list (cons (copy-marker m) (copy-marker m))))))
+(voxmacs-define-mark "yank"
+  :regions (lambda (_) (list (voxmacs--nearest (or (ignore-errors (current-kill 0 t)) (user-error "Nothing yanked yet"))))))
+(voxmacs-define-mark "match"
+  :regions (lambda (_) (list (voxmacs--nearest (or (car (if isearch-regexp regexp-search-ring search-ring))
+                                                  (user-error "Nothing searched yet"))
+                                              isearch-regexp))))
+(voxmacs-define-mark "problem" :regions (lambda (_) (list (voxmacs--diagnostic))))
+
+(defun voxmacs--diagnostic ()
+  "Markers around Flymake's diagnostic at point, or on the cursor's line."
+  (let ((diag (and (bound-and-true-p flymake-mode)
+                   (or (car (flymake-diagnostics (point)))
+                       (car (flymake-diagnostics (line-beginning-position) (line-end-position)))))))
+    (unless diag (user-error "No error here"))
+    (cons (copy-marker (flymake-diagnostic-beg diag)) (copy-marker (flymake-diagnostic-end diag)))))
 
 (defun voxmacs--live (regions name)
   "Copies of REGIONS whose buffers are live, or an error naming NAME."
@@ -215,18 +251,22 @@ modifier to widen, rather than the symbol there."
               regions)
       (user-error "nothing to call %s yet" name)))
 
-(defun voxmacs--nearest (string)
-  "Markers around the occurrence of STRING nearest point."
+(defun voxmacs--nearest (string &optional regexp)
+  "Markers around the occurrence of STRING nearest point, a REGEXP when
+that is non-nil."
   (save-excursion
     (let* ((pt (point))
-           (after (and (search-forward string nil t) (match-beginning 0)))
-           (before (progn (goto-char (min (point-max) (+ pt (length string))))
-                          (and (search-backward string nil t) (point))))
+           (found (lambda (search)
+                    (and (funcall search string nil t) (< (match-beginning 0) (match-end 0))
+                         (cons (match-beginning 0) (match-end 0)))))
+           (after (funcall found (if regexp #'re-search-forward #'search-forward)))
+           (before (progn (goto-char (if regexp pt (min (point-max) (+ pt (length string)))))
+                          (funcall found (if regexp #'re-search-backward #'search-backward))))
            (at (cond ((not (and after before)) (or after before))
-                     ((<= (- after pt) (- pt before)) after)
+                     ((<= (- (car after) pt) (- pt (car before))) after)
                      (t before))))
       (unless at (user-error "no %S here" string))
-      (cons (copy-marker at) (copy-marker (+ at (length string)))))))
+      (cons (copy-marker (car at)) (copy-marker (cdr at))))))
 
 (defun voxmacs--this-regions (&optional bare)
   "\"This\" at each cursor: its region, else the symbol there unless

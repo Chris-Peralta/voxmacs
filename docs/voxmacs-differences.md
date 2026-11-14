@@ -120,6 +120,7 @@ any new commands have been chosen to limit mishearings and performance.
 | take inside car dollar | the inside of the $...$ around the cursor; "outside" with the dollars |
 | bring car dot after air | brings a character; "number five" brings a number |
 | bring clip after air | pastes the last kill; "bring air to clip" copies, "primary" is the X selection |
+| take this past mark | the Emacs mark; "yank" is the nearest copy of the last yanked text, "match" of the last search, "problem" the Flymake diagnostic on the cursor's line |
 | bring this split two | brings the selection in window two; "split two" alone is the same, and "visible split two" or "line split two" work like other marks. Windows are numbered by winum when it's on, otherwise from the top left |
 
 "run" takes a command's name with its hyphens as spaces. The names come

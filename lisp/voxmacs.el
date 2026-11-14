@@ -27,11 +27,24 @@
 ;;;###autoload
 (defun voxmacs-run-command (text)
   "Run command TEXT as if it had been spoken.  Called from Lisp, run it
-now, as a phrase answering a running command's prompt does."
-  (interactive "sVoxmacs command: ")
+now, as a phrase answering a running command's prompt does.
+Interactively, complete over what can be said."
+  (interactive (list (completing-read "Voxmacs command: " (voxmacs--sayings)
+                                      nil nil nil 'voxmacs-run-command-history)))
   (if (called-interactively-p 'any)
       (voxmacs--say-later text)
     (voxmacs--execute-now text)))
+
+(defvar voxmacs-run-command-history nil)
+
+(defun voxmacs--sayings ()
+  "What can be said for every action and command."
+  (mapcan (pcase-lambda (`(,_ ,sayings ,_)) (copy-sequence sayings))
+          (append (voxmacs-help-entries 'voxmacs--actions) (voxmacs-help-entries 'voxmacs--commands))))
+
+(defconst voxmacs--mode-line-entry '(voxmacs-mode (:eval (voxmacs--mode-line)))
+  "The voice state, in `mode-line-misc-info', which mode lines that hide
+minor mode lighters still show.")
 
 (defun voxmacs--mode-line ()
   (pcase (voxmacs-status)
@@ -48,9 +61,10 @@ now, as a phrase answering a running command's prompt does."
 (define-minor-mode voxmacs-mode
   "Show hats everywhere and the voice state in the mode line."
   :global t
-  :lighter (:eval (voxmacs--mode-line))
   (if voxmacs-mode
       (progn
+        (add-to-list 'mode-line-misc-info voxmacs--mode-line-entry)
+        (add-hook 'help-fns-describe-function-functions #'voxmacs-help-describe-function)
         (voxmacs-hats-apply-styles)
         (voxmacs-load-macros)
         (global-hatty-mode 1)
@@ -61,6 +75,8 @@ now, as a phrase answering a running command's prompt does."
         (add-hook 'kill-emacs-hook #'voxmacs--before-exit)
         (add-hook 'post-command-hook #'voxmacs--after-command))
     (voxmacs-off)
+    (setq mode-line-misc-info (delete voxmacs--mode-line-entry mode-line-misc-info))
+    (remove-hook 'help-fns-describe-function-functions #'voxmacs-help-describe-function)
     (global-hatty-mode -1)
     (voxmacs-hats-restore-styles)
     (remove-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
