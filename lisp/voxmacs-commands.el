@@ -36,6 +36,9 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
        (mapconcat (lambda (part) (alist-get part voxmacs-command-spellings part nil #'equal))
                   (split-string name "-") " ")))))
 
+(defvar voxmacs-commands--words nil
+  "The spoken command names, sorted, for the emacs slot.")
+
 (defun voxmacs-commands-refresh ()
   "Rebuild the spoken command names from the commands Emacs knows now."
   (let ((table (make-hash-table :test #'equal)))
@@ -47,8 +50,9 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
          (let ((prev (gethash spoken table)))
            (when (or (not prev) (string< (symbol-name sym) (symbol-name prev)))
              (puthash spoken sym table))))))
-    (setq voxmacs-commands--table table)
-    (voxmacs-grammar-set-runtime-slot "emacs" (sort (hash-table-keys table) #'string<))))
+    (setq voxmacs-commands--table table
+          voxmacs-commands--words (sort (hash-table-keys table) #'string<))
+    (run-hooks 'voxmacs-grammar-change-hook)))
 
 (defun voxmacs-commands-ensure ()
   (unless voxmacs-commands--table (voxmacs-commands-refresh)))
@@ -102,8 +106,10 @@ C-g would not quit it, so this queues an event."
 
 (defun voxmacs-commands-call (fn)
   "Call FN from the command loop, as a command, so that it may prompt
-and C-g quits it."
-  (voxmacs-commands-next (list 'voxmacs-call fn)))
+and C-g quits it.  FN sees the command before the voice command as
+`last-command'."
+  (let ((previous last-command))
+    (voxmacs-commands-next (list 'voxmacs-call (lambda () (setq last-command previous) (funcall fn))))))
 
 (defun voxmacs-commands--call (event)
   "Call the function EVENT carries."
@@ -127,17 +133,45 @@ and C-g quits it."
 (defun voxmacs-commands--events ()
   (unless voxmacs-commands--events-mode (voxmacs-commands--events-mode 1)))
 
-(defun voxmacs-commands-interactively (command)
-  "Call COMMAND interactively, or the command remapped in its place."
-  (call-interactively (or (command-remapping command) command)))
+(defvar voxmacs-commands--called nil
+  "The command a voice command called last.")
 
-(defun voxmacs-commands-call-command (command &optional count)
+(defun voxmacs-commands-interactively (command)
+  "Call COMMAND interactively, or the command remapped in its place, as
+the command the command loop runs, so `last-command' and repeat maps
+see it."
+  (let ((command (or (command-remapping command) command)))
+    (setq this-command command real-this-command command voxmacs-commands--called command)
+    (call-interactively command)))
+
+(defun voxmacs-commands-call-command (command &optional count around)
   "Call COMMAND from the command loop, with COUNT as its prefix argument,
-or else the one typed before the voice command."
+or else the one typed before the voice command.  AROUND, when given, is
+called with a function that calls COMMAND."
   (let ((arg (or count current-prefix-arg)))
     (voxmacs-commands-call (lambda ()
-                             (let ((current-prefix-arg arg))
-                               (voxmacs-commands-interactively command))))))
+                             (funcall (or around #'funcall)
+                                      (lambda ()
+                                        (let ((current-prefix-arg arg))
+                                          (voxmacs-commands-interactively command))))))))
+
+(defun voxmacs-commands-call-with-text (command text &optional around)
+  "Call COMMAND from the command loop with TEXT typed at its first prompt,
+which exits when the prompt takes any text or TEXT completes exactly.
+AROUND is as for `voxmacs-commands-call-command'."
+  (voxmacs-commands-call
+   (lambda ()
+     (funcall (or around #'funcall)
+              (lambda ()
+                (minibuffer-with-setup-hook
+                    (lambda ()
+                      (delete-minibuffer-contents)
+                      (insert text)
+                      (when (or (not minibuffer-completion-table)
+                                (test-completion text minibuffer-completion-table
+                                                 minibuffer-completion-predicate))
+                        (push ?\r unread-command-events)))
+                  (voxmacs-commands-interactively command)))))))
 
 (defun voxmacs-commands-press (key)
   "Press KEY in the active minibuffer.  Return nil when there is none."

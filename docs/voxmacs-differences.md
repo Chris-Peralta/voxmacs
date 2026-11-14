@@ -54,6 +54,9 @@ any new commands have been chosen to limit mishearings and performance.
 | tab previous | tab last (Talon also has "tab previous") | "tab last" was heard as the tab key |
 | collapse | fold | "fold" was heard as "follow" |
 | relabel | rename | "rename" was heard as "bring" |
+| git no stage, git restore | git unstage, git revert | "git unstage" was heard as "git stage", "git revert" as "reverse" |
+| step in | step into (Talon) | "step into" was heard as "tab" |
+| find, find back, find next, find last | hunt this, hunt next (Talon) | "hunt" is cursorfree's occur, and "search next" was dropped more |
 
 ## Behavior
 
@@ -84,6 +87,7 @@ any new commands have been chosen to limit mishearings and performance.
 |---|---|---|
 | indent, dedent | the editor's indent size | `standard-indent` columns (four unless your mode sets it) |
 | drag up, drag down | (Talon) move the line at the cursor | also take a target: "drag up air past bomb" |
+| snip | inserts the editor's snippet | a snippet of `voxmacs-snippet-functions', yasnippet's by default |
 | increment, decrement | a number target | every whole number in the target |
 | arrange, shuffle, reverse | reorder several targets | also reorder the lines of a single target: "arrange air past bomb" |
 | collapse, unfold | the editor's code folding | hide the target's lines after its first, wherever it is; "unfold" shows the folds on the target's lines |
@@ -92,14 +96,22 @@ any new commands have been chosen to limit mishearings and performance.
 | follow | opens the link | also buttons, Org links and file names, and otherwise goes to the definition |
 | hover | a popup | eldoc's documentation buffer |
 | type deaf, relabel, quick fix, extract | the editor's language server | need eglot |
+| break point | toggles a breakpoint | sets one, with gud or edebug; the debugger's own commands remove it |
+| git stage, git no stage, git restore | the editor's source control | git itself, on the hunks the target's lines touch, in a saved file; remap the commands for diff-hl or magit |
+| git accept | accepts the conflict's change | keeps the side of the conflict the target is in, with smerge |
 | force python | sets the language everywhere | sets it for the current buffer, and only for languages Emacs has a mode for |
 | scratch that | undoes the last thing you dictated | undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since |
 | redo that | (Talon) redoes the last undo | redoes the last "scratch that" in every buffer it changed, until you say another command |
 | recent list | in a window | in the echo area, the last ten |
 | copy to vocab | teaches the recognizer the word | types the word when you say it, as a replacement, since the dictation model can't learn words |
 | split grow, split shrink | (Talon) | five lines or columns, or as many as you say |
+| command history | (Talon) a list on screen | the *voxmacs heard* buffer, with how each command went |
+| help voxmacs | help cursorless, a cheat sheet in the browser | a help buffer of every action and command; "help alphabet", "help symbols", "help formatters" and "help scopes" list those words |
+| debug start | (Talon) the editor's debugger | edebug on the function at point in Emacs Lisp, gdb elsewhere; remap voxmacs-debug-start for dape |
 | scroll up, scroll down | (Talon) scroll by the mouse wheel | half a window, or as many lines as you say; "page up" and "page down" are keys |
 | describe function, describe variable, manual | (Talon) types the name at the prompt | show it at once when the name is exact |
+| find, find back, find next, find last | (Talon) hunt this, hunt next | wrap around, as isearch does |
+| replace | (Talon) replace this | query-replace from the dictated text, asking for the replacement |
 <!-- End of generated rows. -->
 
 ## Only in voxmacs
@@ -124,6 +136,9 @@ any new commands have been chosen to limit mishearings and performance.
 | bring clip after air | pastes the last kill; "bring air to clip" copies, "primary" is the X selection |
 | bring air to register cap | copies to Emacs register c; "bring register cap after air" inserts it. Registers hold text only here, not positions |
 | take this past mark | the Emacs mark; "yank" is the nearest copy of the last yanked text, "match" of the last search, "problem" the Flymake diagnostic on the cursor's line |
+| narrow air, tidy air, fuse air | cursorfree's: narrows to the target ("widen buffer" undoes it), indents code or fills prose, removes its whitespace |
+| switch buffer notes, occur todo | types the dictated words at the command's prompt and, when they name a buffer exactly, goes there |
+| step in, step over, step out, continue, debug stop | Talon's debugger commands, while gud or edebug runs |
 | bring this split two | brings the selection in window two; "split two" alone is the same, and "visible split two" or "line split two" work like other marks. Windows are numbered by winum when it's on, otherwise from the top left |
 
 "run" takes a command's name with its hyphens as spaces. The names come
@@ -140,8 +155,11 @@ renames it in "split right" and the other split commands too. Custom actions
 are `voxmacs-custom-actions`, not actions_custom.csv, and custom
 commands `voxmacs-custom-commands`, not .talon files; both call Emacs
 commands. `voxmacs-define-commands` takes `:when` with a mode, for
-commands heard only while it is on, and `voxmacs-define-family` makes a
-mode's keymap into commands, as "merge" does for smerge. [example-config.el](example-config.el) shows them beside the
+commands heard only while it is on, `voxmacs-define-actions` does the
+same for actions, and `voxmacs-define-family` makes a mode's keymap, or
+a list of its commands, into commands, as "merge" does for smerge. A
+`[remap ...]` binding points "git stage", "step in" and the other
+version control and debugger words at another package's commands. [example-config.el](example-config.el) shows them beside the
 hat settings.
 
 Code scopes come from one table of tree-sitter node types for every

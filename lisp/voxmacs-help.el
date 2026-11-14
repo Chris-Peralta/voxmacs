@@ -12,6 +12,7 @@
 
 (require 'help-mode)
 (require 'voxmacs-actions)
+(require 'voxmacs-dictate)
 
 (defun voxmacs-help-summary (command)
   "The first sentence of COMMAND's documentation, on one line."
@@ -24,27 +25,58 @@
             (list name (or (voxmacs-grammar-sayings name) (list name)) (plist-get props :command)))
           (reverse (symbol-value registry))))
 
-(defun voxmacs-help--section (title registry)
+(defun voxmacs-help--section (title registry &optional filter)
+  "Insert REGISTRY's entries under TITLE, only those with a saying
+containing FILTER when it is non-nil."
   (insert (propertize title 'face 'help-for-help-header) "\n\n")
   (pcase-dolist (`(,_ ,sayings ,command) (voxmacs-help-entries registry))
-    (dolist (saying sayings)
-      (insert "  " saying "\n"))
-    (insert "      ")
-    (insert-text-button (symbol-name command) 'type 'help-function 'help-args (list command))
-    (insert "  " (voxmacs-help-summary command) "\n")))
+    (when (or (not filter) (seq-some (lambda (s) (string-search filter s)) sayings))
+      (dolist (saying sayings)
+        (insert "  " saying "\n"))
+      (insert "      ")
+      (insert-text-button (symbol-name command) 'type 'help-function 'help-args (list command))
+      (insert "  " (voxmacs-help-summary command) "\n"))))
 
-(defun voxmacs-help-sayings (function)
+(defun voxmacs-help-sayings (function &optional no-run)
   "What to say to call FUNCTION: the actions and commands that are it or
-call it, and \"run\" for a command."
+call it, and \"run\" for a command unless NO-RUN."
   (append
    (mapcan (pcase-lambda (`(,name . ,props))
              (when (memq function (list (plist-get props :command) (plist-get props :calls)))
                (copy-sequence (or (voxmacs-grammar-sayings name) (list name)))))
            (append (reverse voxmacs--actions) (reverse voxmacs--commands)))
-   (when-let* (((commandp function))
+   (when-let* (((not no-run))
+               ((commandp function))
                (spoken (voxmacs-commands--spoken (symbol-name function)))
                ((eq (voxmacs-commands-lookup spoken) function)))
      (list (concat (voxmacs-grammar--spoken "run") " " spoken)))))
+
+(defcustom voxmacs-suggest-sayings nil
+  "Non-nil to show, the first time a command is typed, what to say for it,
+when an action or command calls it."
+  :type 'boolean
+  :group 'voxmacs)
+
+(defvar voxmacs-help--suggested nil
+  "The commands whose saying was shown.")
+
+(defun voxmacs-help-suggest ()
+  "Show what to say for the command just typed, once per command; for
+`post-command-hook'."
+  (let ((called voxmacs-commands--called))
+    (setq voxmacs-commands--called nil)
+    (when-let* ((voxmacs-suggest-sayings)
+                (command this-command)
+                ((symbolp command))
+                ((not (eq command called)))
+                ((not (get command 'voxmacs-name)))
+                ((not (memq command voxmacs-help--suggested)))
+                ((not (memq command '(self-insert-command voxmacs-voice-command voxmacs-commands--call
+                                                          voxmacs-commands--read)))))
+      (push command voxmacs-help--suggested)
+      (when-let* ((sayings (voxmacs-help-sayings command t)))
+        (message "voxmacs: say %s for %s"
+                 (mapconcat (lambda (s) (format "\"%s\"" s)) sayings " or ") command)))))
 
 (defun voxmacs-help-describe-function (function)
   "Say how to call FUNCTION by voice, for `describe-function'."
@@ -52,17 +84,71 @@ call it, and \"run\" for a command."
     (insert "\n  Say: " (mapconcat (lambda (s) (format "\"%s\"" s)) sayings ", ") "\n")))
 
 ;;;###autoload
-(defun voxmacs-help ()
-  "List what to say for every action and command."
+(defun voxmacs-help (&optional filter)
+  "List what to say for every action and command, or with FILTER, a
+string, those whose sayings contain it."
   (interactive)
-  (help-setup-xref (list #'voxmacs-help) (called-interactively-p 'interactive))
+  (help-setup-xref (list #'voxmacs-help filter) (called-interactively-p 'interactive))
   (with-help-window "*voxmacs help*"
     (with-current-buffer standard-output
       (insert "Words in <angle brackets> name a list or a rule, such as <target>\n"
-              "for a hat or \"this\" and <small> for a number; [brackets] are optional.\n\n")
-      (voxmacs-help--section "Actions" 'voxmacs--actions)
+              "for a hat or \"this\" and <small> for a number; [brackets] are optional.\n"
+              "The lists: M-x voxmacs-help-list.\n\n")
+      (voxmacs-help--section "Actions" 'voxmacs--actions filter)
       (insert "\n")
-      (voxmacs-help--section "Commands" 'voxmacs--commands))))
+      (voxmacs-help--section "Commands" 'voxmacs--commands filter))))
+
+(defun voxmacs-help-search (text)
+  "List what to say for the actions and commands said with TEXT."
+  (interactive (list (read-string "Search what to say: ")))
+  (voxmacs-help (voxmacs-grammar-normalize text)))
+
+(defun voxmacs-help--value (slot word)
+  "What WORD of SLOT stands for, for the lists, or nil."
+  (pcase slot
+    ((or "letter" "symbol")
+     (let ((char (voxmacs-grammar-letter-char word))) (and char (string char))))
+    ("formatter" (voxmacs-dictate-format word "hello world"))))
+
+(defconst voxmacs-help--lists
+  '(("alphabet" "letter") ("symbols" "symbol") ("formatters" "formatter")
+    ("scopes" "scope" "codescope") ("modifiers" "modifier" "range" "relative" "every" "grand" "last")
+    ("marks" "mark" "register" "row" "longrow") ("colors" "color") ("shapes" "shape")
+    ("pairs" "pair") ("keys" "modkey" "arrow" "specialkey" "fkey"))
+  "The lists `voxmacs-help-list' shows: (NAME SLOT...).")
+
+(defun voxmacs-help-list (name)
+  "List the words of the list NAME, a key of `voxmacs-help--lists', as said
+now, with what each stands for."
+  (interactive (list (completing-read "List: " (mapcar #'car voxmacs-help--lists) nil t)))
+  (help-setup-xref (list #'voxmacs-help-list name) (called-interactively-p 'interactive))
+  (with-help-window "*voxmacs help*"
+    (with-current-buffer standard-output
+      (insert (propertize (capitalize name) 'face 'help-for-help-header) "\n\n")
+      (dolist (slot (cdr (assoc name voxmacs-help--lists)))
+        (dolist (word (cdr (assoc slot (voxmacs-grammar-slots))))
+          (let ((value (voxmacs-help--value slot word)))
+            (insert (format "  %-20s%s\n" (voxmacs-grammar--spoken word) (or value "")))))))))
+
+(defun voxmacs-help-alphabet ()
+  "List the letter words."
+  (interactive)
+  (voxmacs-help-list "alphabet"))
+
+(defun voxmacs-help-symbols ()
+  "List the symbol words."
+  (interactive)
+  (voxmacs-help-list "symbols"))
+
+(defun voxmacs-help-formatters ()
+  "List the formatters, each formatting \"hello world\"."
+  (interactive)
+  (voxmacs-help-list "formatters"))
+
+(defun voxmacs-help-scopes ()
+  "List the scope words."
+  (interactive)
+  (voxmacs-help-list "scopes"))
 
 (provide 'voxmacs-help)
 ;;; voxmacs-help.el ends here

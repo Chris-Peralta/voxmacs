@@ -81,13 +81,48 @@
   (let ((voxmacs-spoken-forms '(("chuck" . "remove"))))
     (unwind-protect
         (progn
-          (customize-set-variable 'voxmacs-custom-commands '(("git stage" vc-next-action)))
+          (customize-set-variable 'voxmacs-custom-commands '(("shout here" vc-next-action)))
           (save-window-excursion (voxmacs-help))
           (with-current-buffer "*voxmacs help*"
             (should (string-search "remove <target>" (buffer-string)))
             (should-not (string-search "chuck <target>" (buffer-string)))
-            (should (string-search "git stage\n      voxmacs-say-git-stage  Call `vc-next-action'." (buffer-string)))))
+            (should (string-search "shout here\n      voxmacs-say-shout-here  Call `vc-next-action'." (buffer-string)))))
       (customize-set-variable 'voxmacs-custom-commands nil))))
+
+(ert-deftest voxmacs-help-search-lists-the-sayings-with-the-words ()
+  (voxmacs-test-with-buffer "" nil
+    (save-window-excursion
+      (voxmacs-test-from-timer "help search scratch")
+      (with-current-buffer "*voxmacs help*"
+        (should (string-search "scratch that" (buffer-string)))
+        (should-not (string-search "chuck <target>" (buffer-string)))))))
+
+(ert-deftest voxmacs-help-lists-say-each-word-and-what-it-stands-for ()
+  (let ((voxmacs-spoken-forms '(("air" . "alpha"))))
+    (voxmacs-test-with-buffer "" nil
+      (save-window-excursion
+        (voxmacs-test-from-timer "help alphabet")
+        (with-current-buffer "*voxmacs help*"
+          (should (string-match-p "^  alpha +a$" (buffer-string))))
+        (voxmacs-test-from-timer "help formatters")
+        (with-current-buffer "*voxmacs help*"
+          (should (string-match-p "^  snake +hello_world$" (buffer-string))))))))
+
+(ert-deftest voxmacs-run-command-completion-shows-what-each-does ()
+  (let* ((table (voxmacs--saying-table))
+         (annotate (alist-get 'annotation-function (cdr (funcall table "" nil 'metadata)))))
+    (should (member "scratch that" (all-completions "scratch" table)))
+    (should (string-search "Undo" (funcall annotate "scratch that")))))
+
+(ert-deftest voxmacs-suggests-what-to-say-for-a-typed-command-once ()
+  (let ((voxmacs-suggest-sayings t)
+        (voxmacs-help--suggested nil)
+        (messages nil))
+    (cl-letf (((symbol-function 'message) (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
+      (let ((this-command 'other-window)) (voxmacs-help-suggest))
+      (let ((this-command 'other-window)) (voxmacs-help-suggest))
+      (let ((this-command 'forward-char)) (voxmacs-help-suggest)))
+    (should (equal messages '("voxmacs: say \"split next\" for other-window")))))
 
 (defmacro voxmacs-test-with-mode (&rest body)
   (declare (indent 0))
@@ -98,10 +133,10 @@
   (let ((voxmacs-spoken-forms '(("run" . "launch"))))
     (unwind-protect
         (voxmacs-test-with-mode
-          (customize-set-variable 'voxmacs-custom-commands '(("git stage" vc-next-action)))
+          (customize-set-variable 'voxmacs-custom-commands '(("shout here" vc-next-action)))
           (describe-function 'vc-next-action)
           (with-current-buffer (help-buffer)
-            (should (string-search "Say: \"git stage\", \"launch vc next action\"" (buffer-string))))
+            (should (string-search "Say: \"shout here\", \"launch vc next action\"" (buffer-string))))
           (describe-function 'voxmacs-say-chuck)
           (with-current-buffer (help-buffer)
             (should (string-search "Say: \"chuck <target>\"" (buffer-string))))

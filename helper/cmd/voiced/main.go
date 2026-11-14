@@ -188,6 +188,10 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 					}
 				}
 				haveVocab = true
+			case "warm_vocabulary":
+				if w, ok := rec.(recognizer.Warmer); ok {
+					w.Warm(recognizer.Vocabulary{Seq: m.Seq, Name: m.Name, Grammar: m.Grammar})
+				}
 			case "invalid":
 				logger.Printf("ignoring malformed message: %s", m.Name)
 			}

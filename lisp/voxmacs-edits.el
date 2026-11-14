@@ -17,6 +17,7 @@
 (require 'voxmacs-commands)
 (require 'voxmacs-dictate)
 (require 'voxmacs-scopes)
+(require 'voxmacs-snippets)
 
 (declare-function eglot-code-action-extract "eglot")
 (declare-function eglot-managed-p "eglot")
@@ -237,10 +238,42 @@ instance\" after them (Cursorless \"from\")."
 
 ;;;; Rewriting text
 
-(voxmacs-define-action "wrap" (sources &key name)
-  "Put the delimiters NAME, or spaces for \"void\", around the targets."
-  (let ((d (if (equal name "void") '(" " . " ") (voxmacs-scopes-delimiters name))))
-    (voxmacs-that (voxmacs--each sources (lambda (r) (voxmacs--wrap r d))))))
+(voxmacs-define-action "wrap" (sources &key name snippet)
+  "Put the delimiters NAME, or spaces for \"void\", around the targets, or
+wrap them in the snippet SNIPPET."
+  (if snippet
+      (voxmacs--snippet-wrap sources snippet)
+    (let ((d (if (equal name "void") '(" " . " ") (voxmacs-scopes-delimiters name))))
+      (voxmacs-that (voxmacs--each sources (lambda (r) (voxmacs--wrap r d)))))))
+
+(voxmacs-define-action "snip" (sources &key snippet position here)
+  "Insert the snippet SNIPPET at the cursor, or in place of the targets
+after \"to\", or after or before them."
+  :cursorless '(nil "inserts the editor's snippet" "a snippet of `voxmacs-snippet-functions', yasnippet's by default")
+  :here t
+  (dolist (source (if position sources here))
+    (pcase-let ((`(,beg . ,end) (voxmacs--region source)))
+      (with-current-buffer (marker-buffer beg)
+        (pcase position
+          ("after" (goto-char end))
+          ("before" (goto-char beg))
+          (_ (delete-region beg end) (goto-char beg)))
+        (voxmacs-snippets--call :insert snippet nil)))))
+
+(defun voxmacs--snippet-wrap (sources snippet)
+  "Wrap each of SOURCES in the snippet SNIPPET."
+  (dolist (source sources)
+    (pcase-let ((`(,beg . ,end) (voxmacs--region source)))
+      (with-current-buffer (marker-buffer beg)
+        (let ((text (buffer-substring beg end)))
+          (delete-region beg end)
+          (goto-char beg)
+          (voxmacs-snippets--call :insert snippet text))))))
+
+(voxmacs-define-action "snip make" (sources)
+  "Start a new snippet holding the targets' text."
+  :direct t
+  (voxmacs-snippets--call :make (voxmacs--joined sources)))
 
 (voxmacs-define-action "repack" (sources &key name)
   "Replace the delimiters around the targets with NAME's."
@@ -482,48 +515,63 @@ it is on them.  Return markers around them."
 
 ;;;; Emacs commands at a target
 
-(defun voxmacs--call-at (command sources &optional stay)
+(defun voxmacs--call-at (command sources &optional stay edits)
   "From the command loop, select each of SOURCES in turn and call COMMAND
 interactively there, with the prefix argument typed before the voice
 command; then put the cursor back, or with STAY leave it and push the
-mark where it was."
+mark where it was.  With EDITS, what COMMAND changes is one voice
+command for \"scratch that\"."
   (let ((regions (mapcar #'voxmacs--region sources))
         (arg current-prefix-arg))
     (voxmacs-commands-call
      (lambda ()
-       (let ((window (selected-window))
-             (pt (point-marker))
-             (mk (and (mark t) (copy-marker (mark t))))
-             (active (region-active-p)))
-         (pcase-dolist (`(,beg . ,end) regions)
-           (voxmacs--focus (marker-buffer beg))
-           (goto-char beg)
-           (if (= beg end) (deactivate-mark) (push-mark end t t))
-           (let ((current-prefix-arg arg))
-             (voxmacs-commands-interactively command)))
-         (if stay
-             (with-current-buffer (marker-buffer pt)
-               (deactivate-mark)
-               (push-mark pt t))
-           (when (window-live-p window) (select-window window))
-           (with-current-buffer (marker-buffer pt)
-             (goto-char pt)
-             (when mk (set-marker (mark-marker) mk))
-             (if active (activate-mark) (deactivate-mark)))))))))
+       (funcall
+        (if edits #'voxmacs--record-changes #'funcall)
+        (lambda ()
+          (let ((window (selected-window))
+                (pt (point-marker))
+                (mk (and (mark t) (copy-marker (mark t))))
+                (active (region-active-p)))
+            (pcase-dolist (`(,beg . ,end) regions)
+              (voxmacs--focus (marker-buffer beg))
+              (goto-char beg)
+              (if (= beg end) (deactivate-mark) (push-mark end t t))
+              (let ((current-prefix-arg arg))
+                (voxmacs-commands-interactively command)))
+            (if stay
+                (with-current-buffer (marker-buffer pt)
+                  (deactivate-mark)
+                  (push-mark pt t))
+              (when (window-live-p window) (select-window window))
+              (with-current-buffer (marker-buffer pt)
+                (goto-char pt)
+                (when mk (set-marker (mark-marker) mk))
+                (if active (activate-mark) (deactivate-mark)))))))))))
 
 (defun voxmacs--register-command-actions (table entries)
   "Register ENTRIES, as `voxmacs-custom-actions' describes them, for TABLE."
   (voxmacs--register-table table 'voxmacs--actions (mapcar (lambda (e) (append e '(:direct t))) entries)
                            (lambda (command options)
-                             (lambda (sources &rest _) (voxmacs--call-at command sources (plist-get options :stay))))
+                             (lambda (sources &rest _)
+                               (voxmacs--call-at command sources (plist-get options :stay) (plist-get options :edits))))
                            "Call `%s' at the targets."))
+
+(defun voxmacs-define-actions (table entries &rest options)
+  "Make each of ENTRIES, as `voxmacs-custom-actions' describes them, an
+action that calls an Emacs command at its targets.  They replace what
+TABLE, a symbol, defined before.  With :when CONDITION they are heard
+only while CONDITION holds, as for `voxmacs-define-commands'."
+  (voxmacs--register-command-actions table entries)
+  (setf (alist-get table voxmacs--action-conditions) (plist-get options :when))
+  (voxmacs--update-slots))
 
 (defcustom voxmacs-custom-actions nil
   "Actions that call an Emacs command at a target, as Cursorless's custom
 actions: entries (SPOKEN COMMAND . OPTIONS).  \"SPOKEN <target>\"
 selects the target, calls COMMAND interactively and puts the cursor
-back.  The option :stay t leaves the cursor at the target, and :check
-FN refuses when FN of the targets gives a reason.  SPOKEN must not
+back.  The option :stay t leaves the cursor at the target, :check FN
+refuses when FN of the targets gives a reason, and :edits t makes what
+the command changes one voice command for \"scratch that\".  SPOKEN must not
 already mean something.  For example, (\"push down\" xref-find-references)
 or (\"visit\" xref-find-definitions :stay t)."
   :type '(alist :key-type (string :tag "Spoken")
@@ -532,8 +580,7 @@ or (\"visit\" xref-find-definitions :stay t)."
   :initialize #'custom-initialize-reset
   :set (lambda (symbol value)
          (set-default symbol value)
-         (voxmacs--register-command-actions 'custom-actions value)
-         (voxmacs-grammar-set-runtime-slot "customaction" (mapcar #'car value))))
+         (voxmacs-define-actions 'custom-actions value)))
 
 ;;;; View
 
@@ -670,6 +717,20 @@ unless another command is remapped in its place there, as lsp-mode's."
   (eldoc-print-current-symbol-info t)
   (eldoc-doc-buffer t))
 
+(defun voxmacs-tidy-region (beg end)
+  "Indent the region in code, or fill it in prose."
+  (interactive "r")
+  (if (derived-mode-p 'prog-mode) (indent-region beg end) (fill-region beg end)))
+
+(defun voxmacs-fuse-region (beg end)
+  "Remove the whitespace in the region."
+  (interactive "r")
+  (save-excursion
+    (goto-char beg)
+    (let ((end (copy-marker end)))
+      (while (re-search-forward "[[:space:]\n]+" end t)
+        (replace-match "")))))
+
 (defconst voxmacs--command-actions
   `(("follow" voxmacs-follow :stay t
      :cursorless (nil "opens the link" "also buttons, Org links and file names, and otherwise goes to the definition"))
@@ -678,9 +739,14 @@ unless another command is remapped in its place there, as lsp-mode's."
     ("hover" voxmacs-hover :stay t :cursorless (nil "a popup" "eldoc's documentation buffer"))
     ("type deaf" eglot-find-typeDefinition :stay t :check ,(voxmacs--eglot-check 'eglot-find-typeDefinition)
      :cursorless ("type deaf, relabel, quick fix, extract" "the editor's language server" "need eglot"))
-    ("relabel" eglot-rename :check ,(voxmacs--eglot-check 'eglot-rename))
-    ("quick fix" eglot-code-action-quickfix :check ,(voxmacs--eglot-check 'eglot-code-action-quickfix))
-    ("extract" eglot-code-action-extract :check ,(voxmacs--eglot-check 'eglot-code-action-extract)))
+    ("relabel" eglot-rename :edits t :check ,(voxmacs--eglot-check 'eglot-rename))
+    ("quick fix" eglot-code-action-quickfix :edits t :check ,(voxmacs--eglot-check 'eglot-code-action-quickfix))
+    ("extract" eglot-code-action-extract :edits t :check ,(voxmacs--eglot-check 'eglot-code-action-extract))
+    ("narrow" narrow-to-region)
+    ("tidy" voxmacs-tidy-region :edits t)
+    ("fuse" voxmacs-fuse-region :edits t)
+    ("break point" voxmacs-break-point
+     :cursorless (nil "toggles a breakpoint" "sets one, with gud or edebug; the debugger's own commands remove it")))
   "The actions that call an Emacs command at the targets, as entries of
 `voxmacs-custom-actions'.")
 

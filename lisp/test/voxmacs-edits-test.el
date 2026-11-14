@@ -284,3 +284,45 @@
     (should (= (point) 11))
     (pop-to-mark-command)
     (should (= (point) 3))))
+
+(ert-deftest voxmacs-fuse-is-scratched-as-one-command ()
+  (voxmacs-test-at "a b  c\nnext\n" "b"
+    (voxmacs-test-from-timer "fuse line")
+    (should (equal (buffer-string) "abc\nnext\n"))
+    (voxmacs-test-from-timer "scratch that")
+    (should (equal (buffer-string) "a b  c\nnext\n"))))
+
+(defun voxmacs-test-spread (beg end)
+  "Upcase BEG to END, type in the minibuffer and fill a new buffer."
+  (interactive "r")
+  (upcase-region beg end)
+  (with-current-buffer (window-buffer (minibuffer-window)) (insert "typed"))
+  (with-current-buffer (get-buffer-create "voxmacs-test-new") (insert "made")))
+
+(ert-deftest voxmacs-scratch-undoes-buffers-an-edits-command-made-but-not-the-minibuffer ()
+  (voxmacs-test-at "one two\n" "two"
+    (unwind-protect
+        (progn
+          (voxmacs-define-actions 'voxmacs-test '(("spread" voxmacs-test-spread :edits t)))
+          (voxmacs-test-from-timer "spread line")
+          (with-current-buffer (window-buffer (minibuffer-window)) (erase-buffer))
+          (voxmacs-test-from-timer "scratch that")
+          (should (equal (buffer-string) "one two\n"))
+          (should (equal (with-current-buffer "voxmacs-test-new" (buffer-string)) "")))
+      (voxmacs-define-actions 'voxmacs-test nil)
+      (when (get-buffer "voxmacs-test-new") (kill-buffer "voxmacs-test-new")))))
+
+(define-minor-mode voxmacs-test-hunks-mode "For tests.")
+
+(ert-deftest voxmacs-actions-for-a-mode-are-heard-only-while-it-is-on ()
+  (voxmacs-test-at "one two\n" "two"
+    (unwind-protect
+        (progn
+          (voxmacs-define-actions 'voxmacs-test '(("shout here" upcase-region :edits t)) :when 'voxmacs-test-hunks-mode)
+          (should-not (voxmacs-grammar-parse "shout here line" 'awake))
+          (voxmacs-test-hunks-mode 1)
+          (voxmacs-test-from-timer "shout here line")
+          (should (equal (buffer-string) "ONE TWO\n"))
+          (voxmacs-test-from-timer "scratch that")
+          (should (equal (buffer-string) "one two\n")))
+      (voxmacs-define-actions 'voxmacs-test nil))))

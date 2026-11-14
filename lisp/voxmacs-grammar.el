@@ -122,11 +122,71 @@ throws the utterance away."
             (delete-dups (mapcan (lambda (part) (copy-sequence (voxmacs-grammar--get 'templates part)))
                                  (voxmacs-grammar--parts vocabulary))))))
 
+;;;; Word values
+
+;; The words of these tables are their slots' words (`voxmacs-define-slot'),
+;; with a snapshot in the vocabulary file for measuring.
+
+(defcustom voxmacs-symbols
+  '(("dot" . ".") ("comma" . ",") ("semi" . ";") ("colon" . ":") ("question" . "?") ("bang" . "!")
+    ("star" . "*") ("pound" . "#") ("percent" . "%") ("at sign" . "@") ("amper" . "&")
+    ("minus" . "-") ("equals" . "=") ("plus" . "+") ("tilde" . "~") ("underscore" . "_")
+    ("left paren" . "(") ("right paren" . ")") ("left square" . "[") ("right square" . "]")
+    ("left brace" . "{") ("right brace" . "}") ("left angle" . "<") ("right angle" . ">")
+    ("slash" . "/") ("backslash" . "\\") ("caret" . "^") ("pipe" . "|") ("quote" . "'")
+    ("double quote" . "\"") ("grave" . "`") ("dollar" . "$"))
+  "Symbol words and the characters they type and name hats by."
+  :type '(alist :key-type string :value-type string)
+  :group 'voxmacs)
+
+(defcustom voxmacs-typed
+  '(("new line" . "\n") ("double dash" . "--") ("triple quote" . "'''") ("triple grave" . "```")
+    ("dot dot" . "..") ("ellipsis" . "...") ("comma and" . ", ") ("arrow" . "->")
+    ("dub arrow" . "=>"))
+  "Words said alone that type text."
+  :type '(alist :key-type string :value-type string)
+  :group 'voxmacs)
+
+(defcustom voxmacs-language-names
+  '(("python" . "python") ("java script" . "js") ("type script" . "typescript") ("rust" . "rust")
+    ("go lang" . "go") ("c plus plus" . "cpp") ("c sharp" . "csharp") ("c lang" . "c")
+    ("java" . "java") ("ruby" . "ruby") ("lua" . "lua") ("bash" . "sh") ("c s s" . "css")
+    ("h t m l" . "html") ("json" . "json") ("yaml" . "yaml") ("markdown" . "markdown")
+    ("emacs lisp" . "elisp"))
+  "Language words, for \"force\" and code blocks, and the language names
+Org source blocks use for them."
+  :type '(alist :key-type string :value-type string)
+  :group 'voxmacs)
+
+(defconst voxmacs-grammar-plurals
+  '(("full lines" . "full line") ("lines" . "line") ("short blocks" . "short block")
+    ("blocks" . "block") ("code cells" . "code cell") ("chars" . "char")
+    ("sub sub sections" . "sub sub section") ("sub sections" . "sub section")
+    ("sub paragraphs" . "sub paragraph") ("subs" . "sub") ("tokens" . "token")
+    ("sentences" . "sentence") ("files" . "file") ("links" . "link") ("left paints" . "left paint")
+    ("right paints" . "right paint") ("short paints" . "short paint") ("paints" . "paint")
+    ("instances" . "instance") ("strings" . "string") ("pairs" . "pair") ("rounds" . "round")
+    ("boxes" . "box") ("curlies" . "curly") ("diamonds" . "diamond") ("quads" . "quad")
+    ("twins" . "twin") ("skis" . "skis") ("escaped rounds" . "escaped round")
+    ("escaped boxes" . "escaped box") ("escaped quads" . "escaped quad")
+    ("escaped twins" . "escaped twin") ("sections" . "section") ("parts" . "part")
+    ("chapters" . "chapter") ("paragraphs" . "paragraph") ("environments" . "environment")
+    ("commands" . "command") ("elements" . "element") ("tags" . "tags")
+    ("start tags" . "start tag") ("end tags" . "end tag") ("funk names" . "funk name")
+    ("class names" . "class name") ("params" . "params") ("funks" . "funk") ("args" . "arg")
+    ("statements" . "statement") ("classes" . "class") ("calls" . "call") ("comments" . "comment")
+    ("lambdas" . "lambda") ("lists" . "list") ("maps" . "map") ("items" . "item") ("keys" . "key")
+    ("values" . "value") ("names" . "name") ("types" . "type") ("conditions" . "condition")
+    ("identifiers" . "identifier") ("invokes" . "invoke") ("branches" . "branch")
+    ("if states" . "if state") ("regexes" . "regex") ("units" . "unit") ("selectors" . "selector")
+    ("attributes" . "attribute"))
+  "Plural scope words and the scopes they name.")
+
 (defun voxmacs-grammar-letter-char (word)
   "Return the character that grapheme WORD (a letter, digit or symbol
 word) names, or nil for \"special\"."
   (if-let* ((s (or (alist-get (intern word) (voxmacs-grammar--get 'letters))
-                   (alist-get (intern word) (voxmacs-grammar--get 'symbols)))))
+                   (cdr (assoc word voxmacs-symbols)))))
       (string-to-char s)
     (when-let* ((n (alist-get (intern word) (voxmacs-grammar--get 'numbers))))
       (when (< n 10) (+ ?0 n)))))
@@ -134,12 +194,12 @@ word) names, or nil for \"special\"."
 (defun voxmacs-grammar-graphemes ()
   "Characters that have a grapheme word."
   (delq nil (mapcar #'voxmacs-grammar-letter-char
-                    (append (voxmacs-grammar--get 'slots 'letter) (voxmacs-grammar--get 'slots 'symbol)
+                    (append (voxmacs-grammar--get 'slots 'letter) (mapcar #'car voxmacs-symbols)
                             (voxmacs-grammar--get 'slots 'zero) (voxmacs-grammar--get 'slots 'unit)))))
 
 (defun voxmacs-grammar-language (spoken)
   "The language name, as Org source blocks use, that SPOKEN names."
-  (alist-get (intern spoken) (voxmacs-grammar--get 'languages)))
+  (cdr (assoc spoken voxmacs-language-names)))
 
 (defun voxmacs-grammar-colors ()
   (alist-get "color" (voxmacs-grammar-slots) nil nil #'equal))
@@ -150,7 +210,16 @@ word) names, or nil for \"special\"."
 ;;;; Templates
 
 (defun voxmacs-grammar--tokenize (template)
-  (split-string (replace-regexp-in-string "\\([][]\\)" " \\1 " (downcase template))))
+  "TEMPLATE's words, brackets, <slots> and {literals}, a literal's words
+joined by single spaces."
+  (let ((template (downcase template)) (start 0) tokens)
+    (while (string-match "{\\([^}]*\\)}\\|[][]\\|[^][{} \t\n]+" template start)
+      (setq start (match-end 0))
+      (push (if (match-beginning 1)
+                (concat "{" (voxmacs-grammar-normalize (match-string 1 template)) "}")
+              (match-string 0 template))
+            tokens))
+    (nreverse tokens)))
 
 (defun voxmacs-grammar--parse-seq (tokens)
   "Parse TOKENS into nodes.  Return (NODES . REST)."
@@ -166,6 +235,8 @@ word) names, or nil for \"special\"."
             (setq tokens (cdr rest))))
          ((string-match "\\`<\\(.+\\)>\\'" tok)
           (push (list :slot (match-string 1 tok)) nodes))
+         ((string-match "\\`{\\(.+\\)}\\'" tok)
+          (push (list :literal (match-string 1 tok)) nodes))
          (t (push (list :word tok) nodes)))))
     (cons (nreverse nodes) tokens)))
 
@@ -190,6 +261,7 @@ word) names, or nil for \"special\"."
       (pcase-let ((`(,w . ,n)
                    (pcase (car nodes)
                      (`(:word ,w) (cons (list w) nil))
+                     (`(:literal ,l) (cons (list (car (split-string (voxmacs-grammar--spoken l)))) nil))
                      ('(:slot "text") (cons 'any nil))
                      (`(:optional ,inner) (cons (car (voxmacs-grammar--first inner rules slots)) t))
                      (`(:slot ,name)
@@ -276,7 +348,12 @@ BINDINGS are newest first; a rule binds (NAME . SUB-BINDINGS) in order."
                    (funcall next (nthcdr n words) (cons (cons name entry) bindings))))))))
         (`(:word ,w)
          (when (equal (car words) w)
-           (funcall next (cdr words) bindings)))))))
+           (funcall next (cdr words) bindings)))
+        (`(:literal ,l)
+         (let* ((spoken (split-string (voxmacs-grammar--spoken l)))
+                (n (length spoken)))
+           (when (equal (seq-take words n) spoken)
+             (funcall next (nthcdr n words) (cons (cons (concat "{" l "}") l) bindings)))))))))
 
 (defun voxmacs-grammar--bindings (text vocabulary)
   "Bindings of the best full parse of TEXT, in order, or `none'.
@@ -331,7 +408,7 @@ for a modifier such as \"inside\"."
               (list :char (cdr (cadar (funcall get "kind"))))))
      (t
       (let* ((scope (or (cdar (funcall get "kind"))
-                        (alist-get (intern (or (cdar (funcall get "pkind")) "")) (voxmacs-grammar--get 'plurals))))
+                        (cdr (assoc (cdar (funcall get "pkind")) voxmacs-grammar-plurals))))
              (n (alist-get (intern (or (funcall get "ordinal") "")) (voxmacs-grammar--get 'ordinals)))
              (count (or (when-let* ((small (assoc "small" bindings))) (voxmacs-grammar--number small))
                         (when (funcall get "direction") 1)))
@@ -401,7 +478,7 @@ spans is (:items TARGETS)."
                          (seq-filter (lambda (b) (equal (car b) "span")) (cdr binding)))))
       (if (cdr items) (list :items items) (car items)))))
 
-(defconst voxmacs-grammar--fields '(:position :name :formatter :text :language :count :keys :unit)
+(defconst voxmacs-grammar--fields '(:position :name :snippet :formatter :text :language :count :keys :unit)
   "Command fields, in the order a parse lists them.")
 
 (defun voxmacs-grammar--key-words (binding)
@@ -420,7 +497,7 @@ spelled, a typed symbol's text, keys, or the words themselves."
       ((guard (equal name "number")) (voxmacs-grammar--digits binding))
       ((guard (equal name "letters"))
        (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters))) (cdr binding) ""))
-      ((guard (equal name "typed")) (alist-get (intern (cdr binding)) (voxmacs-grammar--get 'typed)))
+      ((guard (equal name "typed")) (cdr (assoc (cdr binding) voxmacs-typed)))
       (_ (cdr binding)))))
 
 (defun voxmacs-grammar-parse (text vocabulary)
@@ -448,7 +525,8 @@ of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3)."
         (let ((slot (intern name)))
           (when (member name '("target" "span")) (push (voxmacs-grammar--target b) targets))
           (when (and (not action) (member name (alist-get 'actions meanings))) (setq action value))
-          (when-let* ((head (and (not command) (alist-get slot (alist-get 'commands meanings)))))
+          (when-let* ((head (and (not command)
+                                 (if (string-prefix-p "{" name) "" (alist-get slot (alist-get 'commands meanings))))))
             (setq command (if (equal head "") value head)))
           (when-let* ((field (alist-get slot (alist-get 'fields meanings))))
             (let ((key (intern (concat ":" field))))
@@ -467,7 +545,8 @@ of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3)."
 
 (defun voxmacs-grammar-sayings (name)
   "How to say the action or command NAME: each template with a slot that
-names it, with the slot's words for it, after `voxmacs-spoken-forms'."
+names it, with the slot's words for it, or with NAME as a {literal},
+after `voxmacs-spoken-forms'."
   (let ((meanings (voxmacs-grammar--get 'meanings))
         (templates (delete-dups (mapcan (lambda (v) (copy-sequence (voxmacs-grammar--get 'templates v)))
                                         '(awake dictation))))
@@ -480,8 +559,20 @@ names it, with the slot's words for it, after `voxmacs-spoken-forms'."
                           (voxmacs-grammar--spoken name)))))
         (dolist (template (and said templates))
           (when (string-search (format "<%s>" slot) template)
-            (push (string-replace (format "<%s>" slot) said template) sayings)))))
+            (push (voxmacs-grammar--said (string-replace (format "<%s>" slot) said template)) sayings)))))
+    (dolist (template templates)
+      (when (string-search (format "{%s}" name) template)
+        (push (voxmacs-grammar--said template) sayings)))
     (nreverse (delete-dups sayings))))
+
+(defun voxmacs-grammar--said (template &optional braces)
+  "TEMPLATE with each {literal} said as `voxmacs-spoken-forms' has it, in
+BRACES when non-nil."
+  (replace-regexp-in-string "{\\([^}]*\\)}"
+                            (lambda (m)
+                              (let ((spoken (voxmacs-grammar--spoken (substring m 1 -1))))
+                                (if braces (concat "{" spoken "}") spoken)))
+                            template t t))
 
 (defun voxmacs-grammar-protocol-vocabulary (vocabulary)
   "Grammar object for a `set_vocabulary' message for VOCABULARY."
@@ -494,9 +585,10 @@ names it, with the slot's words for it, after `voxmacs-spoken-forms'."
                             used)
                     (make-hash-table)))
       ,@(when rules
-          `((rules . ,(mapcar (lambda (r) (cons (intern (car r)) (vconcat (cdr r))))
+          `((rules . ,(mapcar (lambda (r) (cons (intern (car r))
+                                                (vconcat (mapcar (lambda (a) (voxmacs-grammar--said a t)) (cdr r)))))
                               rules))))
-      (templates . ,(vconcat templates)))))
+      (templates . ,(vconcat (mapcar (lambda (tm) (voxmacs-grammar--said tm t)) templates))))))
 
 (provide 'voxmacs-grammar)
 ;;; voxmacs-grammar.el ends here

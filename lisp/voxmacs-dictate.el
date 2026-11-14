@@ -125,17 +125,25 @@ around the inserted text."
   "How the next phrase starts: \"cap\", \"no cap\" or \"no space\", as said
 alone before it.")
 
+(defcustom voxmacs-punctuation
+  '(("comma" . ",") ("period" . ".") ("full stop" . ".") ("question mark" . "?")
+    ("exclamation mark" . "!") ("exclamation point" . "!") ("colon" . ":") ("semicolon" . ";")
+    ("new line" . "\n") ("new paragraph" . "\n\n"))
+  "Words dictation types as punctuation."
+  :type '(alist :key-type string :value-type string)
+  :group 'voxmacs)
+
 (defun voxmacs-dictate--tokens (text)
   "TEXT's words as pieces to type: words, punctuation, and the symbols
 `cap', `no-cap' and `no-space' for the piece after them."
   (let ((words (split-string text))
-        (punctuation (voxmacs-grammar--get 'punctuation))
+        (punctuation voxmacs-punctuation)
         out)
     (while words
       (let* ((two (when (cdr words) (concat (car words) " " (cadr words))))
-             (hit2 (and two (or (alist-get (intern two) punctuation)
+             (hit2 (and two (or (cdr (assoc two punctuation))
                                 (cdr (assoc two '(("no cap" . no-cap) ("no space" . no-space)))))))
-             (hit1 (or (alist-get (intern (car words)) punctuation)
+             (hit1 (or (cdr (assoc (car words) punctuation))
                        (and (equal (car words) "capital") 'cap))))
         (cond (hit2 (push hit2 out) (setq words (cddr words)))
               (hit1 (push hit1 out) (setq words (cdr words)))

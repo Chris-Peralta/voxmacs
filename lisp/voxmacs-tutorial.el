@@ -4,6 +4,10 @@
 
 ;;; Code:
 
+(require 'voxmacs-actions)
+
+(defconst voxmacs-tutorial--buffer "*voxmacs tutorial*")
+
 (defconst voxmacs-tutorial--dir
   (file-name-directory (or load-file-name buffer-file-name)))
 
@@ -26,7 +30,51 @@ Turns on `voxmacs-mode' so the copy has hats a command can name."
 (defun voxmacs-tutorial ()
   "Start the voxmacs tutorial in a private buffer, with hats shown."
   (interactive)
-  (switch-to-buffer (voxmacs-tutorial--open "voxmacs-tutorial.txt" "*voxmacs tutorial*" #'text-mode)))
+  (switch-to-buffer (voxmacs-tutorial--open "voxmacs-tutorial.txt" voxmacs-tutorial--buffer #'text-mode)))
+
+(defvar voxmacs-tutorial--step nil
+  "The heading of the tutorial step shown last, for `voxmacs-tutorial-resume'.")
+
+(defun voxmacs-tutorial--show-step ()
+  "Show the step at point from its heading, and remember it."
+  (beginning-of-line)
+  (setq voxmacs-tutorial--step (buffer-substring-no-properties (point) (line-end-position)))
+  (when-let* ((window (get-buffer-window)))
+    (set-window-start window (point))))
+
+(defun voxmacs-tutorial-next ()
+  "Go to the tutorial's next step."
+  (interactive)
+  (end-of-line)
+  (unless (re-search-forward "^\\* " nil t) (user-error "this is the last step"))
+  (voxmacs-tutorial--show-step))
+
+(defun voxmacs-tutorial-previous ()
+  "Go to the tutorial's previous step."
+  (interactive)
+  (beginning-of-line)
+  (unless (re-search-backward "^\\* " nil t) (user-error "this is the first step"))
+  (voxmacs-tutorial--show-step))
+
+(defun voxmacs-tutorial-restart ()
+  "Start the tutorial again from a fresh copy."
+  (interactive)
+  (setq voxmacs-tutorial--step nil)
+  (voxmacs-tutorial))
+
+(defun voxmacs-tutorial-resume ()
+  "Go back to the tutorial, at the step shown last."
+  (interactive)
+  (if-let* ((buffer (get-buffer voxmacs-tutorial--buffer)))
+      (switch-to-buffer buffer)
+    (let ((step voxmacs-tutorial--step))
+      (voxmacs-tutorial)
+      (when (and step (search-forward (concat "\n" step "\n") nil t))
+        (forward-line -1)
+        (voxmacs-tutorial--show-step)))))
+
+(defun voxmacs-tutorial--shown-p ()
+  (equal (buffer-name) voxmacs-tutorial--buffer))
 
 ;;;###autoload
 (defun voxmacs-tutorial-code ()
@@ -38,6 +86,12 @@ Turns on `voxmacs-mode' so the copy has hats a command can name."
                                     (treesit-language-available-p 'python))
                                #'python-ts-mode
                              #'python-mode))))
+
+(voxmacs-define-commands
+ 'tutorial '(("tutorial next" voxmacs-tutorial-next)
+             ("tutorial previous" voxmacs-tutorial-previous)
+             ("tutorial restart" voxmacs-tutorial-restart))
+ :when (lambda () (voxmacs-tutorial--shown-p)))
 
 (provide 'voxmacs-tutorial)
 ;;; voxmacs-tutorial.el ends here

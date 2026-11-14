@@ -55,6 +55,9 @@ func (p *Parser) Parse(text string) (Command, bool) {
 				cmd.Command = b.Value
 			}
 		}
+		if b.Name == Literal(b.Value) && !named {
+			cmd.Command, named = b.Value, true
+		}
 	}
 	switch {
 	case cmd.Action != "":

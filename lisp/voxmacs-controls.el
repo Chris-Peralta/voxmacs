@@ -34,21 +34,32 @@ list of phrases, as before keyboard macros, says them."
   (setq voxmacs--macros
         (mapcar (pcase-lambda (`(,name . ,macro))
                   (cons name (if (listp macro) (vconcat (mapcar (lambda (text) (list 'voxmacs-say text)) macro)) macro)))
-                (voxmacs-read-saved voxmacs-macros-file)))
-  (voxmacs-grammar-set-runtime-slot "macro" (mapcar #'car voxmacs--macros)))
+                (voxmacs-read-saved voxmacs-macros-file))))
+
+(voxmacs-define-slot "macro" :words (lambda () (mapcar #'car voxmacs--macros)))
+
+(defconst voxmacs--abbreviations
+  '(("argument" . "arg") ("arguments" . "args") ("attribute" . "attr") ("boolean" . "bool")
+    ("buffer" . "buf") ("character" . "char") ("configuration" . "config") ("context" . "ctx")
+    ("database" . "db") ("directory" . "dir") ("document" . "doc") ("environment" . "env")
+    ("error" . "err") ("expression" . "expr") ("function" . "func") ("index" . "idx")
+    ("information" . "info") ("initialize" . "init") ("iterator" . "iter") ("length" . "len")
+    ("library" . "lib") ("maximum" . "max") ("message" . "msg") ("minimum" . "min")
+    ("number" . "num") ("object" . "obj") ("parameter" . "param") ("pointer" . "ptr")
+    ("previous" . "prev") ("reference" . "ref") ("request" . "req") ("response" . "resp")
+    ("source" . "src") ("temporary" . "temp") ("utilities" . "utils") ("value" . "val")
+    ("variable" . "var"))
+  "The abbreviations voxmacs ships, as (SPOKEN . TEXT).")
 
 (defcustom voxmacs-abbreviations nil
   "Abbreviations \"brief <spoken>\" types, as (SPOKEN . TEXT), added to
-and overriding those in `voxmacs-vocabulary-file'."
+and overriding those voxmacs ships."
   :type '(alist :key-type string :value-type string)
-  :group 'voxmacs
-  :initialize #'custom-initialize-reset
-  :set (lambda (symbol value)
-         (set-default symbol value)
-         (voxmacs-grammar-set-runtime-slot
-          "abbreviation" (delete-dups (append (mapcar #'car value)
-                                              (mapcar (lambda (a) (symbol-name (car a)))
-                                                      (voxmacs-grammar--get 'abbreviations)))))))
+  :group 'voxmacs)
+
+(voxmacs-define-slot "abbreviation"
+                     :words (lambda ()
+                              (delete-dups (mapcar #'car (append voxmacs-abbreviations voxmacs--abbreviations)))))
 
 (defcustom voxmacs-split-resize-lines 5
   "Lines or columns \"split grow\" and \"split shrink\" take without a number."
@@ -189,8 +200,7 @@ argument it was typed with.")
   :history nil
   (unless last-kbd-macro (user-error "no macro to save"))
   (setf (alist-get text voxmacs--macros nil nil #'equal) last-kbd-macro)
-  (voxmacs-write-saved voxmacs-macros-file voxmacs--macros)
-  (voxmacs-grammar-set-runtime-slot "macro" (mapcar #'car voxmacs--macros)))
+  (voxmacs-write-saved voxmacs-macros-file voxmacs--macros))
 
 ;;;; Typing and keys
 
@@ -212,8 +222,7 @@ argument it was typed with.")
 
 (voxmacs-define-command "brief" (&key name)
   "Type the abbreviation spoken as NAME."
-  (voxmacs--type-command (or (cdr (assoc name voxmacs-abbreviations))
-                             (alist-get (intern name) (voxmacs-grammar--get 'abbreviations)))))
+  (voxmacs--type-command (cdr (assoc name (append voxmacs-abbreviations voxmacs--abbreviations)))))
 
 (voxmacs-define-command "pair" (&key name)
   "Type the paired delimiters NAME names, with point between them."
@@ -459,7 +468,17 @@ height, by `voxmacs-split-resize-lines' without a prefix argument."
     ("term left" backward-sexp) ("term right" forward-sexp) ("term up" backward-up-list)
     ("term down" down-list) ("term kill" kill-sexp)
     ("transpose char" transpose-chars) ("transpose word" transpose-words) ("transpose line" transpose-lines)
-    ("transpose term" transpose-sexps) ("transpose sentence" transpose-sentences))
+    ("transpose term" transpose-sexps) ("transpose sentence" transpose-sentences)
+    ("find next" voxmacs-search-next) ("find last" voxmacs-search-last) ("widen buffer" widen)
+    ("tutorial resume" voxmacs-tutorial-resume)
+    ("command history" voxmacs-heard
+     :cursorless (nil "(Talon) a list on screen" "the *voxmacs heard* buffer, with how each command went"))
+    ("help voxmacs" voxmacs-help
+     :cursorless (nil "help cursorless, a cheat sheet in the browser" "a help buffer of every action and command; \"help alphabet\", \"help symbols\", \"help formatters\" and \"help scopes\" list those words"))
+    ("help alphabet" voxmacs-help-alphabet) ("help symbols" voxmacs-help-symbols)
+    ("help formatters" voxmacs-help-formatters) ("help scopes" voxmacs-help-scopes)
+    ("debug start" voxmacs-debug-start
+     :cursorless (nil "(Talon) the editor's debugger" "edebug on the function at point in Emacs Lisp, gdb elsewhere; remap voxmacs-debug-start for dape")))
   "The commands that call an Emacs command, as entries of
 `voxmacs-custom-commands'.")
 
@@ -484,50 +503,78 @@ height, by `voxmacs-split-resize-lines' without a prefix argument."
   "Select window number COUNT."
   (select-window (voxmacs-window count)))
 
-;;;; Lookups
-
-(defun voxmacs--look-up (command name value)
-  "Call COMMAND with VALUE, or when VALUE is nil, call it from the command
-loop with NAME typed at its prompt."
-  (if value
-      (funcall command value)
-    (voxmacs-commands-call (lambda ()
-                             (minibuffer-with-setup-hook (lambda () (insert name))
-                               (call-interactively command))))))
+;;;; Lookups and search
 
 (defun voxmacs--lisp-name (text)
   (string-join (split-string text) "-"))
 
-(voxmacs-define-command "describe function" (&key text)
-  "Describe the function TEXT names, or type its name at the prompt."
-  :cursorless '("describe function, describe variable, manual" "(Talon) types the name at the prompt"
-                "show it at once when the name is exact")
-  (let* ((name (voxmacs--lisp-name text)) (symbol (intern-soft name)))
-    (voxmacs--look-up #'describe-function name (and (fboundp symbol) symbol))))
+(defun voxmacs--search-again (backward)
+  "Find the newest search string again, BACKWARD or forward, from point,
+wrapping around, and leave point after it, or before it backward."
+  (let* ((string (or (car search-ring) (user-error "nothing searched yet")))
+         (case-fold-search (isearch-no-upper-case-p string nil))
+         (search (if backward #'search-backward #'search-forward))
+         (start (point)))
+    (unless (or (funcall search string nil t)
+                (progn (goto-char (if backward (point-max) (point-min)))
+                       (funcall search string nil t)))
+      (goto-char start)
+      (user-error "no %s" string))
+    (unless (eq start (point)) (push-mark start t))))
 
-(voxmacs-define-command "describe variable" (&key text)
-  "Describe the variable TEXT names, or type its name at the prompt."
-  (let* ((name (voxmacs--lisp-name text)) (symbol (intern-soft name)))
-    (voxmacs--look-up #'describe-variable name (and symbol (boundp symbol) symbol))))
+(defun voxmacs-search-forward (string)
+  "Search forward for STRING, wrapping around, as isearch would."
+  (interactive (list (read-string "Search: ")))
+  (isearch-update-ring string)
+  (voxmacs--search-again nil))
 
-(voxmacs-define-command "apropos" (&key text)
-  "List the functions and variables named with the words of TEXT."
-  (apropos text))
+(defun voxmacs-search-backward (string)
+  "Search backward for STRING, wrapping around, as isearch would."
+  (interactive (list (read-string "Search backward: ")))
+  (isearch-update-ring string)
+  (voxmacs--search-again t))
 
-(voxmacs-define-command "manual" (&key text)
-  "Open the Info manual TEXT names, or type its name at the prompt."
-  (require 'info)
-  (let ((name (voxmacs--lisp-name text)))
-    (voxmacs--look-up #'info-display-manual name (and (Info-find-file name t) name))))
+(defun voxmacs-search-next ()
+  "Search forward for the last string searched."
+  (interactive)
+  (voxmacs--search-again nil))
+
+(defun voxmacs-search-last ()
+  "Search backward for the last string searched."
+  (interactive)
+  (voxmacs--search-again t))
+
+(defconst voxmacs--lookup-rows
+  '(("describe function" describe-function :text voxmacs--lisp-name
+     :cursorless ("describe function, describe variable, manual" "(Talon) types the name at the prompt"
+                  "show it at once when the name is exact"))
+    ("describe variable" describe-variable :text voxmacs--lisp-name)
+    ("apropos" apropos :text identity)
+    ("manual" info-display-manual :text voxmacs--lisp-name)
+    ("find" voxmacs-search-forward :text identity
+     :cursorless ("find, find back, find next, find last" "(Talon) hunt this, hunt next"
+                  "wrap around, as isearch does"))
+    ("find back" voxmacs-search-backward :text identity)
+    ("replace" query-replace :text identity
+     :cursorless (nil "(Talon) replace this" "query-replace from the dictated text, asking for the replacement"))
+    ("switch buffer" switch-to-buffer :text identity)
+    ("occur" occur :text identity)
+    ("help search" voxmacs-help-search :text identity))
+  "The commands that take dictated text at their first prompt, as entries
+of `voxmacs-custom-commands' with :text.")
+
+(voxmacs--register-command-rows 'lookup-rows voxmacs--lookup-rows)
 
 ;;;; Custom commands
 
 (defcustom voxmacs-custom-commands nil
   "Commands that call an Emacs command, as Talon's commands do: entries
-\(SPOKEN COMMAND).  \"SPOKEN\" calls COMMAND interactively, or the
-command remapped in its place.  SPOKEN must not already mean something.
-For example, (\"git stage\" vc-next-action)."
-  :type '(alist :key-type (string :tag "Spoken") :value-type (list (function :tag "Command")))
+\(SPOKEN COMMAND . OPTIONS).  \"SPOKEN\" calls COMMAND interactively, or
+the command remapped in its place.  The option :edits t makes what the
+command changes one voice command for \"scratch that\".  SPOKEN must not
+already mean something.  For example, (\"save all\" save-some-buffers)."
+  :type '(alist :key-type (string :tag "Spoken")
+                :value-type (cons (function :tag "Command") (plist :tag "Options")))
   :group 'voxmacs
   :initialize #'custom-initialize-reset
   :set (lambda (symbol value)

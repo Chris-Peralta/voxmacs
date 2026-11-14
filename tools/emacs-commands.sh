@@ -18,3 +18,13 @@ echo "$(grep -vc '^#' testdata/emacs-commands.txt) command names"
               (dolist (e (voxmacs-family-entries spoken prefix map))
                 (princ (concat (car e) "\n")))))' > testdata/family-commands.txt
 echo "$(grep -vc '^#' testdata/family-commands.txt) family commands"
+# The words of the shipped tables heard only in a mode (the debugger, the
+# tutorial, git), as if every mode were on, and common yasnippet keys for
+# the snippet slot, for sets with a "fill" and the bake-off's -slots.
+"${emacs[@]}" \
+  --eval '(progn (require (quote voxmacs))
+            (let ((slots (voxmacs--conditional-words (lambda (_ _) t))))
+              (push (cons "snippet" (list "for" "if" "while" "class" "def" "try" "main" "import")) slots)
+              (princ (json-encode (mapcar (lambda (s) (cons (car s) (vconcat (cdr s)))) (seq-filter (function cdr) slots))))
+              (terpri)))' > testdata/mode-words.json
+echo "$(grep -o '"[a-z ]*"' testdata/mode-words.json | wc -l) mode words and slots"

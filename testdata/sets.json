@@ -18,5 +18,12 @@
   {"name": "edits2", "covers": "wrap, repack, call, format, increment, arrange and extend"},
   {"name": "edits3", "covers": "the view and language server actions and scroll"},
   {"name": "edits4", "covers": "the mark ring, term motion, transpose and the lookups, with take mark beside mark"},
-  {"name": "edits5", "covers": "the rectangle commands and registers"}
+  {"name": "edits5", "covers": "the rectangle commands and registers"},
+  {"name": "edits6", "covers": "search, help, the tutorial, version control, debugging, snippets and cursorfree's narrow, tidy and fuse, sampled; run with -slots testdata/mode-words.json",
+   "sample": {"entries": {"lookup": ["find", "find back", "replace", "switch buffer", "occur", "help search"],
+                          "rowcommand": ["find next", "find last", "widen buffer", "debug start", "tutorial resume", "command history",
+                                         "help voxmacs", "help alphabet", "help symbols", "help formatters", "help scopes"],
+                          "action": ["narrow", "tidy", "fuse", "break point", "snip make"],
+                          "customcommand": [], "customcount": [], "customaction": [], "snippet": []},
+              "per_entry": 6, "fill": "mode-words.json"}}
 ]

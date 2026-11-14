@@ -50,7 +50,7 @@
 
 ;; Phrases that call an Emacs command.
 (setopt voxmacs-custom-commands
-        '(("git stage" vc-next-action)))
+        '(("save all" save-some-buffers)))
 
 ;; Code scopes in a language the shipped node types miss: Nix's
 ;; attribute sets are maps ("take map").

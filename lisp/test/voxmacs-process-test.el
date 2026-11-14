@@ -45,6 +45,8 @@ Inside BODY, `received' returns the messages the helper got."
       (accept-process-output nil 0.02)
       (when unread-command-events (voxmacs-test--command-loop)))))
 
+(define-minor-mode voxmacs-test-warm-mode "For tests.")
+
 (defun voxmacs-test--settle () (dotimes (_ 10) (accept-process-output nil 0.02)))
 
 (ert-deftest voxmacs-bridge-starts-awake-and-executes-phrases ()
@@ -61,9 +63,54 @@ Inside BODY, `received' returns the messages the helper got."
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
     (let* ((grammar (alist-get 'grammar (car (funcall received))))
            (names (alist-get 'emacs (alist-get 'slots grammar))))
-      (should (seq-contains-p (alist-get 'templates grammar) "<run> <emacs> [cancel cancel]"))
+      (should (seq-contains-p (alist-get 'templates grammar) "{run} <emacs> [cancel cancel]"))
       (should (seq-contains-p names "save buffer"))
       (should-not (seq-contains-p names "voxmacs test internal")))))
+
+(ert-deftest voxmacs-bridge-builds-ahead-the-words-of-a-mode-that-is-off ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+    (voxmacs-test--wait (lambda () voxmacs--listening))
+    (unwind-protect
+        (progn
+          (voxmacs-define-commands 'voxmacs-test '(("shout here" ignore)) :when 'voxmacs-test-warm-mode)
+          (voxmacs--warm)
+          (voxmacs-test--wait
+           (lambda ()
+             (seq-some (lambda (m)
+                         (and (equal (alist-get 'type m) "warm_vocabulary")
+                              (seq-contains-p (alist-get 'customcommand (alist-get 'slots (alist-get 'grammar m)))
+                                              "shout here")))
+                       (funcall received))))
+          (should-not (member "shout here" (cdr (assoc "customcommand" voxmacs-grammar--runtime-slots)))))
+      (voxmacs-define-commands 'voxmacs-test nil))))
+
+(defvar voxmacs-test-warm-mode-map (make-sparse-keymap))
+(defun voxmacs-test-warm-hello () (interactive))
+(defun voxmacs-test-warm-later () (interactive))
+
+(ert-deftest voxmacs-bridge-builds-ahead-a-family-but-reads-its-keymap-when-its-mode-is-on ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+    (voxmacs-test--wait (lambda () voxmacs--listening))
+    (define-key voxmacs-test-warm-mode-map "a" #'voxmacs-test-warm-hello)
+    (unwind-protect
+        (progn
+          (voxmacs-define-family "warming" 'voxmacs-test-warm-mode "voxmacs-test-warm-")
+          (let ((voxmacs-warm-count 100)) (voxmacs--warm))
+          (voxmacs-test--wait
+           (lambda ()
+             (seq-some (lambda (m)
+                         (seq-contains-p (alist-get 'customcommand (alist-get 'slots (alist-get 'grammar m)))
+                                         "warming hello"))
+                       (funcall received))))
+          (define-key voxmacs-test-warm-mode-map "b" #'voxmacs-test-warm-later)
+          (with-temp-buffer
+            (set-window-buffer nil (current-buffer))
+            (voxmacs-test-warm-mode 1)
+            (voxmacs--update-slots)
+            (should (voxmacs-grammar-parse "warming later" 'awake))))
+      (setq voxmacs-test-warm-mode-map (make-sparse-keymap))
+      (voxmacs-define-family "warming" 'voxmacs-test-warm-mode "voxmacs-test-warm-")
+      (setq voxmacs--families (assq-delete-all 'voxmacs-test-warm-mode voxmacs--families)))))
 
 (ert-deftest voxmacs-bridge-refuses-other-protocol-versions ()
   (voxmacs-test-with-helper '(((emit . ((type . "hello") (protocol . 2)))) ((emit . ((type . "ready")))))

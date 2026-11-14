@@ -209,3 +209,20 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (transient-mark-mode 1)
     (voxmacs-test--say-on "height" "take every arg")
     (should (equal (voxmacs-test-selections) '("width" "height" "depth")))))
+
+(ert-deftest voxmacs-tutorial-steps-by-voice-and-resumes ()
+  (save-window-excursion
+    (voxmacs-tutorial)
+    (unwind-protect
+        (let ((voxmacs-state 'awake) (voxmacs-speech-mode 'command) (this-command nil))
+          (voxmacs-test-from-timer "tutorial next")
+          (should (looking-at "\\* START LISTENING"))
+          (voxmacs-test-from-timer "tutorial next" "tutorial previous")
+          (should (looking-at "\\* START LISTENING"))
+          (voxmacs-test-from-timer "tutorial next")
+          (let ((step (buffer-substring (point) (line-end-position))))
+            (kill-buffer "*voxmacs tutorial*")
+            (voxmacs-test-from-timer "tutorial resume")
+            (should (equal (buffer-name) "*voxmacs tutorial*"))
+            (should (equal (buffer-substring (point) (line-end-position)) step))))
+      (when (get-buffer "*voxmacs tutorial*") (kill-buffer "*voxmacs tutorial*")))))

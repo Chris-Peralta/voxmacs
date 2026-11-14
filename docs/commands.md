@@ -41,7 +41,9 @@ runs an action on the selection or the cursor.
 | `puff <target>` | Insert a blank line above and below each target. |
 | `drag up [<target>]` | Move the targets' lines up one line (Talon). |
 | `drag down [<target>]` | Move the targets' lines down one line (Talon). |
-| `<pair> wrap <target>`, `<void> wrap <target>` | Put the delimiters name, or spaces for "void", around the targets. |
+| `<pair> wrap <target>`, `<void> wrap <target>`, `<snippet> wrap <target>` | Put the delimiters name, or spaces for "void", around the targets, or wrap them in the snippet SNIPPET. |
+| `snip <snippet> [<position> <target>]` | Insert the snippet SNIPPET at the cursor, or in place of the targets after "to", or after or before them. |
+| `snip make <target>` | Start a new snippet holding the targets' text. |
 | `<pair> repack <target>`, `<void> repack <target>` | Replace the delimiters around the targets with name's. |
 | `call <target> [on <target>]` | Wrap the destinations, or the selection, as a call to the targets. |
 | `format <formatter> at <target>`, `format <reformatter> at <target>` | Rewrite the targets as formatter says. |
@@ -67,6 +69,14 @@ runs an action on the selection or the cursor.
 | `relabel <target>` | Call `eglot-rename` at the targets. |
 | `quick fix <target>` | Call `eglot-code-action-quickfix` at the targets. |
 | `extract <target>` | Call `eglot-code-action-extract` at the targets. |
+| `narrow <target>` | Call `narrow-to-region` at the targets. |
+| `tidy <target>` | Call `voxmacs-tidy-region` at the targets. |
+| `fuse <target>` | Call `voxmacs-fuse-region` at the targets. |
+| `break point <target>` | Call `voxmacs-break-point` at the targets. |
+| `git stage` | Call `voxmacs-git-stage` at the targets. |
+| `git no stage` | Call `voxmacs-git-unstage` at the targets. |
+| `git restore` | Call `voxmacs-git-revert` at the targets. |
+| `git accept` | Call `voxmacs-git-accept` at the targets. |
 
 ## Commands
 
@@ -82,10 +92,10 @@ runs an action on the selection or the cursor.
 | `clear language mode` | Go back to the selected buffer's own language. |
 | `scratch that` | Undo the last voice command, in every buffer it changed. |
 | `redo that` | Redo what "scratch that" undid. |
-| `repeat that [<small> [<times>]]` | Run the last command once more, or count more times. |
+| `repeat that [<small> [times]]` | Run the last command once more, or count more times. |
 | `again` | Run the last command once more. |
 | `twice` | Run the last command once more, making two. |
-| `<small> times`, `<repeat> [<small> [times]]` | Run the last command until it has run count times. |
+| `<small> times`, `repeat that [<small> [times]]` | Run the last command until it has run count times. |
 | `macro record` | Start recording a keyboard macro, as C-x (. |
 | `macro stop` | Stop recording the keyboard macro, as C-x ). |
 | `macro play [<macro>]` | Run the last keyboard macro, or the saved macro text. |
@@ -101,7 +111,7 @@ runs an action on the selection or the cursor.
 | `go ahead` | Confirm the current prompt. |
 | `cancel` | Cancel the current prompt. |
 | `prose` | Type text as prose. |
-| `<reformat> <formatter> at <target>`, `<formatter> <text>`, `<spellthat> [<formatter>] <letters>`, `<formatselection> <formatter>`, `formatted <formatter> <text>` | Type text as formatter formats it. |
+| `<reformat> <formatter> at <target>`, `<formatter> <text>`, `spell that [<formatter>] <letters>`, `format selection <formatter>`, `formatted <formatter> <text>` | Type text as formatter formats it. |
 | `spell that [<formatter>] <letters>` | Type the letters spelled, formatted when formatter says how. |
 | `format selection <formatter>` | Reformat the selection as formatter says. |
 | `scratch selection` | Delete the selection. |
@@ -156,11 +166,28 @@ runs an action on the selection or the cursor.
 | `transpose line [<small>]` | Call `transpose-lines`. |
 | `transpose term [<small>]` | Call `transpose-sexps`. |
 | `transpose sentence [<small>]` | Call `transpose-sentences`. |
+| `find next` | Call `voxmacs-search-next`. |
+| `find last` | Call `voxmacs-search-last`. |
+| `widen buffer` | Call `widen`. |
+| `tutorial resume` | Call `voxmacs-tutorial-resume`. |
+| `command history` | Call `voxmacs-heard`. |
+| `help voxmacs` | Call `voxmacs-help`. |
+| `help alphabet` | Call `voxmacs-help-alphabet`. |
+| `help symbols` | Call `voxmacs-help-symbols`. |
+| `help formatters` | Call `voxmacs-help-formatters`. |
+| `help scopes` | Call `voxmacs-help-scopes`. |
+| `debug start` | Call `voxmacs-debug-start`. |
 | `scroll up [<small>]` | Scroll the window back count lines, or half a window. |
 | `scroll down [<small>]` | Scroll the window forward count lines, or half a window. |
 | `prefix [<small>]` | Give the next command count as its prefix argument, or C-u without one. |
 | `go split <small>` | Select window number count. |
-| `describe function <text>` | Describe the function text names, or type its name at the prompt. |
-| `describe variable <text>` | Describe the variable text names, or type its name at the prompt. |
-| `apropos <text>` | List the functions and variables named with the words of text. |
-| `manual <text>` | Open the Info manual text names, or type its name at the prompt. |
+| `describe function <text>` | Call `describe-function`. |
+| `describe variable <text>` | Call `describe-variable`. |
+| `apropos <text>` | Call `apropos`. |
+| `manual <text>` | Call `info-display-manual`. |
+| `find <text>` | Call `voxmacs-search-forward`. |
+| `find back <text>` | Call `voxmacs-search-backward`. |
+| `replace <text>` | Call `query-replace`. |
+| `switch buffer <text>` | Call `switch-to-buffer`. |
+| `occur <text>` | Call `occur`. |
+| `help search <text>` | Call `voxmacs-help-search`. |

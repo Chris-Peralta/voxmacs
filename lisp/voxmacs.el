@@ -17,6 +17,9 @@
 (require 'voxmacs-actions)
 (require 'voxmacs-edits)
 (require 'voxmacs-controls)
+(require 'voxmacs-git)
+(require 'voxmacs-debug)
+(require 'voxmacs-snippets)
 (require 'voxmacs-process)
 (require 'voxmacs-install)
 (require 'voxmacs-record)
@@ -29,7 +32,7 @@
   "Run command TEXT as if it had been spoken.  Called from Lisp, run it
 now, as a phrase answering a running command's prompt does.
 Interactively, complete over what can be said."
-  (interactive (list (completing-read "Voxmacs command: " (voxmacs--sayings)
+  (interactive (list (completing-read "Voxmacs command: " (voxmacs--saying-table)
                                       nil nil nil 'voxmacs-run-command-history)))
   (if (called-interactively-p 'any)
       (voxmacs--say-later text)
@@ -37,10 +40,22 @@ Interactively, complete over what can be said."
 
 (defvar voxmacs-run-command-history nil)
 
-(defun voxmacs--sayings ()
-  "What can be said for every action and command."
-  (mapcan (pcase-lambda (`(,_ ,sayings ,_)) (copy-sequence sayings))
-          (append (voxmacs-help-entries 'voxmacs--actions) (voxmacs-help-entries 'voxmacs--commands))))
+(defun voxmacs--saying-table ()
+  "A completion table of what can be said for every action and command,
+annotated with the first sentence of its documentation."
+  (let ((commands (make-hash-table :test #'equal)))
+    (pcase-dolist (`(,_ ,sayings ,command)
+                   (append (voxmacs-help-entries 'voxmacs--actions) (voxmacs-help-entries 'voxmacs--commands)))
+      (dolist (saying sayings)
+        (puthash saying command commands)))
+    (lambda (string predicate action)
+      (if (eq action 'metadata)
+          `(metadata (category . voxmacs-saying)
+                     (annotation-function
+                      . ,(lambda (saying)
+                           (when-let* ((command (gethash saying commands)))
+                             (concat "  " (voxmacs-help-summary command))))))
+        (complete-with-action action commands string predicate)))))
 
 (defconst voxmacs--mode-line-entry '(voxmacs-mode (:eval (voxmacs--mode-line)))
   "The voice state, in `mode-line-misc-info', which mode lines that hide
@@ -72,7 +87,8 @@ minor mode lighters still show.")
         (when voxmacs-commands--table (voxmacs-commands-refresh))
         (add-hook 'after-load-functions #'voxmacs-commands--after-load)
         (add-hook 'kill-emacs-hook #'voxmacs--before-exit)
-        (add-hook 'post-command-hook #'voxmacs--after-command))
+        (add-hook 'post-command-hook #'voxmacs--after-command)
+        (add-hook 'post-command-hook #'voxmacs-help-suggest))
     (voxmacs-off)
     (setq mode-line-misc-info (delete voxmacs--mode-line-entry mode-line-misc-info))
     (remove-hook 'help-fns-describe-function-functions #'voxmacs-help-describe-function)
@@ -81,7 +97,8 @@ minor mode lighters still show.")
     (voxmacs-commands--events-mode -1)
     (remove-hook 'after-load-functions #'voxmacs-commands--after-load)
     (remove-hook 'kill-emacs-hook #'voxmacs--before-exit)
-    (remove-hook 'post-command-hook #'voxmacs--after-command)))
+    (remove-hook 'post-command-hook #'voxmacs--after-command)
+    (remove-hook 'post-command-hook #'voxmacs-help-suggest)))
 
 ;;;###autoload
 (defun voxmacs-on ()

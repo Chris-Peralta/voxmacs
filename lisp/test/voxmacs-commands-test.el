@@ -140,15 +140,15 @@
   (voxmacs-test-with-buffer "" nil
     (unwind-protect
         (progn
-          (customize-set-variable 'voxmacs-custom-commands '(("git stage" voxmacs-test-shout)))
-          (voxmacs-test-from-timer "git stage")
+          (customize-set-variable 'voxmacs-custom-commands '(("shout here" voxmacs-test-shout)))
+          (voxmacs-test-from-timer "shout here")
           (should (equal (buffer-string) "shout"))
           (let ((map (define-keymap "<remap> <voxmacs-test-shout>" #'voxmacs-test-whisper)))
             (use-local-map map)
-            (voxmacs-test-from-timer "git stage"))
+            (voxmacs-test-from-timer "shout here"))
           (should (equal (buffer-string) "shoutwhisper")))
       (customize-set-variable 'voxmacs-custom-commands nil))
-    (should-not (voxmacs-grammar-parse "git stage" 'awake))))
+    (should-not (voxmacs-grammar-parse "shout here" 'awake))))
 
 (defun voxmacs-test-prefix (arg)
   (interactive "P")
@@ -158,11 +158,11 @@
   (voxmacs-test-with-buffer "" nil
     (unwind-protect
         (progn
-          (customize-set-variable 'voxmacs-custom-commands '(("git stage" voxmacs-test-prefix)))
+          (customize-set-variable 'voxmacs-custom-commands '(("shout here" voxmacs-test-prefix)))
           (customize-set-variable 'voxmacs-custom-actions '(("push down" voxmacs-test-prefix :stay t)))
-          (execute-kbd-macro (vector ?\C-u '(voxmacs-say "git stage") 'voxmacs-test-end))
+          (execute-kbd-macro (vector ?\C-u '(voxmacs-say "shout here") 'voxmacs-test-end))
           (should (equal (buffer-string) "(4)"))
-          (execute-kbd-macro (vector '(voxmacs-say "git stage") 'voxmacs-test-end))
+          (execute-kbd-macro (vector '(voxmacs-say "shout here") 'voxmacs-test-end))
           (should (equal (buffer-string) "(4)nil"))
           (execute-kbd-macro (vector ?\C-u ?3 '(voxmacs-say "push down this") 'voxmacs-test-end))
           (should (equal (buffer-string) "(4)3nil")))
@@ -235,21 +235,102 @@
     (voxmacs-test-from-timer "describe function save buffer")
     (should (string-match-p "save-buffer" (with-current-buffer (help-buffer) (buffer-string))))))
 
+(ert-deftest voxmacs-search-finds-dictated-text-and-again ()
+  (voxmacs-test-with-buffer "one two one two" nil
+    (goto-char (point-min))
+    (voxmacs-test-from-timer "find two")
+    (should (= (point) 8))
+    (voxmacs-test-from-timer "find next")
+    (should (= (point) 16))
+    (voxmacs-test-from-timer "find next")
+    (should (= (point) 8))
+    (voxmacs-test-from-timer "find back one")
+    (should (= (point) 1))
+    (voxmacs-test-from-timer "find last")
+    (should (= (point) 9))))
+
+(ert-deftest voxmacs-replace-asks-for-what-replaces-the-dictated-text ()
+  (voxmacs-test-with-buffer "one two one" nil
+    (goto-char (point-min))
+    (let* ((prompts 0)
+           (answer (lambda () (when (= (cl-incf prompts) 2) (insert "won") (push ?\r unread-command-events)))))
+      (add-hook 'minibuffer-setup-hook answer 90)
+      (unwind-protect
+          (cl-letf (((symbol-function 'perform-replace)
+                     (lambda (from to &rest _) (search-forward from) (replace-match to))))
+            (voxmacs-test-from-timer "replace one"))
+        (remove-hook 'minibuffer-setup-hook answer))
+      (should (equal (buffer-string) "won two one")))))
+
+(ert-deftest voxmacs-switch-buffer-goes-to-an-exact-name ()
+  (let ((other (get-buffer-create "voxmacs other")))
+    (unwind-protect
+        (voxmacs-test-with-buffer "" nil
+          (voxmacs-test-from-timer "switch buffer voxmacs other")
+          (should (eq (window-buffer) other)))
+      (kill-buffer other))))
+
 (define-minor-mode voxmacs-test-staging-mode "For tests.")
 
 (ert-deftest voxmacs-commands-for-a-mode-are-heard-only-while-it-is-on ()
   (voxmacs-test-with-buffer "" nil
     (unwind-protect
         (progn
-          (voxmacs-define-commands 'voxmacs-test '(("git stage" voxmacs-test-shout)) :when 'voxmacs-test-staging-mode)
-          (voxmacs-test-from-timer "git stage")
+          (voxmacs-define-commands 'voxmacs-test '(("shout here" voxmacs-test-shout)) :when 'voxmacs-test-staging-mode)
+          (voxmacs-test-from-timer "shout here")
           (should (equal (buffer-string) ""))
           (voxmacs-test-staging-mode 1)
-          (voxmacs-test-from-timer "git stage")
+          (voxmacs-test-from-timer "shout here")
           (should (equal (buffer-string) "shout"))
           (voxmacs-test-staging-mode -1)
-          (voxmacs-test-from-timer "git stage")
+          (voxmacs-test-from-timer "shout here")
           (should (equal (buffer-string) "shout")))
+      (voxmacs-define-commands 'voxmacs-test nil))))
+
+(defun voxmacs-test-cycle ()
+  "Type a, or b when the previous command was this one."
+  (interactive)
+  (insert (if (eq last-command 'voxmacs-test-cycle) "b" "a")))
+
+(ert-deftest voxmacs-a-called-command-is-the-last-command-next-time ()
+  (voxmacs-test-with-buffer "" nil
+    (unwind-protect
+        (progn
+          (voxmacs-define-commands 'voxmacs-test '(("shout here" voxmacs-test-cycle)))
+          (voxmacs--say-later "shout here")
+          (voxmacs--say-later "shout here")
+          (voxmacs-test--command-loop)
+          (should (equal (buffer-string) "ab")))
+      (voxmacs-define-commands 'voxmacs-test nil))))
+
+(define-minor-mode voxmacs-test-mapless-mode "For tests.")
+
+(defun voxmacs-test-mapless-shout (n)
+  "Type shout N times."
+  (interactive "p")
+  (dotimes (_ n) (insert "shout")))
+
+(ert-deftest voxmacs-family-takes-commands-for-a-mode-without-a-keymap ()
+  (voxmacs-test-with-buffer "" nil
+    (unwind-protect
+        (progn
+          (voxmacs-define-family "loud" 'voxmacs-test-mapless-mode "voxmacs-test-mapless-"
+                                 :commands '(voxmacs-test-mapless-shout))
+          (voxmacs-test-mapless-mode 1)
+          (voxmacs-test-from-timer "loud shout")
+          (should (equal (buffer-string) "shout")))
+      (setq voxmacs--families (assq-delete-all 'voxmacs-test-mapless-mode voxmacs--families))
+      (voxmacs-define-commands 'voxmacs-test-mapless-mode nil))))
+
+(ert-deftest voxmacs-a-count-follows-a-command-for-a-mode ()
+  (voxmacs-test-with-buffer "" nil
+    (unwind-protect
+        (progn
+          (voxmacs-define-commands 'voxmacs-test '(("shout here" voxmacs-test-mapless-shout :count t))
+                                   :when 'voxmacs-test-staging-mode)
+          (voxmacs-test-staging-mode 1)
+          (voxmacs-test-from-timer "shout here two")
+          (should (equal (buffer-string) "shoutshout")))
       (voxmacs-define-commands 'voxmacs-test nil))))
 
 (ert-deftest voxmacs-family-says-the-commands-of-a-modes-keymap ()

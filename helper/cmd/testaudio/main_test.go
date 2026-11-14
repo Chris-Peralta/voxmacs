@@ -15,8 +15,8 @@ func TestEverySetHasAScriptWriter(t *testing.T) {
 	listed := map[string]bool{}
 	for _, s := range sets {
 		listed[s.Name] = true
-		if scriptWriters[s.Name] == nil {
-			t.Errorf("set %s has no script writer", s.Name)
+		if (scriptWriters[s.Name] == nil) == (s.Sample == nil) {
+			t.Errorf("set %s needs a script writer or a sample, not both", s.Name)
 		}
 	}
 	for name := range scriptWriters {

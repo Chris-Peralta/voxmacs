@@ -118,4 +118,5 @@
       (should (seq-contains-p (alist-get 'letter (alist-get 'slots awake)) "alpha"))
       (should-not (seq-contains-p (alist-get 'letter (alist-get 'slots awake)) "air"))
       (should (seq-contains-p (alist-get 'modifier (alist-get 'slots awake)) "beginning of"))
-      (should (seq-contains-p (alist-get 'templates awake) "<action> <target> [cancel cancel]")))))
+      (should (seq-contains-p (alist-get 'templates awake) "<action> <target> [cancel cancel]"))
+      (should (seq-contains-p (alist-get 'templates awake) "{undo that} [cancel cancel]")))))

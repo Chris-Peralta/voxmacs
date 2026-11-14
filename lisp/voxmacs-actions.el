@@ -107,14 +107,17 @@ RESULT is `executed', `ignored', `rejected' or `failed'.")
     (run-hook-with-args 'voxmacs-state-change-functions voxmacs-state)
     (force-mode-line-update t)))
 
+(declare-function transient-active-prefix "transient")
+
 (defun voxmacs--idle-p ()
   "Whether a `voxmacs-say' event would run as a command next: Emacs
-waits for a command, not halfway through a key sequence, under no map
-that takes the event, such as a transient menu's; or a voice command
-runs."
+waits for a command, not halfway through a key sequence or in a
+transient menu, which refuses events it does not bind, under no map that
+takes the event; or a voice command runs."
   (or voxmacs-commands--queued
       (and (null this-command)
            (zerop (length (this-command-keys-vector)))
+           (not (and (fboundp 'transient-active-prefix) (transient-active-prefix)))
            (eq (key-binding [voxmacs-say] t) #'voxmacs-voice-command))))
 
 (defun voxmacs-execute (text)
@@ -257,7 +260,7 @@ made FN in this buffer, for `find-function'."
 the command `voxmacs-say-NAME', which acts on the selection or the
 cursor.  BODY takes the targets, as cursorfree
 targets, then the keywords ARGLIST names from :position, :dests (the
-destinations), :name, :formatter and :here.  Afterwards \"that\" names
+destinations), :name, :snippet, :formatter and :here.  Afterwards \"that\" names
 the targets, or what the body passed to `voxmacs-that'.
 BODY may start with:
   :cursor t          leave cursors on the targets, in their window
@@ -329,56 +332,74 @@ COMMAND, with OPTIONS as its properties."
 
 (defun voxmacs--register-command-rows (table entries)
   "Register ENTRIES, each (SPOKEN COMMAND . OPTIONS), for TABLE as commands
-that call COMMAND.  A count said after one is its prefix argument."
+that call COMMAND.  A count said after one is its prefix argument.  With
+the option :text FN, the words dictated after it, as FN returns them,
+are typed at its first prompt (see `voxmacs-commands-call-with-text').
+With :edits t, what COMMAND changes is one voice command for \"scratch
+that\"."
   (voxmacs--register-table table 'voxmacs--commands entries
-                           (lambda (command _) (cl-function (lambda (&key count &allow-other-keys) (voxmacs-commands-call-command command count))))
+                           (lambda (command options)
+                             (let ((typed (plist-get options :text))
+                                   (around (and (plist-get options :edits) #'voxmacs--record-changes)))
+                               (cl-function
+                                (lambda (&key count text &allow-other-keys)
+                                  (if typed
+                                      (voxmacs-commands-call-with-text command (funcall typed text) around)
+                                    (voxmacs-commands-call-command command count around))))))
                            "Call `%s'."))
 
 (defvar voxmacs--command-conditions nil
   "Alist of (TABLE . CONDITION), the tables of `voxmacs-define-commands'.")
 
+(defvar voxmacs--action-conditions nil
+  "Alist of (TABLE . CONDITION), the tables of `voxmacs-define-actions'.")
+
 (defvar voxmacs--families nil
-  "Alist of (MODE SPOKEN PREFIX MAP), the families of
+  "Alist of (MODE SPOKEN PREFIX SOURCE), the families of
 `voxmacs-define-family' whose mode has not been on yet.")
 
 (defun voxmacs-define-commands (table entries &rest options)
-  "Make each of ENTRIES, (SPOKEN COMMAND), a voice command that calls
-COMMAND interactively, or the command remapped in its place.  They
-replace what TABLE, a symbol, defined before.  With :when CONDITION
-they are heard only while CONDITION holds in the selected window's
-buffer: a symbol names a mode, major or minor, and a function is called
-with no arguments.  SPOKEN must not already mean something."
+  "Make each of ENTRIES, (SPOKEN COMMAND . OPTIONS), a voice command that
+calls COMMAND interactively, or the command remapped in its place, with
+the options of `voxmacs-custom-commands'; :count t lets a count, its
+prefix argument, follow it.  They replace what TABLE, a symbol, defined
+before.  With :when CONDITION they are heard only while CONDITION holds
+in the selected window's buffer: a symbol names a mode, major or minor,
+and a function is called with no arguments.  SPOKEN must not already
+mean something."
   (voxmacs--register-command-rows table entries)
   (setf (alist-get table voxmacs--command-conditions) (plist-get options :when))
-  (voxmacs--update-commands))
+  (voxmacs--update-slots))
 
 (defun voxmacs-define-family (spoken mode prefix &rest options)
   "Make the commands in MODE's keymap whose names start with PREFIX voice
 commands while MODE is on: SPOKEN and the rest of the name, so with
 \"merge\", `smerge-mode' and \"smerge-\", `smerge-keep-upper' is
 \"merge keep upper\".  :map names the keymap's variable, MODE-map by
-default.  The commands are read from the keymap when MODE is first on,
-and skip names that already mean something."
+default.  For a mode whose keymap is empty, :commands gives the commands
+instead, or t for every command named with PREFIX.  The commands are
+read when MODE is first on, and skip names that already mean something."
   (voxmacs--register-command-rows mode nil)
   (setq voxmacs--command-conditions (assq-delete-all mode voxmacs--command-conditions))
   (setf (alist-get mode voxmacs--families)
-        (list spoken prefix (or (plist-get options :map) (intern (format "%s-map" mode))))))
+        (list spoken prefix (or (plist-get options :commands) (plist-get options :map)
+                                (intern (format "%s-map" mode))))))
 
-(defun voxmacs-family-entries (spoken prefix map)
-  "Entries (SPOKEN COMMAND) for the commands in the keymap variable MAP
-named with PREFIX."
+(defun voxmacs-family-entries (spoken prefix source)
+  "Entries (SPOKEN COMMAND) for the commands named with PREFIX in SOURCE:
+a keymap variable, a list of commands, or t for every command."
   (let (entries)
-    (cl-labels ((walk (keymap)
-                  (map-keymap (lambda (_ binding)
-                                (cond ((keymapp binding) (walk binding))
-                                      ((and (symbolp binding) (commandp binding)
-                                            (string-prefix-p prefix (symbol-name binding)))
-                                       (when-let* ((rest (voxmacs-commands--spoken
-                                                          (substring (symbol-name binding) (length prefix)))))
-                                         (cl-pushnew (list (concat spoken " " rest) binding) entries
-                                                     :test #'equal :key #'car)))))
-                              keymap)))
-      (when (boundp map) (walk (symbol-value map))))
+    (cl-flet ((add (command)
+                (when (and (symbolp command) (commandp command)
+                           (string-prefix-p prefix (symbol-name command)))
+                  (when-let* ((rest (voxmacs-commands--spoken (substring (symbol-name command) (length prefix)))))
+                    (cl-pushnew (list (concat spoken " " rest) command) entries :test #'equal :key #'car)))))
+      (cl-labels ((walk (keymap)
+                    (map-keymap (lambda (_ binding) (if (keymapp binding) (walk binding) (add binding)))
+                                keymap)))
+        (cond ((eq source t) (mapatoms #'add))
+              ((consp source) (mapc #'add source))
+              ((boundp source) (walk (symbol-value source))))))
     (sort entries (lambda (a b) (string< (car a) (car b))))))
 
 (defun voxmacs--holds-p (condition)
@@ -386,31 +407,108 @@ named with PREFIX."
         ((symbolp condition) (if (boundp condition) (symbol-value condition) (derived-mode-p condition)))
         (t (funcall condition))))
 
-(defun voxmacs--update-commands ()
-  "Fill the customcommand slot with the commands of
-`voxmacs-define-commands' heard in the selected window's buffer."
+(defvar voxmacs--slot-providers nil
+  "Alist of (SLOT . FUNCTION), the slots of `voxmacs-define-slot'.")
+
+(defun voxmacs-define-slot (slot &rest options)
+  "Fill the vocabulary's SLOT, a string, with the words the function
+:words returns, called with no arguments in the selected window's buffer
+before each voice command is parsed and after each command.  A slot
+whose words change only on an event may return a list it keeps."
+  (setf (alist-get slot voxmacs--slot-providers nil nil #'equal) (plist-get options :words))
+  (voxmacs--update-slots))
+
+(defvar voxmacs--heard nil
+  "The words of the conditional tables heard here, while slots update.")
+
+(defun voxmacs--update-slots ()
+  "Fill the slots of `voxmacs-define-slot' for the selected window's
+buffer, loading the families whose mode is on there."
   (with-current-buffer (window-buffer (selected-window))
-    (pcase-dolist (`(,mode ,spoken ,prefix ,map) voxmacs--families)
-      (when (voxmacs--holds-p mode)
-        (setq voxmacs--families (assq-delete-all mode voxmacs--families))
-        (voxmacs--register-command-rows
-         mode (seq-remove (lambda (e) (or (voxmacs--action (car e)) (voxmacs--command (car e))))
-                          (voxmacs-family-entries spoken prefix map)))
-        (setf (alist-get mode voxmacs--command-conditions) mode)))
-    (let ((words (sort (mapcan (pcase-lambda (`(,table . ,condition))
-                                 (when (voxmacs--holds-p condition)
-                                   (copy-sequence (alist-get table voxmacs--tables))))
-                               voxmacs--command-conditions)
-                       #'string<)))
-      (unless (equal words (cdr (assoc "customcommand" voxmacs-grammar--runtime-slots)))
-        (voxmacs-grammar-set-runtime-slot "customcommand" words)))))
+    (dolist (family (copy-sequence voxmacs--families))
+      (when (voxmacs--holds-p (car family))
+        (voxmacs--load-family family)))
+    (let ((voxmacs--heard nil))
+      (pcase-dolist (`(,slot . ,provider) voxmacs--slot-providers)
+        (let ((words (funcall provider)))
+          (unless (equal words (cdr (assoc slot voxmacs-grammar--runtime-slots)))
+            (voxmacs-grammar-set-runtime-slot slot words)))))))
+
+(defun voxmacs--heard-words (slot)
+  "The words of SLOT from the conditional tables heard here."
+  (cdr (assoc slot (with-memoization voxmacs--heard
+                     (voxmacs--conditional-words (lambda (_ condition) (voxmacs--holds-p condition)))))))
+
+(defun voxmacs--family-rows (family)
+  "The rows of FAMILY, an entry of `voxmacs--families', whose words mean
+nothing yet."
+  (pcase-let ((`(,_ ,spoken ,prefix ,source) family))
+    (seq-remove (lambda (e) (or (voxmacs--action (car e)) (voxmacs--command (car e))))
+                (voxmacs-family-entries spoken prefix source))))
+
+(defun voxmacs--load-family (family)
+  "Register the commands of FAMILY, an entry of `voxmacs--families'."
+  (let ((mode (car family)))
+    (setq voxmacs--families (assq-delete-all mode voxmacs--families))
+    (voxmacs--register-command-rows mode (voxmacs--family-rows family))
+    (setf (alist-get mode voxmacs--command-conditions) mode)))
+
+(defun voxmacs--conditional-words (keep)
+  "The words of the conditional tables for which KEEP of the table and its
+condition holds, as an alist from the customcommand, customcount and
+customaction slots to their sorted words."
+  (let (commands counts actions)
+    (pcase-dolist (`(,table . ,condition) voxmacs--command-conditions)
+      (when (funcall keep table condition)
+        (dolist (word (alist-get table voxmacs--tables))
+          (if (plist-get (voxmacs--command word) :count) (push word counts) (push word commands)))))
+    (pcase-dolist (`(,table . ,condition) voxmacs--action-conditions)
+      (when (funcall keep table condition)
+        (setq actions (append (alist-get table voxmacs--tables) actions))))
+    (list (cons "customcommand" (sort commands #'string<))
+          (cons "customcount" (sort counts #'string<))
+          (cons "customaction" (sort actions #'string<)))))
+
+(voxmacs-define-slot "emacs" :words (lambda () voxmacs-commands--words))
+
+(defun voxmacs--plurals-of (slot)
+  "The plural words of the scopes in the vocabulary's SLOT."
+  (let ((scopes (voxmacs-grammar--get 'slots (intern slot))))
+    (mapcan (pcase-lambda (`(,plural . ,scope)) (and (member scope scopes) (list plural)))
+            voxmacs-grammar-plurals)))
+
+(defun voxmacs--key-words (arrows)
+  "The words of the keys that are not graphemes: the ARROWS, or the others."
+  (mapcan (pcase-lambda (`(,word . ,key))
+            (and (eq arrows (and (memq key '(up down left right)) t)) (list word)))
+          voxmacs-commands--keys))
+
+(defconst voxmacs--table-slots
+  `(("symbol" . ,(lambda () (mapcar #'car voxmacs-symbols)))
+    ("typed" . ,(lambda () (mapcar #'car voxmacs-typed)))
+    ("language" . ,(lambda () (mapcar #'car voxmacs-language-names)))
+    ("plural" . ,(lambda () (voxmacs--plurals-of "scope")))
+    ("codeplural" . ,(lambda () (voxmacs--plurals-of "codescope")))
+    ("arrow" . ,(lambda () (voxmacs--key-words t)))
+    ("specialkey" . ,(lambda () (voxmacs--key-words nil)))
+    ("modkey" . ,(lambda () (mapcar #'car voxmacs-commands--modifiers)))
+    ("pair" . ,(lambda ()
+                 (mapcar #'car (append voxmacs-scopes--delimiters voxmacs-scopes--escaped-delimiters)))))
+  "The slots whose words are the keys of a Lisp table, and the function
+giving them.")
+
+(pcase-dolist (`(,slot . ,words) voxmacs--table-slots)
+  (voxmacs-define-slot slot :words words))
+
+(dolist (slot '("customcommand" "customcount" "customaction"))
+  (voxmacs-define-slot slot :words (lambda () (voxmacs--heard-words slot))))
 
 ;;;; Dispatch
 
 (defun voxmacs--parse (text)
   "TEXT parsed in the selected window's buffer, or nil."
   (voxmacs-commands-ensure)
-  (voxmacs--update-commands)
+  (voxmacs--update-slots)
   (with-current-buffer (window-buffer (selected-window))
     (voxmacs-grammar-parse text (voxmacs-listening-vocabulary))))
 
@@ -538,6 +636,7 @@ around it."
                    (context (list :position (plist-get spec :position)
                                   :dests (or dest (when-let* ((f (plist-get props :default-dests))) (funcall f)))
                                   :name (plist-get spec :name)
+                                  :snippet (plist-get spec :snippet)
                                   :formatter (plist-get spec :formatter))))
         (voxmacs--edit (lambda () (voxmacs--act-on props targets context))
                        (mapcar #'cursorfree-buffer (append targets (plist-get context :dests)))
