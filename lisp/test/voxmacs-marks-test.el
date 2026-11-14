@@ -143,4 +143,20 @@
     (flymake-mode -1)
     (should (equal (voxmacs-test--results "chuck problem") '(failed)))))
 
+
+(ert-deftest voxmacs-a-defined-mark-is-said-by-its-name ()
+  (voxmacs-test-with-words
+    (unwind-protect
+        (progn
+          (voxmacs-define-mark "anchor" :regions (lambda (_) (list (cons (copy-marker 7) (copy-marker 11)))))
+          (voxmacs-test-from-timer "chuck anchor")
+          (should (equal (buffer-string) "alpha gamma\n"))
+          (save-window-excursion
+            (voxmacs-help-list "marks")
+            (with-current-buffer "*voxmacs help*"
+              (should (string-match-p "^  anchor *$" (buffer-string))))))
+      (setq voxmacs--marks (assoc-delete-all "anchor" voxmacs--marks)))
+    (should-not (voxmacs--parse "chuck anchor"))
+    (should-error (voxmacs-define-mark "blue" :regions #'ignore) :type 'user-error)))
+
 (provide 'voxmacs-marks-test)

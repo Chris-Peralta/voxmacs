@@ -14,12 +14,22 @@
 ;; but make commands longer: "chuck blue fox air".  Say "glim" for eye.
 (setopt voxmacs-hat-shapes '(fox wing frame eye))
 
+;; Which of the five default colors are drawn.  Uncolored hats always are.
+(setopt voxmacs-hat-colors '(blue green red pink))
+
 ;; Colors besides blue, green, red, pink and yellow.
 (setopt voxmacs-hat-extra-colors '(navy apricot))
 
 ;; Change how a color looks.
 (with-eval-after-load 'voxmacs-hats
   (set-face-attribute 'voxmacs-hat-navy nil :foreground "#4060d0"))
+
+;; Which styles the tokens near the cursor get, and whether hats stay
+;; put or move to the best tokens, are hatty's own options.  A lower
+;; penalty puts a style nearer the cursor.
+(setopt hatty-color-penalties '((default . 0) (blue . 1) (green . 1) (red . 2) (pink . 2))
+        hatty-shape-penalties '((default . 0) (fox . 1) (wing . 2) (frame . 2) (eye . 2))
+        hatty-reallocation-priority 'stability)
 
 ;;; Words and letters
 
@@ -56,6 +66,23 @@
 ;; attribute sets are maps ("take map").
 (setopt voxmacs-scopes-node-types
         '((nix ("map" . "\\`attrset_expression\\'"))))
+
+;; Scopes whose instances are a regexp's matches on a line, with the
+;; plural for "every" and counts: "take path air", "chuck two paths".
+(setopt voxmacs-custom-scopes
+        '(("path" "[[:alnum:]_.~-]*/[[:alnum:]_./~-]*" "paths")))
+
+;; Scopes and marks defined in Lisp are said by their names: "take
+;; email air", "chuck line top".
+(with-eval-after-load 'voxmacs
+  (voxmacs-define-scope "email"
+    :containing (lambda (_ beg _end)
+                  (save-excursion (goto-char beg) (bounds-of-thing-at-point 'email)))
+    :plural "emails")
+  (voxmacs-define-mark "top"
+    :regions (lambda (_)
+               (let ((start (window-start)))
+                 (list (cons (copy-marker start) (copy-marker start)))))))
 
 ;; The phrase that wakes voxmacs after "sleep now".
 (setopt voxmacs-wake-phrase "hey voxmacs")

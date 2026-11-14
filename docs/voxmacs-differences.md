@@ -78,7 +78,7 @@ any new commands have been chosen to limit mishearings and performance.
 | modifier chains | any length | up to three modifiers |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
-| hat shapes, navy and apricot | turned on in Cursorless's settings | turned on with `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` |
+| hat shapes and colors | turned on and off in Cursorless's settings | `voxmacs-hat-colors` turns default colors off, `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` turn shapes, navy and apricot on |
 
 ## Actions and commands
 
@@ -159,8 +159,12 @@ commands heard only while it is on, `voxmacs-define-actions` does the
 same for actions, and `voxmacs-define-family` makes a mode's keymap, or
 a list of its commands, into commands, as "merge" does for smerge. A
 `[remap ...]` binding points "git stage", "step in" and the other
-version control and debugger words at another package's commands. [example-config.el](example-config.el) shows them beside the
-hat settings.
+version control and debugger words at another package's commands.
+Regex scopes are `voxmacs-custom-scopes`, not regex_scope_types.csv,
+and match within a line. A scope from `voxmacs-define-scope` or a mark
+from `voxmacs-define-mark` is said by its name.
+[example-config.el](example-config.el) shows them beside the hat
+settings.
 
 Code scopes come from one table of tree-sitter node types for every
 language, and from the language's own `treesit-thing-settings` (defun,

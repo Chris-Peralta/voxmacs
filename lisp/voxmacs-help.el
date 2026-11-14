@@ -112,8 +112,8 @@ string, those whose sayings contain it."
 
 (defconst voxmacs-help--lists
   '(("alphabet" "letter") ("symbols" "symbol") ("formatters" "formatter")
-    ("scopes" "scope" "codescope") ("modifiers" "modifier" "range" "relative" "every" "grand" "last")
-    ("marks" "mark" "register" "row" "longrow") ("colors" "color") ("shapes" "shape")
+    ("scopes" "scope" "codescope" "customscope") ("modifiers" "modifier" "range" "relative" "every" "grand" "last")
+    ("marks" "mark" "custommark" "register" "row" "longrow") ("colors" "color") ("shapes" "shape")
     ("pairs" "pair") ("keys" "modkey" "arrow" "specialkey" "fkey"))
   "The lists `voxmacs-help-list' shows: (NAME SLOT...).")
 

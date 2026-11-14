@@ -43,11 +43,13 @@ practice text.
   commands and type everything else, and "command mode" to go back. Both
   need the dictation model.
 - Hats come in more shapes and two more colors ("chuck blue fox air") once
-  you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`.
+  you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`, and in
+  fewer colors with `voxmacs-hat-colors`.
 - Rename words, letters and commands with `voxmacs-spoken-forms`. Call
   any Emacs command at a target with `voxmacs-custom-actions`, or with
   no target with `voxmacs-custom-commands`. Teach a code scope a
-  language's tree-sitter nodes with `voxmacs-scopes-node-types`.
+  language's tree-sitter nodes with `voxmacs-scopes-node-types`, or add
+  a scope that a regexp matches with `voxmacs-custom-scopes`.
   [docs/example-config.el](docs/example-config.el) shows them and the
   hat settings.
 - `voxmacs-run-command`: type a command instead of speaking it.

@@ -32,6 +32,13 @@ but make commands longer: \"chuck blue fox air\"."
               (const curve) (const eye) (const play) (const cross) (const bolt))
   :set #'voxmacs-hats--set-style)
 
+(defcustom voxmacs-hat-colors '(blue green red pink yellow)
+  "Which of the five default hat colors are drawn, as Cursorless's hat
+color settings.  Fewer colors make hats easier to tell apart but put
+them on fewer tokens.  Uncolored hats are always drawn."
+  :type '(set (const blue) (const green) (const red) (const pink) (const yellow))
+  :set #'voxmacs-hats--set-style)
+
 (defcustom voxmacs-hat-extra-colors nil
   "Hat colors drawn besides the default five, as Cursorless's user colors."
   :type '(set (const navy) (const apricot))
@@ -48,14 +55,17 @@ but make commands longer: \"chuck blue fox air\"."
   "hatty's shapes and colors, as (SHAPES . COLORS), before voxmacs changed them.")
 
 (defun voxmacs-hats-apply-styles ()
-  "Draw the plain shape and `voxmacs-hat-shapes' in the default colors and
-`voxmacs-hat-extra-colors', and let the grammar name only those."
+  "Draw the plain shape and `voxmacs-hat-shapes' in `voxmacs-hat-colors'
+and `voxmacs-hat-extra-colors', and let the grammar name only those."
   (unless voxmacs-hats--saved
     (setq voxmacs-hats--saved (cons hatty-shapes hatty-colors)))
   (pcase-let ((`(,shapes . ,colors) voxmacs-hats--saved))
     (setq hatty-shapes (seq-filter (lambda (s) (memq (car s) (cons 'default voxmacs-hat-shapes))) shapes)
-          hatty-colors (append colors (mapcar (lambda (c) (cons c (intern (format "voxmacs-hat-%s" c))))
-                                              voxmacs-hat-extra-colors))))
+          hatty-colors (append (seq-remove (lambda (c) (and (memq (car c) '(blue green red pink yellow))
+                                                            (not (memq (car c) voxmacs-hat-colors))))
+                                           colors)
+                               (mapcar (lambda (c) (cons c (intern (format "voxmacs-hat-%s" c))))
+                                       voxmacs-hat-extra-colors))))
   (voxmacs-grammar-set-runtime-slot
    "shape" (seq-filter (lambda (w) (assq (voxmacs-hats--shape w) hatty-shapes))
                        (voxmacs-grammar--get 'slots 'shape)))

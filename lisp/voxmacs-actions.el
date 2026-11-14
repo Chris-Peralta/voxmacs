@@ -500,6 +500,10 @@ giving them.")
 (pcase-dolist (`(,slot . ,words) voxmacs--table-slots)
   (voxmacs-define-slot slot :words words))
 
+(voxmacs-define-slot "customscope" :words #'voxmacs-scopes-custom-words)
+(voxmacs-define-slot "customplural" :words #'voxmacs-scopes-custom-plurals)
+(voxmacs-define-slot "custommark" :words #'voxmacs-custom-marks)
+
 (dolist (slot '("customcommand" "customcount" "customaction"))
   (voxmacs-define-slot slot :words (lambda () (voxmacs--heard-words slot))))
 

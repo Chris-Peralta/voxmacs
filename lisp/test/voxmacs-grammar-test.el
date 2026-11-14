@@ -45,7 +45,9 @@
   (let* ((conf (json-parse-string
                 (with-temp-buffer (insert-file-contents voxmacs-test--conformance) (buffer-string))
                 :object-type 'alist :array-type 'list :null-object nil))
-         (saved (copy-alist voxmacs-grammar--runtime-slots)))
+         (saved (copy-alist voxmacs-grammar--runtime-slots))
+         (voxmacs-grammar-custom-plural-function
+          (lambda (plural) (alist-get (intern plural) (alist-get 'custom_plurals conf)))))
     (unwind-protect
         (progn
           (pcase-dolist (`(,name . ,words) (alist-get 'runtime_slots conf))

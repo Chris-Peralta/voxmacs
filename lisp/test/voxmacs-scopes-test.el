@@ -154,3 +154,54 @@
     (transient-mark-mode 1)
     (voxmacs-test-from-timer "take every arg blue lamp")
     (should (equal (voxmacs-test-selections) '("list" "a" "1")))))
+
+(ert-deftest voxmacs-custom-scopes-are-regexp-matches-with-their-own-words ()
+  (voxmacs-test-with-buffer "x = foo.bar + a.b\n" '(("blue" ?b 9))
+    (transient-mark-mode 1)
+    (unwind-protect
+        (progn
+          (customize-set-variable 'voxmacs-custom-scopes '(("member" "[[:alnum:]]+\\.[[:alnum:].]+" "members")))
+          (voxmacs-test-from-timer "take member blue bomb")
+          (should (equal (voxmacs-test-selections) '("foo.bar")))
+          (voxmacs-test-from-timer "chuck two members")
+          (should (equal (buffer-string) "x =\n"))
+          (voxmacs-test-from-timer "scratch that" "take every member")
+          (should (equal (voxmacs-test-selections) '("foo.bar" "a.b")))
+          (save-window-excursion
+            (voxmacs-test-from-timer "help scopes")
+            (with-current-buffer "*voxmacs help*"
+              (should (string-match-p "^  member *$" (buffer-string)))))
+          (customize-set-variable 'voxmacs-custom-scopes '(("dot word" "\\.[[:alnum:]]+")))
+          (voxmacs--update-slots)
+          (should-not (voxmacs-grammar-parse "take member this" 'awake))
+          (should (voxmacs-grammar-parse "take dot word this" 'code)))
+      (customize-set-variable 'voxmacs-custom-scopes nil))
+    (should-not (voxmacs--parse "take dot word this"))))
+
+(ert-deftest voxmacs-custom-scopes-match-within-lines-and-skip-empty-matches ()
+  (voxmacs-test-with-buffer "a,b\nc,d\n" nil
+    (transient-mark-mode 1)
+    (unwind-protect
+        (progn
+          (customize-set-variable 'voxmacs-custom-scopes '(("field" "[^,]+") ("num" "[0-9]*")))
+          (voxmacs-test-from-timer "take every field")
+          (should (equal (voxmacs-test-selections) '("a" "b" "c" "d")))
+          (should (equal (voxmacs-test--results "take every num") '(failed))))
+      (customize-set-variable 'voxmacs-custom-scopes nil))))
+
+(ert-deftest voxmacs-custom-scopes-keep-the-words-that-mean-something ()
+  (voxmacs-test-with-buffer "one\n" nil
+    (unwind-protect
+        (progn
+          (should-error (customize-set-variable 'voxmacs-custom-scopes '(("line" "x"))) :type 'user-error)
+          (should-error (customize-set-variable 'voxmacs-custom-scopes '(("person" "@\\w+" "names")))
+                        :type 'user-error)
+          (customize-set-variable 'voxmacs-custom-scopes '(("person" "@\\w+" "people")))
+          (customize-set-variable 'voxmacs-custom-scopes '(("person" "@\\w+" "folks")))
+          (voxmacs--update-slots)
+          (should-not (voxmacs-grammar-parse "take two people" 'awake))
+          (should (voxmacs-grammar-parse "take two folks" 'awake)))
+      (customize-set-variable 'voxmacs-custom-scopes nil))
+    (goto-char 1)
+    (voxmacs-test-from-timer "take line")
+    (should (equal (voxmacs-test--selection) "one"))))

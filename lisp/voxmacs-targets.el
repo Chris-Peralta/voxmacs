@@ -30,13 +30,25 @@
   "Alist of (NAME . PROPERTIES), what `voxmacs-define-mark' defined.")
 
 (defun voxmacs-define-mark (name &rest properties)
-  "Define the mark NAME, a word of the grammar's mark list, by PROPERTIES:
+  "Define the mark NAME by PROPERTIES:
   :regions FN       FN, called with BARE as `voxmacs--mark-regions' is,
                     returns marker pairs (BEG . END)
   :read, :write FN  for text outside any buffer: READ, called with the
                     target, returns it and WRITE, called with the text
-                    and the target, replaces it"
+                    and the target, replaces it
+NAME is said as it is, \"chuck NAME\", unless the vocabulary has it; a
+name that is a word, but not a mark's, is refused unless :unspoken."
+  (let ((slots (voxmacs-grammar-word-slots name)))
+    (when (and slots (not (memq 'mark slots)) (not (plist-get properties :unspoken)))
+      (user-error "\"%s\" already means something else" name)))
   (setf (alist-get name voxmacs--marks nil nil #'equal) properties))
+
+(defun voxmacs-custom-marks ()
+  "The defined marks the vocabulary has no word for."
+  (sort (seq-keep (pcase-lambda (`(,name . ,props))
+                    (unless (or (plist-get props :unspoken) (voxmacs-grammar-word-slots name)) name))
+                  voxmacs--marks)
+        #'string<))
 
 (defun voxmacs--store (spec)
   "The properties of SPEC's mark when it holds text outside any buffer."
@@ -229,6 +241,7 @@ modifier to widen, rather than the symbol there."
   :read (lambda (_) (or (ignore-errors (gui-get-primary-selection)) (user-error "No primary selection")))
   :write (lambda (text _) (gui-set-selection 'PRIMARY text)))
 (voxmacs-define-mark "register"
+  :unspoken t
   :read (lambda (spec)
           (let ((register (voxmacs-grammar-letter-char (plist-get spec :letter))))
             (pcase (get-register register)

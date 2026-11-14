@@ -43,9 +43,39 @@ Each function is called with the scope's name, then:
 :removal     REGION, markers: what deleting the instance removes, by
              default REGION.
 :separation is what goes between neighbors brought before or after:
-`line', `paragraph', `list' or `none', by default a space."
-  (dolist (name (ensure-list names))
-    (puthash name props voxmacs-scopes--defined)))
+`line', `paragraph', `list' or `none', by default a space.
+:plural is the word for several instances, as in \"every\" and counts.
+A name the vocabulary has no word for is a word of its own; one that
+is a word, but not a scope's, is refused unless :unspoken."
+  (let ((names (ensure-list names))
+        (plural (plist-get props :plural)))
+    (unless (plist-get props :unspoken)
+      (dolist (name names)
+        (when-let* ((slots (voxmacs-grammar-word-slots name)))
+          (unless (or (memq 'scope slots) (memq 'codescope slots))
+            (user-error "\"%s\" already means something else" name)))))
+    (when (and plural (voxmacs-grammar-word-slots plural))
+      (user-error "\"%s\" already means something else" plural))
+    (dolist (name names)
+      (puthash name props voxmacs-scopes--defined))))
+
+(defun voxmacs-scopes-custom-words ()
+  "The defined scopes the vocabulary has no word for."
+  (let (words)
+    (maphash (lambda (name props)
+               (unless (or (plist-get props :unspoken) (voxmacs-grammar-word-slots name)) (push name words)))
+             voxmacs-scopes--defined)
+    (sort words #'string<)))
+
+(defun voxmacs-scopes-custom-plurals ()
+  "The plural words of the scopes of `voxmacs-scopes-custom-words'."
+  (seq-keep (lambda (name) (voxmacs-scopes--prop name :plural)) (voxmacs-scopes-custom-words)))
+
+(defun voxmacs-scopes--plural-scope (plural)
+  "The scope of `voxmacs-scopes-custom-words' whose plural is PLURAL."
+  (seq-find (lambda (name) (equal (voxmacs-scopes--prop name :plural) plural)) (voxmacs-scopes-custom-words)))
+
+(setq voxmacs-grammar-custom-plural-function #'voxmacs-scopes--plural-scope)
 
 (defun voxmacs-scopes-defined-p (scope)
   (and (gethash scope voxmacs-scopes--defined) t))
@@ -868,16 +898,41 @@ entry for the scope applies, else SHIPPED."
 (voxmacs-define-scope "file" :containing #'voxmacs-scopes--whole
                       :instances (lambda (&rest _) (list (voxmacs-scopes--whole))) :separation 'line)
 
+(defun voxmacs-scopes--matches (regexp region)
+  "The nonempty matches of REGEXP in REGION, each within a line, as regions."
+  (let (out)
+    (save-excursion
+      (goto-char (car region))
+      (while (and (< (point) (cdr region)) (< (length out) voxmacs-scopes--instance-limit))
+        (let ((bound (min (line-end-position) (cdr region))))
+          (while (and (< (point) bound) (re-search-forward regexp bound t))
+            (if (= (match-beginning 0) (match-end 0))
+                (forward-char)
+              (push (cons (match-beginning 0) (match-end 0)) out))))
+        (forward-line 1)))
+    (nreverse out)))
+
 (voxmacs-define-scope "glyph"
   :containing (voxmacs-scopes--at-start #'voxmacs-scopes--glyph)
-  :instances (lambda (_ region)
-               (let (out (re (regexp-quote (string voxmacs-scopes-glyph))))
-                 (save-excursion
-                   (goto-char (car region))
-                   (while (and (re-search-forward re (cdr region) t) (< (length out) voxmacs-scopes--instance-limit))
-                     (push (cons (match-beginning 0) (match-end 0)) out)))
-                 (nreverse out)))
-  :iteration (voxmacs-scopes--widened #'cursorfree-block))
+  :instances (lambda (_ region) (voxmacs-scopes--matches (regexp-quote (string voxmacs-scopes-glyph)) region))
+  :iteration (voxmacs-scopes--widened #'cursorfree-block)
+  :unspoken t)
+
+(defun voxmacs-scopes--match-around (regexp beg end)
+  "The match of REGEXP starting on BEG's line or after that holds BEG to END."
+  (save-excursion
+    (goto-char beg)
+    (seq-find (lambda (m) (and (<= (car m) beg) (<= end (cdr m))))
+              (voxmacs-scopes--matches regexp (cons (line-beginning-position)
+                                                    (save-excursion (goto-char end) (line-end-position)))))))
+
+(defun voxmacs-define-regexp-scope (name regexp &optional plural)
+  "Define the scope NAME whose instances are the matches of REGEXP on a
+line, PLURAL being the word for several."
+  (voxmacs-define-scope name
+    :containing (lambda (_ beg end) (voxmacs-scopes--match-around regexp beg end))
+    :instances (lambda (_ region) (voxmacs-scopes--matches regexp region))
+    :plural plural))
 
 (defun voxmacs-scopes--line-instances (scope region)
   (pcase-let ((`(,beg . ,end) region) (out nil) (more t))
@@ -943,6 +998,29 @@ entry for the scope applies, else SHIPPED."
 (voxmacs-define-scope (cons "pair" (mapcar #'car (append voxmacs-scopes--delimiters voxmacs-scopes--escaped-delimiters)))
   :containing #'voxmacs-scopes--pair
   :instances (lambda (scope region) (voxmacs-scopes--pair-instances scope (car region) (cdr region))))
+
+(defcustom voxmacs-custom-scopes nil
+  "Scopes whose instances are the matches of a regexp on a line, as
+Cursorless's regex scopes: entries (SPOKEN REGEXP [PLURAL]).  For
+example, (\"path\" \"[[:alnum:]_.~-]*/[[:alnum:]_./~-]*\" \"paths\")
+makes \"take path air\" select the path around the air hat and
+\"chuck every path\" delete each one in the buffer."
+  :type '(repeat (cons (string :tag "Spoken")
+                       (cons (regexp :tag "Regexp")
+                             (choice (const :tag "No plural" nil) (list (string :tag "Plural"))))))
+  :group 'voxmacs
+  :initialize #'custom-initialize-reset
+  :set (lambda (symbol value)
+         (let ((old (mapcar #'car (and (boundp symbol) (default-value symbol)))))
+           (pcase-dolist (`(,name ,_ ,plural) value)
+             (when (and (voxmacs-scopes-defined-p name) (not (member name old)))
+               (user-error "\"%s\" is already a scope" name))
+             (dolist (word (list name plural))
+               (when (and word (voxmacs-grammar-word-slots word))
+                 (user-error "\"%s\" already means something else" word))))
+           (dolist (name old) (remhash name voxmacs-scopes--defined))
+           (set-default symbol value)
+           (dolist (entry value) (apply #'voxmacs-define-regexp-scope entry)))))
 
 ;;;; Code scope definitions
 

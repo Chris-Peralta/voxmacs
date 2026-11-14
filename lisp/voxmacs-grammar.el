@@ -45,6 +45,20 @@
                        :object-type 'alist :array-type 'list))))
     (cdr voxmacs-grammar--cache)))
 
+(defvar voxmacs-grammar--word-slots nil
+  "Cons of the vocabulary and a table from each word of its slots to
+their names.")
+
+(defun voxmacs-grammar-word-slots (word)
+  "The slots of the vocabulary file whose lists hold WORD, as symbols."
+  (let ((vocab (voxmacs-grammar-vocabulary)))
+    (unless (eq (car voxmacs-grammar--word-slots) vocab)
+      (let ((table (make-hash-table :test #'equal)))
+        (pcase-dolist (`(,slot . ,words) (alist-get 'slots vocab))
+          (dolist (w words) (push slot (gethash w table))))
+        (setq voxmacs-grammar--word-slots (cons vocab table))))
+    (gethash word (cdr voxmacs-grammar--word-slots))))
+
 (defun voxmacs-grammar--get (&rest path)
   (let ((v (voxmacs-grammar-vocabulary)))
     (dolist (k path v)
@@ -181,6 +195,9 @@ Org source blocks use for them."
     ("if states" . "if state") ("regexes" . "regex") ("units" . "unit") ("selectors" . "selector")
     ("attributes" . "attribute"))
   "Plural scope words and the scopes they name.")
+
+(defvar voxmacs-grammar-custom-plural-function #'ignore
+  "Function from a word of the customplural slot to the scope it names.")
 
 (defun voxmacs-grammar-letter-char (word)
   "Return the character that grapheme WORD (a letter, digit or symbol
@@ -408,7 +425,9 @@ for a modifier such as \"inside\"."
               (list :char (cdr (cadar (funcall get "kind"))))))
      (t
       (let* ((scope (or (cdar (funcall get "kind"))
-                        (cdr (assoc (cdar (funcall get "pkind")) voxmacs-grammar-plurals))))
+                        (pcase (car (funcall get "pkind"))
+                          (`("customplural" . ,word) (funcall voxmacs-grammar-custom-plural-function word))
+                          (`(,_ . ,word) (cdr (assoc word voxmacs-grammar-plurals))))))
              (n (alist-get (intern (or (funcall get "ordinal") "")) (voxmacs-grammar--get 'ordinals)))
              (count (or (when-let* ((small (assoc "small" bindings))) (voxmacs-grammar--number small))
                         (when (funcall get "direction") 1)))
@@ -449,7 +468,7 @@ spoken, and a numbered window (\"this split two\") adds :window."
                  ((funcall get "line")
                   (let ((line (funcall get "line")))
                     (list :mark (cdar line) :number (voxmacs-grammar--number (cadr line)))))
-                 (t (list :mark (or (funcall get "mark") "this"))))
+                 (t (list :mark (or (funcall get "mark") (funcall get "custommark") "this"))))
                  (when window (list :window (voxmacs-grammar--number window))))))))
 
 (defun voxmacs-grammar--span (bindings)
