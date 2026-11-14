@@ -106,6 +106,14 @@ end
     (goto-char (point-min))
     (should (equal (voxmacs-test-taken "take funk") (list (point))))))
 
+(ert-deftest voxmacs-org-source-blocks-follow-org-src-lang-modes ()
+  (skip-unless (treesit-language-available-p 'python))
+  (let ((org-src-lang-modes '(("snake" . python) ("lispy" . emacs-lisp))))
+    (voxmacs-test-in-mode #'org-mode "#+begin_src snake\ndef put(item):\n    return item\n#+end_src\n" "return"
+      (should (equal (voxmacs-test-taken "take funk name") '("put"))))
+    (voxmacs-test-in-mode #'org-mode "#+begin_src lispy\n(defun put (item) item)\n#+end_src\n" "item)"
+      (should (equal (voxmacs-test-taken "take funk") '("(defun put (item) item)"))))))
+
 (ert-deftest voxmacs-force-language ()
   (voxmacs-test-at "def put(item):\n    return item\n" "return"
     (should (eq (voxmacs-awake-vocabulary) 'awake))

@@ -267,6 +267,16 @@
       (should (equal results '(failed failed)))
       (should (equal (buffer-string) "alpha beta")))))
 
+(defun voxmacs-test-rename ()
+  (interactive)
+  (insert "renamed"))
+
+(ert-deftest voxmacs-language-server-actions-run-a-command-remapped-in-place-of-eglot ()
+  (voxmacs-test-with-buffer "alpha beta" '(("default" ?a 1))
+    (use-local-map (define-keymap "<remap> <eglot-rename>" #'voxmacs-test-rename))
+    (voxmacs-test-from-timer "relabel air")
+    (should (equal (buffer-string) "renamedalpha beta"))))
+
 (ert-deftest voxmacs-moving-the-cursor-leaves-the-mark-behind ()
   (voxmacs-test-with-buffer "alpha beta" '(("blue" ?b 7))
     (goto-char 3)

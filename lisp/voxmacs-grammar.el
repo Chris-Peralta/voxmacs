@@ -430,9 +430,9 @@ The vocabulary's meanings say what each binding means.  An action is
 the last to the first (see `voxmacs-grammar--modifier'); a range adds
 :range R :end TARGET, and a list is (:action A :items TARGETS).  A
 second target follows as :destination TARGET.  Anything else is
-\(:command C), C the word that names it, such as \"scratch that\" or
-\"split\".  Either has the fields its other words fill, in the order of
-`voxmacs-grammar--fields': (:command \"split\" :name \"grow\" :count 3)."
+\(:command C), C the words that name it, such as \"scratch that\" or
+\"scroll up\".  Either has the fields its other words fill, in the order
+of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3)."
   (let* ((text (voxmacs-grammar-normalize text))
          (bindings (voxmacs-grammar--bindings text vocabulary))
          (meanings (voxmacs-grammar--get 'meanings))
@@ -463,6 +463,24 @@ second target follows as :destination TARGET.  Anything else is
                        (when (cdr targets) (list :destination (cadr targets)))))
        (command (cons :command (cons command fields)))
        ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake")))))))
+
+(defun voxmacs-grammar-sayings (name)
+  "How to say the action or command NAME: each template with a slot that
+names it, with the slot's words for it, after `voxmacs-spoken-forms'."
+  (let ((meanings (voxmacs-grammar--get 'meanings))
+        (templates (delete-dups (mapcan (lambda (v) (copy-sequence (voxmacs-grammar--get 'templates v)))
+                                        '(awake dictation))))
+        sayings)
+    (pcase-dolist (`(,slot . ,words) (voxmacs-grammar-slots))
+      (let* ((head (alist-get (intern slot) (alist-get 'commands meanings)))
+             (said (cond ((equal head name) (format "<%s>" slot))
+                         ((and (or (equal head "") (member slot (alist-get 'actions meanings)))
+                               (member name words))
+                          (voxmacs-grammar--spoken name)))))
+        (dolist (template (and said templates))
+          (when (string-search (format "<%s>" slot) template)
+            (push (string-replace (format "<%s>" slot) said template) sayings)))))
+    (nreverse (delete-dups sayings))))
 
 (defun voxmacs-grammar-protocol-vocabulary (vocabulary)
   "Grammar object for a `set_vocabulary' message for VOCABULARY."

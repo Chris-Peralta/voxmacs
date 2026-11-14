@@ -21,6 +21,7 @@
 (require 'voxmacs-install)
 (require 'voxmacs-record)
 (require 'voxmacs-heard)
+(require 'voxmacs-help)
 (require 'voxmacs-tutorial)
 
 ;;;###autoload
@@ -54,11 +55,18 @@ now, as a phrase answering a running command's prompt does."
         (voxmacs-load-macros)
         (global-hatty-mode 1)
         (add-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
+        (voxmacs-commands--events-mode 1)
+        (when voxmacs-commands--table (voxmacs-commands-refresh))
+        (add-hook 'after-load-functions #'voxmacs-commands--after-load)
+        (add-hook 'kill-emacs-hook #'voxmacs--before-exit)
         (add-hook 'post-command-hook #'voxmacs--after-command))
     (voxmacs-off)
     (global-hatty-mode -1)
     (voxmacs-hats-restore-styles)
     (remove-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
+    (voxmacs-commands--events-mode -1)
+    (remove-hook 'after-load-functions #'voxmacs-commands--after-load)
+    (remove-hook 'kill-emacs-hook #'voxmacs--before-exit)
     (remove-hook 'post-command-hook #'voxmacs--after-command)))
 
 ;;;###autoload
@@ -83,8 +91,6 @@ the display."
     (clear-image-cache t)
     (redisplay t))
   (voxmacs--stop))
-
-(add-hook 'kill-emacs-hook #'voxmacs--before-exit)
 
 (defun voxmacs-sleep ()
   "Stop acting on commands until the wake phrase, like saying \"sleep now\"."

@@ -19,11 +19,8 @@
 (defvar voxmacs--recent nil
   "Phrases typed in dictation, newest first.")
 
-(defvar voxmacs--macro nil
-  "Commands of the last voice macro, in order.")
-
 (defvar voxmacs--macros nil
-  "Saved voice macros: (SPOKEN-NAME . COMMANDS).")
+  "Saved keyboard macros: (SPOKEN-NAME . EVENTS).")
 
 (defcustom voxmacs-macros-file (locate-user-emacs-file "voxmacs-macros.eld")
   "File holding the voice macros \"macro save as\" names."
@@ -31,11 +28,12 @@
   :group 'voxmacs)
 
 (defun voxmacs-load-macros ()
-  "Read the saved voice macros from `voxmacs-macros-file'."
-  (setq voxmacs--macros (when (file-readable-p voxmacs-macros-file)
-                          (with-temp-buffer
-                            (insert-file-contents voxmacs-macros-file)
-                            (unless (zerop (buffer-size)) (read (current-buffer))))))
+  "Read the saved macros from `voxmacs-macros-file'.  A macro saved as a
+list of phrases, as before keyboard macros, says them."
+  (setq voxmacs--macros
+        (mapcar (pcase-lambda (`(,name . ,macro))
+                  (cons name (if (listp macro) (vconcat (mapcar (lambda (text) (list 'voxmacs-say text)) macro)) macro)))
+                (voxmacs-read-saved voxmacs-macros-file)))
   (voxmacs-grammar-set-runtime-slot "macro" (mapcar #'car voxmacs--macros)))
 
 (defcustom voxmacs-abbreviations nil
@@ -118,10 +116,28 @@ go back to its major mode's."
   :cursorless '(nil "(Talon) redoes the last undo" "redoes the last \"scratch that\" in every buffer it changed, until you say another command")
   (voxmacs--replay 'voxmacs--redo 'voxmacs--history "redo"))
 
+(defvar voxmacs--repeated nil
+  "(COMMAND . ARG): the typed command \"again\" last ran, with the prefix
+argument it was typed with.")
+
 (defun voxmacs--repeat (n)
-  "Run the last command N more times."
-  (unless voxmacs--last-command (user-error "nothing to repeat"))
-  (voxmacs--run-next (make-list n voxmacs--last-command)))
+  "Run the last command N more times, typed or spoken."
+  (let* ((command (if (eq last-repeatable-command 'repeat)
+                      (bound-and-true-p repeat-previous-repeated-command)
+                    last-repeatable-command))
+         (arg (if (eq command (car voxmacs--repeated)) (cdr voxmacs--repeated) last-prefix-arg))
+         (char (with-current-buffer (window-buffer (selected-window)) (char-before))))
+    (cond ((and command (eq command (car voxmacs--spoken)))
+           (voxmacs--run-next (make-list n (cdr voxmacs--spoken))))
+          (command
+           (setq voxmacs--repeated (cons command arg))
+           (dotimes (_ n)
+             (voxmacs-commands-call (lambda ()
+                                      (let ((current-prefix-arg arg)
+                                            (last-command-event (if (eq command 'self-insert-command) char last-command-event)))
+                                        (setq this-command command)
+                                        (call-interactively command))))))
+          (t (user-error "nothing to repeat")))))
 
 (voxmacs-define-command "repeat that" (&key count)
   "Run the last command once more, or COUNT more times."
@@ -144,31 +160,35 @@ go back to its major mode's."
   (voxmacs--repeat (1- count)))
 
 (voxmacs-define-command "macro record" ()
-  "Start recording a voice macro."
+  "Start recording a keyboard macro, as C-x (."
   :history nil
-  (setq voxmacs--macro-recording (list 'record)))
+  (when defining-kbd-macro (user-error "already recording a macro"))
+  (kmacro-start-macro nil))
 
 (voxmacs-define-command "macro stop" ()
-  "Stop recording, keeping the macro."
+  "Stop recording the keyboard macro, as C-x )."
   :history nil
-  (unless voxmacs--macro-recording (user-error "not recording a macro"))
-  (setq voxmacs--macro (cdr (reverse voxmacs--macro-recording)) voxmacs--macro-recording nil))
+  (unless defining-kbd-macro (user-error "not recording a macro"))
+  (kmacro-end-macro nil))
 
 (voxmacs-define-command "macro play" (&key text)
-  "Run the last macro, or the saved macro TEXT."
+  "Run the last keyboard macro, or the saved macro TEXT."
   :history nil
-  (let ((commands (if text (cdr (assoc text voxmacs--macros)) voxmacs--macro)))
-    (unless commands (user-error "no macro to play"))
-    (voxmacs--run-next commands)))
+  (let ((macro (if text (cdr (assoc text voxmacs--macros)) last-kbd-macro)))
+    (unless macro (user-error "no macro to play"))
+    (voxmacs-commands-call (lambda ()
+                             ;; A keyboard macro reads waiting events before its own.
+                             (let ((waiting unread-command-events))
+                               (setq unread-command-events nil)
+                               (unwind-protect (execute-kbd-macro macro)
+                                 (setq unread-command-events (append unread-command-events waiting))))))))
 
 (voxmacs-define-command "macro save" (&key text)
-  "Save the last macro under the name TEXT."
+  "Save the last keyboard macro under the name TEXT."
   :history nil
-  (unless voxmacs--macro (user-error "no macro to save"))
-  (setf (alist-get text voxmacs--macros nil nil #'equal) voxmacs--macro)
-  (with-temp-file voxmacs-macros-file
-    (let ((print-length nil) (print-level nil))
-      (prin1 voxmacs--macros (current-buffer))))
+  (unless last-kbd-macro (user-error "no macro to save"))
+  (setf (alist-get text voxmacs--macros nil nil #'equal) last-kbd-macro)
+  (voxmacs-write-saved voxmacs-macros-file voxmacs--macros)
   (voxmacs-grammar-set-runtime-slot "macro" (mapcar #'car voxmacs--macros)))
 
 ;;;; Typing and keys
@@ -451,6 +471,12 @@ A count said after one is its prefix argument."
 (voxmacs-define-command "scroll down" (&key count)
   "Scroll the window forward COUNT lines, or half a window."
   (voxmacs--window-errors (scroll-up (or count (/ (window-body-height) 2)))))
+
+(voxmacs-define-command "prefix" (&key count)
+  "Give the next command COUNT as its prefix argument, or C-u without one."
+  :history nil
+  (prefix-command-preserve-state)
+  (setq prefix-arg (or count '(4))))
 
 (voxmacs-define-command "go split" (&key count)
   "Select window number COUNT."

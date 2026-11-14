@@ -12,6 +12,7 @@
 
 ;;; Code:
 
+(require 'voxmacs-compat)
 (require 'voxmacs-grammar)
 
 (defcustom voxmacs-command-spellings nil
@@ -67,8 +68,6 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
                                          (setq voxmacs-commands--refresh-timer nil)
                                          (voxmacs-commands-refresh)))))))
 
-(add-hook 'after-load-functions #'voxmacs-commands--after-load)
-
 ;;;; Prompting
 
 (defvar voxmacs-commands--queued nil
@@ -79,6 +78,7 @@ it has queued; nil otherwise.")
   "Have the command loop read EVENTS after the ones queued before them.
 In a voice command they go ahead of any waiting voice command and stay
 out of keyboard macros, which record the voice command itself."
+  (voxmacs-commands--events)
   (if voxmacs-commands--queued
       (let ((n voxmacs-commands--queued))
         (setq unread-command-events (append (take n unread-command-events)
@@ -100,8 +100,6 @@ C-g would not quit it, so this queues an event."
     (minibuffer-with-setup-hook (lambda () (insert name))
       (call-interactively #'execute-extended-command))))
 
-(define-key global-map [voxmacs-run] #'voxmacs-commands--read)
-
 (defun voxmacs-commands-call (fn)
   "Call FN from the command loop, as a command, so that it may prompt
 and C-g quits it."
@@ -112,7 +110,22 @@ and C-g quits it."
   (interactive "e")
   (funcall (cadr event)))
 
-(define-key global-map [voxmacs-call] #'voxmacs-commands--call)
+(declare-function voxmacs-voice-command "voxmacs-actions")
+
+(defvar-keymap voxmacs-commands--events-map
+  "<voxmacs-say>" #'voxmacs-voice-command
+  "<voxmacs-call>" #'voxmacs-commands--call
+  "<voxmacs-run>" #'voxmacs-commands--read)
+
+(define-minor-mode voxmacs-commands--events-mode
+  "Run the events voice commands queue for the command loop."
+  :global t :group 'voxmacs :keymap voxmacs-commands--events-map
+  (let ((commands (list 'voxmacs-voice-command 'voxmacs-commands--call 'voxmacs-commands--read)))
+    (mapatoms (lambda (s) (when (get s 'voxmacs-name) (push s commands))))
+    (voxmacs-compat-run-once commands voxmacs-commands--events-mode)))
+
+(defun voxmacs-commands--events ()
+  (unless voxmacs-commands--events-mode (voxmacs-commands--events-mode 1)))
 
 (defun voxmacs-commands-interactively (command)
   "Call COMMAND interactively, or the command remapped in its place."

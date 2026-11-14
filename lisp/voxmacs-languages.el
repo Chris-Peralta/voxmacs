@@ -15,6 +15,9 @@
 (require 'subr-x)
 (require 'treesit)
 
+(declare-function org-src-get-lang-mode "org-src" (lang))
+(declare-function markdown-get-lang-mode "markdown-mode" (lang))
+
 (defvar-local voxmacs-language nil
   "Language forced in this buffer by \"force <language>\", a name as Org
 source blocks use, such as \"python\".  nil follows the major mode.")
@@ -61,6 +64,18 @@ installed, else the first other mode defined, or nil."
               (nthcdr 2 entry))))
 
 ;;;; Code blocks
+
+(defun voxmacs-languages-block-mode (name)
+  "Major mode for code blocks in language NAME, from `org-src-lang-modes'
+or `markdown-code-lang-modes' first.  A mode with a tree-sitter variant
+becomes it when the grammar is installed."
+  (let ((mode (cond ((and (derived-mode-p 'org-mode) (fboundp 'org-src-get-lang-mode))
+                     (org-src-get-lang-mode name))
+                    ((fboundp 'markdown-get-lang-mode) (markdown-get-lang-mode name)))))
+    (cond ((not (fboundp mode)) (voxmacs-languages-mode name))
+          ((when-let* ((entry (seq-find (lambda (e) (memq mode (nthcdr 2 e))) voxmacs-languages--modes)))
+             (voxmacs-languages-mode (car entry))))
+          (t mode))))
 
 (defvar-local voxmacs-languages--blocks-cache nil
   "(TICK . BLOCKS) for `voxmacs-languages--blocks'.")
@@ -122,7 +137,7 @@ the whole buffer under a forced language, or the code block there."
                   ((not (eq mode major-mode))))
         (list (point-min) (point-max) mode))
     (when-let* ((block (voxmacs-languages-block-at pos))
-                (mode (voxmacs-languages-mode (nth 2 block))))
+                (mode (voxmacs-languages-block-mode (nth 2 block))))
       (list (car block) (nth 1 block) mode))))
 
 (defun voxmacs-languages-buffer (embedded)

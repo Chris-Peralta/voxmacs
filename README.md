@@ -51,10 +51,15 @@ practice text.
   [docs/example-config.el](docs/example-config.el) shows them and the
   hat settings.
 - `voxmacs-run-command`: type a command instead of speaking it.
+- `voxmacs-help`: what to say for every action and command, with your
+  renames and custom rows ([docs/commands.md](docs/commands.md) has the
+  defaults). Each is also an Emacs command, `voxmacs-say-chuck` for
+  "chuck", which C-x z repeats after you say it.
 - `voxmacs-heard`: each phrase heard and how it went, linked to the
-  command's documentation. [docs/commands.md](docs/commands.md) lists
-  every action and command; each is also an Emacs command,
-  `voxmacs-say-chuck` for "chuck", which C-x z repeats after you say it.
+  command's documentation.
+- "macro record" and "macro stop" record an Emacs keyboard macro of
+  what you say and type; "again" repeats the last command, typed or
+  spoken.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.
 

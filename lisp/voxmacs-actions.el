@@ -86,13 +86,6 @@ targets.  A prompt keeps the vocabulary of the window it was opened from."
   "Functions called with (TEXT RESULT) after each command is handled.
 RESULT is `executed', `ignored', `rejected' or `failed'.")
 
-(defvar voxmacs--last-command nil
-  "Text of the last command that \"repeat that\" would run again.")
-
-(defvar voxmacs--macro-recording nil
-  "Commands recorded since \"macro record\", newest first, or nil when
-not recording.  Recording starts with the list (record).")
-
 (defvar voxmacs--queue nil)
 
 (defvar voxmacs-running-function nil
@@ -129,13 +122,20 @@ runs."
 When Emacs is idle, TEXT runs as a command, `voxmacs-voice-command', so
 command hooks and keyboard macros see it.  Otherwise it runs now, so it
 can answer a running command's prompt."
-  (if (voxmacs--idle-p)
-      (voxmacs--say-later text)
-    (voxmacs--execute-now text)))
+  (voxmacs-commands--events)
+  (cond ((voxmacs--idle-p) (voxmacs--say-later text))
+        ((and defining-kbd-macro (not executing-kbd-macro) (minibufferp (window-buffer (selected-window)))
+              (voxmacs--parse text))
+         ;; Recorded as said, so playing the macro says it in the prompt;
+         ;; the keys it presses stay out.
+         (store-kbd-macro-event (list 'voxmacs-say text))
+         (let ((voxmacs-commands--queued 0)) (voxmacs--execute-now text)))
+        (t (voxmacs--execute-now text))))
 
 (defun voxmacs--say-later (text)
   "Queue TEXT for the command loop.  Text that is not a command is
 reported now instead, leaving `last-command' and any keyboard macro alone."
+  (voxmacs-commands--events)
   (if (voxmacs--parse text)
       (setq unread-command-events (append unread-command-events (list (list 'voxmacs-say text))))
     (voxmacs--execute-now text)))
@@ -152,8 +152,8 @@ reported now instead, leaving `last-command' and any keyboard macro alone."
     (setq voxmacs--queue (append texts voxmacs--queue))))
 
 (defvar voxmacs--spoken nil
-  "(COMMAND . TEXT): the last voice command run from the command loop, as
-its `voxmacs-say-' command and its words, which `repeat' says again.")
+  "(COMMAND . TEXT): the last voice command \"again\" and `repeat' would
+say again, as its `voxmacs-say-' command and its words.")
 
 (defun voxmacs-voice-command (event)
   "Run the voice command EVENT carries.  It counts as its `voxmacs-say-'
@@ -162,14 +162,7 @@ command, so `last-command' and `repeat' see that."
   (let* ((text (cadr event))
          (fn (let ((voxmacs-commands--queued 0)) (voxmacs--run text))))
     (when (and fn (eq this-command 'voxmacs-voice-command))
-      ;; The command loop leaves `last-repeatable-command' alone after a
-      ;; list event such as this one.
-      (setq this-command fn real-this-command fn last-repeatable-command fn
-            voxmacs--spoken (cons fn text)))))
-
-(define-key global-map [voxmacs-say] #'voxmacs-voice-command)
-(dolist (command '(voxmacs-voice-command voxmacs-commands--call voxmacs-commands--read))
-  (add-to-list 'mc--default-cmds-to-run-once command))
+      (setq this-command fn real-this-command fn))))
 
 (defun voxmacs--report (text result &optional fmt &rest args)
   (when fmt (message "voxmacs: %s" (apply #'format fmt args)))
@@ -225,8 +218,13 @@ the command."
                    (voxmacs--say-interactively registry name arg needs-words))
       doc)
     (put fn 'voxmacs-name name)
-    (add-to-list 'mc--default-cmds-to-run-once fn)
+    (put fn 'function-documentation `(voxmacs--say-doc ,doc ,name))
+    (voxmacs-compat-run-once (list fn) voxmacs-commands--events-mode)
     fn))
+
+(defun voxmacs--say-doc (doc name)
+  "DOC, then how to say NAME, as `voxmacs-spoken-forms' has it now."
+  (concat doc "\n\nSay: " (string-join (or (voxmacs-grammar-sayings name) (list name)) "\n     ")))
 
 (defun voxmacs--say-interactively (registry name arg needs-words)
   "Run NAME from REGISTRY as a command: under `repeat', the words last
@@ -348,8 +346,9 @@ when TEXT is not a command."
                            (unless (eq voxmacs-state 'asleep) "not a command: %S") text)
         (voxmacs--run-parsed text cmd props)
         (unless (and (plist-member props :history) (not (plist-get props :history)))
-          (setq voxmacs--last-command text)
-          (when voxmacs--macro-recording (push text voxmacs--macro-recording)))
+          ;; Also from a prompt, where no command loop would set it.
+          (setq last-repeatable-command (plist-get props :command)
+                voxmacs--spoken (cons (plist-get props :command) text)))
         (plist-get props :command)))))
 
 (defun voxmacs--run-parsed (text cmd props)

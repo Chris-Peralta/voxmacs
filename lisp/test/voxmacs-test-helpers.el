@@ -37,16 +37,30 @@ HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
           (cons (marker-position (car region)) (marker-position (cdr region))))))
 
 (defun voxmacs-test-end ()
-  "End `voxmacs-test--command-loop'."
-  (interactive))
+  "End `voxmacs-test--command-loop', leaving what C-x z repeats alone."
+  (interactive)
+  (setq real-this-command last-repeatable-command))
+
+(defvar voxmacs-test--repeatable nil)
+
+(defun voxmacs-test-restore ()
+  "Give a keyboard macro, which starts without it, what C-x z repeats."
+  (interactive)
+  (setq real-this-command voxmacs-test--repeatable))
+
+(define-key global-map [voxmacs-test-restore] #'voxmacs-test-restore)
+(add-to-list 'mc--default-cmds-to-run-once 'voxmacs-test-restore)
 
 (define-key global-map [voxmacs-test-end] #'voxmacs-test-end)
 (add-to-list 'mc--default-cmds-to-run-once 'voxmacs-test-end)
+(voxmacs-commands--events-mode 1)
 
 (defun voxmacs-test--command-loop (&rest during-prompt)
   "Let the command loop handle queued events, saying DURING-PROMPT in any prompt."
   (let ((say (lambda () (apply #'voxmacs-test-from-timer during-prompt))))
     (add-hook 'minibuffer-setup-hook say 90)
+    (setq voxmacs-test--repeatable last-repeatable-command)
+    (push 'voxmacs-test-restore unread-command-events)
     (unwind-protect (condition-case nil (execute-kbd-macro [voxmacs-test-end]) (quit nil))
       (remove-hook 'minibuffer-setup-hook say))))
 

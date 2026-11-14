@@ -1,5 +1,6 @@
 ;;; voxmacs-extras-test.el --- Formatters, abbreviations, macros, marks, literals -*- lexical-binding: t -*-
 
+(require 'kmacro)
 (require 'voxmacs-test-helpers)
 
 (ert-deftest voxmacs-talon-formatters ()
@@ -22,33 +23,46 @@
             (should (equal (buffer-string) "x argthxargv\n")))
         (customize-set-variable 'voxmacs-abbreviations saved)))))
 
-(ert-deftest voxmacs-voice-macros-press-keys-in-order ()
-  (voxmacs-test-at "x\n" "\n"
-    (let ((voxmacs--macro '("press air" "press bomb")))
-      (voxmacs-test-from-timer "macro play")
-      (should (equal (buffer-string) "xab\n"))
-      (voxmacs-run-command "macro play")
-      (voxmacs-test--command-loop)
-      (should (equal (buffer-string) "xabab\n")))))
+(defun voxmacs-test-exit ()
+  (interactive)
+  (exit-recursive-edit))
 
-(ert-deftest voxmacs-voice-macros ()
+(define-key global-map [voxmacs-test-exit] #'voxmacs-test-exit)
+
+(defun voxmacs-test--live (&rest events)
+  "Read EVENTS in a command loop of its own, which, unlike a keyboard
+macro's, can record a keyboard macro.  A string is a phrase."
+  (setq unread-command-events
+        (append (mapcar (lambda (e) (if (stringp e) (list 'voxmacs-say e) e)) events) '(voxmacs-test-exit)))
+  (recursive-edit))
+
+(ert-deftest voxmacs-macros-record-keys-and-phrases ()
   (voxmacs-test-at "x\n" "\n"
-    (let ((voxmacs--macros nil) (voxmacs--macro nil) (voxmacs--macro-recording nil)
+    (let ((last-kbd-macro nil) (kmacro-ring nil))
+      (voxmacs-test--live "macro record" "number five" ?y "macro stop")
+      (should (equal (buffer-string) "x5y\n"))
+      (voxmacs-test--live "macro play")
+      (should (equal (buffer-string) "x5y5y\n"))
+      (execute-kbd-macro (kbd "C-x e"))
+      (should (equal (buffer-string) "x5y5y5y\n")))))
+
+(ert-deftest voxmacs-macros-save-and-load ()
+  (voxmacs-test-at "x\n" "\n"
+    (let ((voxmacs--macros nil) (last-kbd-macro nil) (kmacro-ring nil)
           (voxmacs-macros-file (make-temp-file "voxmacs-macros")))
       (unwind-protect
           (progn
-            (voxmacs-test-from-timer "macro record" "number five" "spell air" "macro stop")
-            (should (equal (buffer-string) "x5a\n"))
-            (voxmacs-test-from-timer "macro play")
-            (should (equal (buffer-string) "x5a5a\n"))
-            (voxmacs-test-from-timer "macro save as twice over" "number one" "macro play twice over")
-            (should (equal (buffer-string) "x5a5a15a\n"))
+            (voxmacs-test--live "macro record" "number five" "macro stop"
+                                "macro save as twice over" "number one" "macro play twice over")
+            (should (equal (buffer-string) "x515\n"))
             (should-not (voxmacs-grammar-parse "macro play other" 'awake))
+            (with-temp-file voxmacs-macros-file
+              (prin1 (cons '("older" "spell air") voxmacs--macros) (current-buffer)))
             (setq voxmacs--macros nil)
             (voxmacs-grammar-set-runtime-slot "macro" nil)
             (voxmacs-load-macros)
-            (voxmacs-test-from-timer "macro play twice over")
-            (should (equal (buffer-string) "x5a5a15a5a\n")))
+            (voxmacs-test--live "macro play twice over" "macro play older")
+            (should (equal (buffer-string) "x5155a\n")))
         (delete-file voxmacs-macros-file)
         (voxmacs-grammar-set-runtime-slot "macro" nil)))))
 

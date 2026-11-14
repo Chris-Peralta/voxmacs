@@ -70,7 +70,7 @@ any new commands have been chosen to limit mishearings and performance.
 | repeat | a bare ordinal repeats ("third" runs it twice more) | ordinals are only Cursorless's scopes |
 | trot, proud, leap | take one word | take any words |
 | abbreviations | a long list | a short one; add yours in `voxmacs-abbreviations` |
-| macros | also macro copy and macro list | record, stop, play and save as |
+| macros | also macro copy and macro list; voice commands only | record, stop, play and save as; Emacs keyboard macros, so they mix keys and voice and C-x e plays them |
 | not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike", "follow split", "inspect", "visualize" | |
 | modifier chains | any length | up to three modifiers |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
@@ -108,6 +108,8 @@ any new commands have been chosen to limit mishearings and performance.
 | run save buffer | `M-x save-buffer` |
 | C-x z | says the last voice command again; `M-x voxmacs-say-chuck` chucks the selection |
 | C-u, then a command | gives the Emacs command a custom action or command calls its prefix argument |
+| prefix three | C-u 3 for the next command, typed or spoken; "prefix" alone is C-u |
+| again | repeats the last command, typed or spoken |
 | go ahead | RET in a prompt |
 | cancel | C-g |
 | take left paint | the target and the text before it, up to a space |

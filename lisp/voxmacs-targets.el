@@ -13,6 +13,7 @@
 (require 'cl-lib)
 (require 'cursorfree-core)
 (require 'multiple-cursors)
+(require 'voxmacs-compat)
 (require 'voxmacs-grammar)
 (require 'voxmacs-hats)
 (require 'voxmacs-scopes)
@@ -238,11 +239,7 @@ BARE, else point."
                   (or (unless bare (bounds-of-thing-at-point 'symbol)) (cons pt pt)))))))
     (sort (cons (funcall at (point) (mark t) (use-region-p))
                 (when (bound-and-true-p multiple-cursors-mode)
-                  (mapcar (lambda (c)
-                            (funcall at (marker-position (overlay-get c 'point))
-                                     (marker-position (overlay-get c 'mark))
-                                     (overlay-get c 'mark-active)))
-                          (mc/all-fake-cursors))))
+                  (mapcar (lambda (c) (apply at c)) (voxmacs-compat-fake-cursors))))
           #'car-less-than-car)))
 
 (defun voxmacs--region (target)
@@ -252,7 +249,7 @@ BARE, else point."
 (defun voxmacs--here ()
   "Targets at each cursor, for bringing text to."
   (let ((this (cursorfree-this)))
-    (if (cursorfree--parallel-p this) (cursorfree--parallel-targets this) (list this))))
+    (or (voxmacs-compat-parallel-targets this) (list this))))
 
 (defun voxmacs--joined (targets)
   "Text of TARGETS, separated as the first one separates its neighbors."
@@ -261,7 +258,7 @@ BARE, else point."
 
 (defun voxmacs--parallel (targets)
   "One cursorfree target for TARGETS, parallel when there are several."
-  (if (cdr targets) (make-cursorfree--parallel :targets targets) (car targets)))
+  (if (cdr targets) (voxmacs-compat-parallel targets) (car targets)))
 
 (provide 'voxmacs-targets)
 ;;; voxmacs-targets.el ends here

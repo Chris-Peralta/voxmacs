@@ -12,12 +12,14 @@
 (require 'cl-lib)
 (require 'cursorfree-core)
 (require 'multiple-cursors)
+(require 'voxmacs-compat)
 (require 'voxmacs-actions)
 (require 'voxmacs-commands)
 (require 'voxmacs-dictate)
 (require 'voxmacs-scopes)
 
 (declare-function eglot-code-action-extract "eglot")
+(declare-function eglot-managed-p "eglot")
 (declare-function eglot-code-action-quickfix "eglot")
 (declare-function eglot-find-typeDefinition "eglot")
 (declare-function eglot-rename "eglot")
@@ -356,9 +358,7 @@ before."
                    (when (and (region-active-p) (< (region-beginning) (cdr r)) (> (region-end) (car r)))
                      (deactivate-mark))
                    (when (bound-and-true-p multiple-cursors-mode)
-                     (dolist (c (mc/all-fake-cursors))
-                       (when (<= (car r) (overlay-get c 'point) (cdr r))
-                         (mc/remove-fake-cursor c)))
+                     (voxmacs-compat-remove-fake-cursors (car r) (cdr r))
                      (when (= (mc/num-cursors) 1) (multiple-cursors-mode 0))))))
 
 (defun voxmacs--wrap (r delimiters &optional repack)
@@ -653,10 +653,16 @@ or else the definition of the symbol."
 
 ;;;; Language server
 
-(defun voxmacs--eglot-check (targets)
-  (unless (seq-every-p (lambda (tg) (with-current-buffer (cursorfree-buffer tg) (bound-and-true-p eglot--managed-mode)))
-                       targets)
-    "needs a language server (eglot)"))
+(defun voxmacs--eglot-check (command)
+  "A check refusing COMMAND where eglot manages no buffer of the targets,
+unless another command is remapped in its place there, as lsp-mode's."
+  (lambda (targets)
+    (unless (seq-every-p (lambda (tg)
+                           (with-current-buffer (cursorfree-buffer tg)
+                             (or (and (fboundp 'eglot-managed-p) (eglot-managed-p))
+                                 (command-remapping command))))
+                         targets)
+      "needs a language server (eglot)")))
 
 (defun voxmacs-hover ()
   "Show the documentation of the symbol at point in its own buffer."
@@ -665,16 +671,16 @@ or else the definition of the symbol."
   (eldoc-doc-buffer t))
 
 (defconst voxmacs--command-actions
-  '(("follow" voxmacs-follow :stay t
+  `(("follow" voxmacs-follow :stay t
      :cursorless (nil "opens the link" "also buttons, Org links and file names, and otherwise goes to the definition"))
     ("define" xref-find-definitions :stay t)
     ("reference" xref-find-references :stay t)
     ("hover" voxmacs-hover :stay t :cursorless (nil "a popup" "eldoc's documentation buffer"))
-    ("type deaf" eglot-find-typeDefinition :stay t :check voxmacs--eglot-check
+    ("type deaf" eglot-find-typeDefinition :stay t :check ,(voxmacs--eglot-check 'eglot-find-typeDefinition)
      :cursorless ("type deaf, relabel, quick fix, extract" "the editor's language server" "need eglot"))
-    ("relabel" eglot-rename :check voxmacs--eglot-check)
-    ("quick fix" eglot-code-action-quickfix :check voxmacs--eglot-check)
-    ("extract" eglot-code-action-extract :check voxmacs--eglot-check))
+    ("relabel" eglot-rename :check ,(voxmacs--eglot-check 'eglot-rename))
+    ("quick fix" eglot-code-action-quickfix :check ,(voxmacs--eglot-check 'eglot-code-action-quickfix))
+    ("extract" eglot-code-action-extract :check ,(voxmacs--eglot-check 'eglot-code-action-extract)))
   "The actions that call an Emacs command at the targets, as entries of
 `voxmacs-custom-actions'.")
 

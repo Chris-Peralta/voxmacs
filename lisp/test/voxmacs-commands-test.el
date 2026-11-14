@@ -169,6 +169,22 @@
       (customize-set-variable 'voxmacs-custom-commands nil)
       (customize-set-variable 'voxmacs-custom-actions nil))))
 
+(ert-deftest voxmacs-prefix-gives-the-next-command-its-argument ()
+  (voxmacs-test-with-buffer "" nil
+    (define-key global-map [voxmacs-test-prefix] #'voxmacs-test-prefix)
+    (execute-kbd-macro (vector '(voxmacs-say "prefix") 'voxmacs-test-prefix '(voxmacs-say "prefix three")
+                               'voxmacs-test-prefix 'voxmacs-test-prefix 'voxmacs-test-end))
+    (should (equal (buffer-string) "(4)3nil"))))
+
+(ert-deftest voxmacs-again-repeats-a-typed-command ()
+  (voxmacs-test-with-buffer "" nil
+    (define-key global-map [voxmacs-test-prefix] #'voxmacs-test-prefix)
+    (execute-kbd-macro (vector ?\C-u 'voxmacs-test-prefix '(voxmacs-say "again") '(voxmacs-say "twice")
+                               'voxmacs-test-end))
+    (should (equal (buffer-string) "(4)(4)(4)"))
+    (voxmacs-test-from-timer "spell air" "again")
+    (should (equal (buffer-string) "(4)(4)(4)aa"))))
+
 (ert-deftest voxmacs-say-commands-run-from-m-x ()
   (voxmacs-test-with-buffer "one two" nil
     (transient-mark-mode 1)

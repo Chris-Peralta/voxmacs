@@ -11,6 +11,7 @@
 
 ;;; Code:
 
+(require 'voxmacs-compat)
 (require 'voxmacs-process)
 
 (defcustom voxmacs-record-directory (locate-user-emacs-file "voxmacs-recordings/")
@@ -33,15 +34,15 @@
   "Hats in the current buffer as (STYLE CHAR [LINE COLUMN]) lists, STYLE
 being the color, then the shape unless plain."
   (mapcar (lambda (hat)
-            (let ((pos (marker-position (hatty--hat-marker hat))))
-              (list (if (eq (hatty--hat-shape hat) 'default) (symbol-name (hatty--hat-color hat))
-                      (format "%s %s" (hatty--hat-color hat)
-                              (or (car (rassq (hatty--hat-shape hat) voxmacs-hats--spoken-shapes))
-                                  (hatty--hat-shape hat))))
-                    (string (hatty--hat-character hat))
+            (let ((pos (marker-position (voxmacs-compat-hat-marker hat))))
+              (list (if (eq (voxmacs-compat-hat-shape hat) 'default) (symbol-name (voxmacs-compat-hat-color hat))
+                      (format "%s %s" (voxmacs-compat-hat-color hat)
+                              (or (car (rassq (voxmacs-compat-hat-shape hat) voxmacs-hats--spoken-shapes))
+                                  (voxmacs-compat-hat-shape hat))))
+                    (string (voxmacs-compat-hat-character hat))
                     (save-excursion (goto-char pos) (vector (line-number-at-pos) (current-column))))))
-          (seq-filter (lambda (h) (eq (marker-buffer (hatty--hat-marker h)) (current-buffer)))
-                      hatty--hats)))
+          (seq-filter (lambda (h) (eq (marker-buffer (voxmacs-compat-hat-marker h)) (current-buffer)))
+                      (voxmacs-compat-hats))))
 
 (defun voxmacs--write (dir name content)
   (with-temp-file (expand-file-name name dir) (insert content)))

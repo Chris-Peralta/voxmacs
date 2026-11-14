@@ -69,6 +69,21 @@ around the inserted text."
         (when (voxmacs-dictate--joins-p (char-after) nil)
           (save-excursion (insert " ")))))))
 
+;;;; Saved data
+
+(defun voxmacs-read-saved (file)
+  "The Lisp value saved in FILE, or nil when it is missing or empty."
+  (when (file-readable-p file)
+    (with-temp-buffer
+      (insert-file-contents file)
+      (unless (zerop (buffer-size)) (read (current-buffer))))))
+
+(defun voxmacs-write-saved (file value)
+  "Save VALUE in FILE, readable by `voxmacs-read-saved'."
+  (with-temp-file file
+    (let ((print-length nil) (print-level nil))
+      (prin1 value (current-buffer)))))
+
 ;;;; Prose
 
 (defcustom voxmacs-replacements-file (locate-user-emacs-file "voxmacs-replacements.eld")
@@ -81,11 +96,7 @@ around the inserted text."
 
 (defun voxmacs-dictate-replacements ()
   (when (eq voxmacs-dictate--replacements 'unread)
-    (setq voxmacs-dictate--replacements
-          (when (file-readable-p voxmacs-replacements-file)
-            (with-temp-buffer
-              (insert-file-contents voxmacs-replacements-file)
-              (unless (zerop (buffer-size)) (read (current-buffer)))))))
+    (setq voxmacs-dictate--replacements (voxmacs-read-saved voxmacs-replacements-file)))
   voxmacs-dictate--replacements)
 
 (defun voxmacs-dictate-add-replacement (spoken written)
@@ -93,9 +104,7 @@ around the inserted text."
   (let ((all (voxmacs-dictate-replacements)))
     (setf (alist-get (voxmacs-grammar-normalize spoken) all nil nil #'equal) written)
     (setq voxmacs-dictate--replacements all)
-    (with-temp-file voxmacs-replacements-file
-      (let ((print-length nil) (print-level nil))
-        (prin1 all (current-buffer))))))
+    (voxmacs-write-saved voxmacs-replacements-file all)))
 
 (defun voxmacs-dictate--replace (text)
   "TEXT, spoken words, with the replacements applied, longest first."

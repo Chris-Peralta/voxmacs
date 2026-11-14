@@ -11,6 +11,7 @@
 ;;; Code:
 
 (require 'hatty)
+(require 'voxmacs-compat)
 (require 'voxmacs-grammar)
 
 (defgroup voxmacs nil "Voice editing." :group 'editing)
@@ -141,12 +142,12 @@ there is none."
 
 (defun voxmacs-hats--special (color shape)
   "Token region of the COLOR hat of SHAPE on a character without a spoken word."
-  (when-let* ((hat (seq-find (lambda (hat) (and (eq (hatty--hat-color hat) color)
-                                                (eq (hatty--hat-shape hat) shape)
-                                                (voxmacs-hats--matches-p (hatty--hat-character hat) nil)))
-                             (mapcan (lambda (buffer) (copy-sequence (buffer-local-value 'hatty--hats buffer)))
+  (when-let* ((hat (seq-find (lambda (hat) (and (eq (voxmacs-compat-hat-color hat) color)
+                                                (eq (voxmacs-compat-hat-shape hat) shape)
+                                                (voxmacs-hats--matches-p (voxmacs-compat-hat-character hat) nil)))
+                             (mapcan #'voxmacs-compat-hats
                                      (delete-dups (mapcar #'window-buffer (window-list-1 nil nil 'visible)))))))
-    (hatty--hat-token-region hat)))
+    (voxmacs-compat-hat-token-region hat)))
 
 (provide 'voxmacs-hats)
 ;;; voxmacs-hats.el ends here

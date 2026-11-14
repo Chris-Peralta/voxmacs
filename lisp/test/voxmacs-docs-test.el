@@ -33,25 +33,26 @@
                          (append (voxmacs-test--shipped voxmacs--actions) (voxmacs-test--shipped voxmacs--commands)))
              ""))
 
-(defun voxmacs-test--summary (props)
-  "The first sentence of the documentation of the command in PROPS."
-  (let ((doc (string-replace "\n" " " (car (split-string (documentation (plist-get props :command) t) "\n\n")))))
-    (voxmacs-test--md (if (string-match "\\`.*?\\.\\( \\|\\'\\)" doc) (string-trim (match-string 0 doc)) doc))))
-
 (defun voxmacs-test--cheat-sheet ()
   (let ((table (lambda (registry)
-                 (concat "| Say | Does |\n|---|---|\n"
-                         (mapconcat (pcase-lambda (`(,name . ,props))
-                                      (format "| %s | %s |\n" name (voxmacs-test--summary props)))
-                                    (voxmacs-test--shipped registry) "")))))
+                 (let ((shipped (mapcar #'car (voxmacs-test--shipped (symbol-value registry)))))
+                   (concat "| Say | Does |\n|---|---|\n"
+                           (mapconcat (pcase-lambda (`(,name ,sayings ,command))
+                                        (when (member name shipped)
+                                          (format "| %s | %s |\n" (mapconcat (lambda (s) (format "`%s`" s)) sayings ", ")
+                                                  (voxmacs-test--md (voxmacs-help-summary command)))))
+                                      (voxmacs-help-entries registry) ""))))))
     (concat "# Actions and commands\n\n"
-            "Generated from the definitions by tools/docs.sh. Each is also an\n"
-            "Emacs command, `voxmacs-say-` and its words with hyphens: M-x runs\n"
-            "an action on the selection or the cursor.\n\n"
-            "## Actions\n\nSay the action, then a target: \"chuck air\".\n\n"
-            (funcall table voxmacs--actions)
+            "Generated from the definitions by tools/docs.sh; `M-x voxmacs-help`\n"
+            "lists the same with your spoken forms and custom rows. Words in\n"
+            "`<angle brackets>` name a list or a rule, such as `<target>` for a hat\n"
+            "or \"this\" and `<small>` for a number; [brackets] are optional. Each is\n"
+            "also an Emacs command, `voxmacs-say-` and its words with hyphens: M-x\n"
+            "runs an action on the selection or the cursor.\n\n"
+            "## Actions\n\n"
+            (funcall table 'voxmacs--actions)
             "\n## Commands\n\n"
-            (funcall table voxmacs--commands))))
+            (funcall table 'voxmacs--commands))))
 
 (defun voxmacs-test--file (name)
   (with-temp-buffer
@@ -74,5 +75,17 @@
   (let ((differences (voxmacs-test--file "voxmacs-differences.md")))
     (should (equal differences (voxmacs-test--with-rows differences))))
   (should (equal (voxmacs-test--file "commands.md") (voxmacs-test--cheat-sheet))))
+
+(ert-deftest voxmacs-help-lists-what-to-say-as-renamed ()
+  (let ((voxmacs-spoken-forms '(("chuck" . "remove"))))
+    (unwind-protect
+        (progn
+          (customize-set-variable 'voxmacs-custom-commands '(("git stage" vc-next-action)))
+          (save-window-excursion (voxmacs-help))
+          (with-current-buffer "*voxmacs help*"
+            (should (string-search "remove <target>" (buffer-string)))
+            (should-not (string-search "chuck <target>" (buffer-string)))
+            (should (string-search "git stage\n      voxmacs-say-git-stage  Call `vc-next-action'." (buffer-string)))))
+      (customize-set-variable 'voxmacs-custom-commands nil))))
 
 (provide 'voxmacs-docs-test)
