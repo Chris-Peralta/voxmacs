@@ -99,6 +99,7 @@ any new commands have been chosen to limit mishearings and performance.
 | copy to vocab | teaches the recognizer the word | types the word when you say it, as a replacement, since the dictation model can't learn words |
 | split grow, split shrink | (Talon) | five lines or columns, or as many as you say |
 | scroll up, scroll down | (Talon) scroll by the mouse wheel | half a window, or as many lines as you say; "page up" and "page down" are keys |
+| describe function, describe variable, manual | (Talon) types the name at the prompt | show it at once when the name is exact |
 <!-- End of generated rows. -->
 
 ## Only in voxmacs
@@ -106,6 +107,7 @@ any new commands have been chosen to limit mishearings and performance.
 | Say | Does |
 |---|---|
 | run save buffer | `M-x save-buffer` |
+| merge keep upper | `smerge-keep-upper` while `smerge-mode` is on; "outline" and "xref" say the commands of `outline-minor-mode` and xref buffers the same way |
 | C-x z | says the last voice command again; `M-x voxmacs-say-chuck` chucks the selection |
 | C-u, then a command | gives the Emacs command a custom action or command calls its prefix argument |
 | prefix three | C-u 3 for the next command, typed or spoken; "prefix" alone is C-u |
@@ -120,6 +122,7 @@ any new commands have been chosen to limit mishearings and performance.
 | take inside car dollar | the inside of the $...$ around the cursor; "outside" with the dollars |
 | bring car dot after air | brings a character; "number five" brings a number |
 | bring clip after air | pastes the last kill; "bring air to clip" copies, "primary" is the X selection |
+| bring air to register cap | copies to Emacs register c; "bring register cap after air" inserts it. Registers hold text only here, not positions |
 | take this past mark | the Emacs mark; "yank" is the nearest copy of the last yanked text, "match" of the last search, "problem" the Flymake diagnostic on the cursor's line |
 | bring this split two | brings the selection in window two; "split two" alone is the same, and "visible split two" or "line split two" work like other marks. Windows are numbered by winum when it's on, otherwise from the top left |
 
@@ -127,7 +130,8 @@ any new commands have been chosen to limit mishearings and performance.
 from every interactive command Emacs has loaded, so nothing is listed by
 hand. Names with digits or punctuation can't be said. For parts that are
 said differently from how they're spelled, set
-`voxmacs-command-spellings`, for example `(("goto" . "go to"))`.
+`voxmacs-command-spellings`; by default "goto" is said "go to", so
+`goto-line` is "run go to line".
 
 Words are renamed with `voxmacs-spoken-forms`, not Cursorless's spoken
 form files. It renames entries of the word lists (letters, actions,
@@ -135,7 +139,9 @@ commands, scopes...), not joining words such as "at". Renaming "split"
 renames it in "split right" and the other split commands too. Custom actions
 are `voxmacs-custom-actions`, not actions_custom.csv, and custom
 commands `voxmacs-custom-commands`, not .talon files; both call Emacs
-commands. [example-config.el](example-config.el) shows them beside the
+commands. `voxmacs-define-commands` takes `:when` with a mode, for
+commands heard only while it is on, and `voxmacs-define-family` makes a
+mode's keymap into commands, as "merge" does for smerge. [example-config.el](example-config.el) shows them beside the
 hat settings.
 
 Code scopes come from one table of tree-sitter node types for every

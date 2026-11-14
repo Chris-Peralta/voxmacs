@@ -3,222 +3,222 @@
  "commands": [
   {
    "id": 1,
-   "text": "run reposition window",
+   "text": "run package reinstall",
    "vocabulary": "awake"
   },
   {
    "id": 2,
-   "text": "run redraw display",
+   "text": "run org store agenda views",
    "vocabulary": "awake"
   },
   {
    "id": 3,
-   "text": "run global whitespace mode",
+   "text": "run format decode buffer",
    "vocabulary": "awake"
   },
   {
    "id": 4,
-   "text": "run epa sign region",
+   "text": "run epa insert keys",
    "vocabulary": "awake"
   },
   {
    "id": 5,
-   "text": "run standard display cyrillic translit",
+   "text": "run rectangle right char",
    "vocabulary": "awake"
   },
   {
    "id": 6,
-   "text": "run ediff toggle use toolbar",
+   "text": "run ediff merge revisions with ancestor",
    "vocabulary": "awake"
   },
   {
    "id": 7,
-   "text": "run image increase size",
+   "text": "run gnus outlook deuglify article",
    "vocabulary": "awake"
   },
   {
    "id": 8,
-   "text": "run package upgrade all",
+   "text": "run message mail other window",
    "vocabulary": "awake"
   },
   {
    "id": 9,
-   "text": "run file cache minibuffer complete",
+   "text": "run eww search words",
    "vocabulary": "awake"
   },
   {
    "id": 10,
-   "text": "run frameset to register",
+   "text": "run which key show major mode",
    "vocabulary": "awake"
   },
   {
    "id": 11,
-   "text": "run delete trailing whitespace",
+   "text": "run delete other windows",
    "vocabulary": "awake"
   },
   {
    "id": 12,
-   "text": "run menu bar showhide fringe menu customize left",
+   "text": "run windmove swap states default keybindings",
    "vocabulary": "awake"
   },
   {
    "id": 13,
-   "text": "run edirs merge",
+   "text": "run ediff toggle multiframe",
    "vocabulary": "awake"
   },
   {
    "id": 14,
-   "text": "run tab group",
+   "text": "run rmail summary by topic",
    "vocabulary": "awake"
   },
   {
    "id": 15,
-   "text": "run tmm menubar mouse",
+   "text": "run set selection coding system",
    "vocabulary": "awake"
   },
   {
    "id": 16,
-   "text": "run ido dired",
+   "text": "run gnus article verify x pgp sig",
    "vocabulary": "awake"
   },
   {
    "id": 17,
-   "text": "run shrink window horizontally",
+   "text": "run ps line lengths",
    "vocabulary": "awake"
   },
   {
    "id": 18,
-   "text": "run turn on gnus dired mode",
+   "text": "run shr zoom image",
    "vocabulary": "awake"
   },
   {
    "id": 19,
-   "text": "run shortdoc display group",
+   "text": "run project switch project",
    "vocabulary": "awake"
   },
   {
    "id": 20,
-   "text": "run backward word",
+   "text": "run backward up list",
    "vocabulary": "awake"
   },
   {
    "id": 21,
-   "text": "run compile defun",
+   "text": "run comment region",
    "vocabulary": "awake"
   },
   {
    "id": 22,
-   "text": "run special mode",
+   "text": "run window configuration to register",
    "vocabulary": "awake"
   },
   {
    "id": 23,
-   "text": "run nroff mode",
+   "text": "run make face bold italic",
    "vocabulary": "awake"
   },
   {
    "id": 24,
-   "text": "run windmove right",
+   "text": "run tags next file",
    "vocabulary": "awake"
   },
   {
    "id": 25,
-   "text": "run byte force recompile",
+   "text": "run buffer to register",
    "vocabulary": "awake"
   },
   {
    "id": 26,
-   "text": "run mark whole buffer",
+   "text": "run isearch backward regexp",
    "vocabulary": "awake"
   },
   {
    "id": 27,
-   "text": "run info display manual",
+   "text": "run gnus summary raise same subject",
    "vocabulary": "awake"
   },
   {
    "id": 28,
-   "text": "run eww list bookmarks",
+   "text": "run eudc query form",
    "vocabulary": "awake"
   },
   {
    "id": 29,
-   "text": "run rename buffer",
+   "text": "run package autoremove",
    "vocabulary": "awake"
   },
   {
    "id": 30,
-   "text": "run less css mode",
+   "text": "run ido find file read only",
    "vocabulary": "awake"
   },
   {
    "id": 31,
-   "text": "run make frame",
+   "text": "run info lookup file",
    "vocabulary": "awake"
   },
   {
    "id": 32,
-   "text": "run gnus random x face",
+   "text": "run glasses mode",
    "vocabulary": "awake"
   },
   {
    "id": 33,
-   "text": "run insert pair",
+   "text": "run gnus uu decode postscript and save",
    "vocabulary": "awake"
   },
   {
    "id": 34,
-   "text": "run package vc upgrade all",
+   "text": "run toggle save desktop globally",
    "vocabulary": "awake"
   },
   {
    "id": 35,
-   "text": "run vc create tag",
+   "text": "run sql interbase",
    "vocabulary": "awake"
   },
   {
    "id": 36,
-   "text": "run feedmail run the queue",
+   "text": "run eww buffer show previous",
    "vocabulary": "awake"
   },
   {
    "id": 37,
-   "text": "run studlify word",
+   "text": "run remember notes",
    "vocabulary": "awake"
   },
   {
    "id": 38,
-   "text": "run isearch reverse exit minibuffer",
+   "text": "run gpm mouse mode",
    "vocabulary": "awake"
   },
   {
    "id": 39,
-   "text": "run vc update",
+   "text": "run tab bar mouse context menu",
    "vocabulary": "awake"
   },
   {
    "id": 40,
-   "text": "run shell command on region",
+   "text": "run project search",
    "vocabulary": "awake"
   },
   {
    "id": 41,
-   "text": "run insert file",
+   "text": "run gnus uu decode binhex",
    "vocabulary": "awake"
   },
   {
    "id": 42,
-   "text": "run next error this buffer no select",
+   "text": "run mail other frame",
    "vocabulary": "awake"
   },
   {
    "id": 43,
-   "text": "run desktop clear",
+   "text": "run describe prefix bindings",
    "vocabulary": "awake"
   },
   {
    "id": 44,
-   "text": "run verilog mode",
+   "text": "run tab bar move tab to group",
    "vocabulary": "awake"
   },
   {
@@ -228,187 +228,187 @@
   },
   {
    "id": 46,
-   "text": "run gnus mailing list mode",
+   "text": "run fundamental mode",
    "vocabulary": "awake"
   },
   {
    "id": 47,
-   "text": "run revert buffer with coding system",
+   "text": "run package vc rebuild",
    "vocabulary": "awake"
   },
   {
    "id": 48,
-   "text": "run tab bar history back",
+   "text": "run reverse region",
    "vocabulary": "awake"
   },
   {
    "id": 49,
-   "text": "run elide head mode",
+   "text": "run electric indent local mode",
    "vocabulary": "awake"
   },
   {
    "id": 50,
-   "text": "run find file other window",
+   "text": "run expand jump to next slot",
    "vocabulary": "awake"
   },
   {
    "id": 51,
-   "text": "run browse url of dired file",
+   "text": "run y or n p insert y",
    "vocabulary": "awake"
   },
   {
    "id": 52,
-   "text": "run browse url default android browser",
+   "text": "run browse url button open",
    "vocabulary": "awake"
   },
   {
    "id": 53,
-   "text": "run mouse minor mode menu",
+   "text": "run last completion",
    "vocabulary": "awake"
   },
   {
    "id": 54,
-   "text": "run ispell",
+   "text": "run help go to next page",
    "vocabulary": "awake"
   },
   {
    "id": 55,
-   "text": "run ununderline region",
+   "text": "run sort paragraphs",
    "vocabulary": "awake"
   },
   {
    "id": 56,
-   "text": "run isearch describe bindings",
+   "text": "run gnus uu mark all",
    "vocabulary": "awake"
   },
   {
    "id": 57,
-   "text": "run package vc prepare patch",
+   "text": "run message news other frame",
    "vocabulary": "awake"
   },
   {
    "id": 58,
-   "text": "run keyboard quit",
+   "text": "run hs indentation mode",
    "vocabulary": "awake"
   },
   {
    "id": 59,
-   "text": "run handle switch frame",
+   "text": "run gnus article date english",
    "vocabulary": "awake"
   },
   {
    "id": 60,
-   "text": "run auto image file mode",
+   "text": "run auto fill mode",
    "vocabulary": "awake"
   },
   {
    "id": 61,
-   "text": "run pdb",
+   "text": "run metapost mode",
    "vocabulary": "awake"
   },
   {
    "id": 62,
-   "text": "run replace regexp",
+   "text": "run package install selected packages",
    "vocabulary": "awake"
   },
   {
    "id": 63,
-   "text": "run project other frame command",
+   "text": "run newsticker start ticker",
    "vocabulary": "awake"
   },
   {
    "id": 64,
-   "text": "run vc resolve conflicts",
+   "text": "run switch to buffer other tab",
    "vocabulary": "awake"
   },
   {
    "id": 65,
-   "text": "run org cycle global",
+   "text": "run menu bar bottom window divider",
    "vocabulary": "awake"
   },
   {
    "id": 66,
-   "text": "run testcover this defun",
+   "text": "run set comment column",
    "vocabulary": "awake"
   },
   {
    "id": 67,
-   "text": "run find function at point",
+   "text": "run facemenu remove all",
    "vocabulary": "awake"
   },
   {
    "id": 68,
-   "text": "run kill paragraph",
+   "text": "run html radio buttons",
    "vocabulary": "awake"
   },
   {
    "id": 69,
-   "text": "run minibuffer choose completion or exit",
+   "text": "run ispell minor mode",
    "vocabulary": "awake"
   },
   {
    "id": 70,
-   "text": "run chmod",
+   "text": "run checkdoc ispell message interactive",
    "vocabulary": "awake"
   },
   {
    "id": 71,
-   "text": "run dired at point",
+   "text": "run diff",
    "vocabulary": "awake"
   },
   {
    "id": 72,
-   "text": "run emoji list select",
+   "text": "run emacs version",
    "vocabulary": "awake"
   },
   {
    "id": 73,
-   "text": "run run lisp",
+   "text": "run pp macroexpand last sexp",
    "vocabulary": "awake"
   },
   {
    "id": 74,
-   "text": "run set fringe style",
+   "text": "run profiler find profile other frame",
    "vocabulary": "awake"
   },
   {
    "id": 75,
-   "text": "run makefile makepp mode",
+   "text": "run insert abbrevs",
    "vocabulary": "awake"
   },
   {
    "id": 76,
-   "text": "run mark beginning of buffer",
+   "text": "run insert register",
    "vocabulary": "awake"
   },
   {
    "id": 77,
-   "text": "run ebrowse tags search",
+   "text": "run ebrowse tags complete symbol",
    "vocabulary": "awake"
   },
   {
    "id": 78,
-   "text": "run kill backward up list",
+   "text": "run universal argument more",
    "vocabulary": "awake"
   },
   {
    "id": 79,
-   "text": "run kill line",
+   "text": "run html mode menu",
    "vocabulary": "awake"
   },
   {
    "id": 80,
-   "text": "run info goto emacs key command node",
+   "text": "run gnus summary reply with original",
    "vocabulary": "awake"
   },
   {
    "id": 81,
-   "text": "run previous buffer",
+   "text": "run mouse split window vertically",
    "vocabulary": "awake"
   },
   {
    "id": 82,
-   "text": "run c guess",
+   "text": "run bury buffer",
    "vocabulary": "awake"
   },
   {
@@ -418,82 +418,82 @@
   },
   {
    "id": 84,
-   "text": "run mml attach file",
+   "text": "run keyboard escape quit",
    "vocabulary": "awake"
   },
   {
    "id": 85,
-   "text": "run make symbolic link",
+   "text": "run info validate",
    "vocabulary": "awake"
   },
   {
    "id": 86,
-   "text": "run backward delete char",
+   "text": "run backward char",
    "vocabulary": "awake"
   },
   {
    "id": 87,
-   "text": "run ebrowse tags view definition other window",
+   "text": "run ebrowse tags find definition other frame",
    "vocabulary": "awake"
   },
   {
    "id": 88,
-   "text": "run mh folder mode",
+   "text": "run iso spanish",
    "vocabulary": "awake"
   },
   {
    "id": 89,
-   "text": "run pr toggle header frame",
+   "text": "run window layout flip topdown",
    "vocabulary": "awake"
   },
   {
    "id": 90,
-   "text": "run pr ps file up preview",
+   "text": "run mode line unbury buffer",
    "vocabulary": "awake"
   },
   {
    "id": 91,
-   "text": "run point to register",
+   "text": "run minibuffer completion help",
    "vocabulary": "awake"
   },
   {
    "id": 92,
-   "text": "run set justification left",
+   "text": "run yank from kill ring",
    "vocabulary": "awake"
   },
   {
    "id": 93,
-   "text": "run conf windows mode",
+   "text": "run conf desktop mode",
    "vocabulary": "awake"
   },
   {
    "id": 94,
-   "text": "run normal mode",
+   "text": "run make face",
    "vocabulary": "awake"
   },
   {
    "id": 95,
-   "text": "run which key setup minibuffer",
+   "text": "run tab switcher prev line",
    "vocabulary": "awake"
   },
   {
    "id": 96,
-   "text": "run dynamic setting handle config changed event",
+   "text": "run down list",
    "vocabulary": "awake"
   },
   {
    "id": 97,
-   "text": "run delete window",
+   "text": "run delete pair",
    "vocabulary": "awake"
   },
   {
    "id": 98,
-   "text": "run auto insert",
+   "text": "run auto image file mode",
    "vocabulary": "awake"
   },
   {
    "id": 99,
-   "text": "run whitespace newline mode",
+   "text": "run table justify",
    "vocabulary": "awake"
   },
   {
@@ -503,57 +503,57 @@
   },
   {
    "id": 101,
-   "text": "run vc pull and push",
+   "text": "run sunrise sunset",
    "vocabulary": "awake"
   },
   {
    "id": 102,
-   "text": "run ediff documentation",
+   "text": "run edebug defun",
    "vocabulary": "awake"
   },
   {
    "id": 103,
-   "text": "run newsticker show news",
+   "text": "run lower frame",
    "vocabulary": "awake"
   },
   {
    "id": 104,
-   "text": "run cfengine auto mode",
+   "text": "run canonically space region",
    "vocabulary": "awake"
   },
   {
    "id": 105,
-   "text": "run vc log remote unintegrated",
+   "text": "run strokes compose complex stroke",
    "vocabulary": "awake"
   },
   {
    "id": 106,
-   "text": "run gnus other frame",
+   "text": "run gdb enable debug",
    "vocabulary": "awake"
   },
   {
    "id": 107,
-   "text": "run nslookup host",
+   "text": "run make face unbold",
    "vocabulary": "awake"
   },
   {
    "id": 108,
-   "text": "run superword mode",
+   "text": "run rename file",
    "vocabulary": "awake"
   },
   {
    "id": 109,
-   "text": "run mh smail",
+   "text": "run ispell change dictionary",
    "vocabulary": "awake"
   },
   {
    "id": 110,
-   "text": "run isearch yank pop",
+   "text": "run hatty reallocate",
    "vocabulary": "awake"
   },
   {
    "id": 111,
-   "text": "run unfill paragraph",
+   "text": "run snake",
    "vocabulary": "awake"
   },
   {
@@ -563,17 +563,17 @@
   },
   {
    "id": 113,
-   "text": "run duplicate dwim",
+   "text": "run doctex mode",
    "vocabulary": "awake"
   },
   {
    "id": 114,
-   "text": "run ebnf print region",
+   "text": "run woman dired find file",
    "vocabulary": "awake"
   },
   {
    "id": 115,
-   "text": "run table forward cell",
+   "text": "run scan buf previous region",
    "vocabulary": "awake"
   },
   {
@@ -583,12 +583,12 @@
   },
   {
    "id": 117,
-   "text": "run view exit and edit",
+   "text": "run tab close",
    "vocabulary": "awake"
   },
   {
    "id": 118,
-   "text": "run dictionary mouse popup matching words",
+   "text": "run diary icalendar export region",
    "vocabulary": "awake"
   },
   {
@@ -598,7 +598,7 @@
   },
   {
    "id": 120,
-   "text": "run minibuffer choose completion",
+   "text": "run ispell message",
    "vocabulary": "awake"
   }
  ]

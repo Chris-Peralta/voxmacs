@@ -365,6 +365,7 @@ spoken, and a numbered window (\"this split two\") adds :window."
                  ((funcall get "car")
                   (list :literal (string (voxmacs-grammar-letter-char (cdar (funcall get "grapheme"))))))
                  ((funcall get "numb") (list :literal (voxmacs-grammar--digits (assoc "number" bindings))))
+                 ((funcall get "register") (list :mark "register" :letter (funcall get "letter")))
                  ((funcall get "grapheme")
                   (append (list :color (or (funcall get "color") "default") :letter (cdar (funcall get "grapheme")))
                           (when-let* ((shape (funcall get "shape"))) (list :shape shape))))

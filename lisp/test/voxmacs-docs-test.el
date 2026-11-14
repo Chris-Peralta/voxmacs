@@ -12,9 +12,10 @@
 (defconst voxmacs-test--generated-end "<!-- End of generated rows. -->")
 
 (defun voxmacs-test--shipped (registry)
-  "REGISTRY's entries in definition order, without those a user's table added."
+  "REGISTRY's entries in definition order, without those defined at runtime."
   (let ((custom (append (alist-get 'custom-actions voxmacs--tables)
-                        (alist-get 'custom-commands voxmacs--tables))))
+                        (mapcan (lambda (c) (copy-sequence (alist-get (car c) voxmacs--tables)))
+                                voxmacs--command-conditions))))
     (seq-remove (lambda (e) (member (car e) custom)) (reverse registry))))
 
 (defun voxmacs-test--md (text)

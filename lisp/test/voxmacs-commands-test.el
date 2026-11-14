@@ -214,6 +214,52 @@
     (execute-kbd-macro (vconcat (vector '(voxmacs-say "spell air bomb")) (kbd "C-x z") (vector 'voxmacs-test-end)))
     (should (equal (buffer-string) "ababab"))))
 
+(ert-deftest voxmacs-term-and-transpose-move-and-swap-balanced-expressions ()
+  (voxmacs-test-with-buffer "(a) (b) (c)" nil
+    (goto-char (point-min))
+    (voxmacs-test-from-timer "term right two")
+    (should (= (point) 8))
+    (voxmacs-test-from-timer "transpose term")
+    (should (equal (buffer-string) "(a) (c) (b)"))))
+
+(ert-deftest voxmacs-go-back-returns-to-the-mark ()
+  (voxmacs-test-with-buffer "one two three" nil
+    (goto-char 5)
+    (voxmacs-test-from-timer "mark")
+    (goto-char (point-max))
+    (voxmacs-test-from-timer "go back")
+    (should (= (point) 5))))
+
+(ert-deftest voxmacs-describe-function-shows-an-exact-name-at-once ()
+  (voxmacs-test-with-buffer "" nil
+    (voxmacs-test-from-timer "describe function save buffer")
+    (should (string-match-p "save-buffer" (with-current-buffer (help-buffer) (buffer-string))))))
+
+(define-minor-mode voxmacs-test-staging-mode "For tests.")
+
+(ert-deftest voxmacs-commands-for-a-mode-are-heard-only-while-it-is-on ()
+  (voxmacs-test-with-buffer "" nil
+    (unwind-protect
+        (progn
+          (voxmacs-define-commands 'voxmacs-test '(("git stage" voxmacs-test-shout)) :when 'voxmacs-test-staging-mode)
+          (voxmacs-test-from-timer "git stage")
+          (should (equal (buffer-string) ""))
+          (voxmacs-test-staging-mode 1)
+          (voxmacs-test-from-timer "git stage")
+          (should (equal (buffer-string) "shout"))
+          (voxmacs-test-staging-mode -1)
+          (voxmacs-test-from-timer "git stage")
+          (should (equal (buffer-string) "shout")))
+      (voxmacs-define-commands 'voxmacs-test nil))))
+
+(ert-deftest voxmacs-family-says-the-commands-of-a-modes-keymap ()
+  (voxmacs-test-with-buffer "<<<<<<< mine\nours\n=======\ntheirs\n>>>>>>> other\nafter\n" nil
+    (should-not (voxmacs-grammar-parse "merge keep lower" 'awake))
+    (smerge-mode 1)
+    (goto-char (point-min))
+    (voxmacs-test-from-timer "merge keep lower")
+    (should (equal (buffer-string) "theirs\nafter\n"))))
+
 (ert-deftest voxmacs-custom-command-may-not-take-a-word-in-use ()
   (should-error (customize-set-variable 'voxmacs-custom-commands '(("chuck" ignore))))
   (customize-set-variable 'voxmacs-custom-commands nil))

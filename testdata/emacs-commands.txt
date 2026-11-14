@@ -60,6 +60,7 @@ array mode
 artist mode
 asm mode
 async shell command
+auth source forget all cached
 authinfo mode
 auto composition mode
 auto compression mode
@@ -141,21 +142,28 @@ bovine grammar mode
 browse url
 browse url at mouse
 browse url at point
+browse url button copy
 browse url button open
+browse url chrome
 browse url chromium
 browse url default android browser
 browse url default gtk browser
 browse url default haiku browser
+browse url default macosx browser
+browse url default windows browser
 browse url elinks
 browse url emacs
+browse url epiphany
 browse url firefox
 browse url generic
 browse url kde
 browse url mail
+browse url man
 browse url of buffer
 browse url of dired file
 browse url of file
 browse url of region
+browse url qutebrowser
 browse url text emacs
 browse url text xterm
 browse url webpositive
@@ -210,6 +218,7 @@ button mode
 byte compile file
 byte force recompile
 byte recompile directory
+byte recompile file
 c add style
 c guess
 c guess buffer
@@ -284,8 +293,8 @@ checkdoc rogue spaces
 checkdoc start
 chmod
 choose completion
+cl describe type
 cl font lock built in mode
-cl old struct compat mode
 clean buffer list
 clean mode
 clear rectangle
@@ -750,6 +759,8 @@ emacs index search
 emacs init time
 emacs lisp byte compile
 emacs lisp byte compile and load
+emacs lisp compilation mode
+emacs lisp compilation recompile
 emacs lisp macroexpand
 emacs lisp mode
 emacs lisp mode menu
@@ -871,10 +882,51 @@ eval last sexp
 eval print last sexp
 eval region
 eww
+eww add bookmark
+eww back url
+eww beginning of text
+eww bookmark browse
+eww bookmark kill
+eww bookmark urls
+eww bookmark yank
 eww browse
+eww browse with external browser
+eww buffer kill
+eww buffer select
+eww buffer show next
+eww buffer show previous
+eww change select
+eww copy alternate url
+eww copy page url
+eww download
+eww end of text
+eww follow link
+eww forward url
+eww history browse
 eww list bookmarks
+eww list buffers
+eww list histories
+eww next bookmark
+eww next url
 eww open file
+eww open in new buffer
+eww previous bookmark
+eww previous url
+eww readable
+eww reload
 eww search words
+eww select file
+eww set character encoding
+eww submit
+eww switch to buffer
+eww toggle checkbox
+eww toggle colors
+eww toggle fonts
+eww toggle images
+eww toggle paragraph direction
+eww top url
+eww up url
+eww view source
 exchange point and mark
 executable interpret
 executable set magic
@@ -889,6 +941,25 @@ expand jump to next slot
 expand jump to previous slot
 expand mail aliases
 expand region abbrevs
+facemenu add face
+facemenu read color
+facemenu remove all
+facemenu remove face props
+facemenu remove special
+facemenu set background
+facemenu set bold
+facemenu set bold italic
+facemenu set charset
+facemenu set default
+facemenu set face
+facemenu set face from menu
+facemenu set foreground
+facemenu set intangible
+facemenu set invisible
+facemenu set italic
+facemenu set read only
+facemenu set underline
+facemenu update
 faceup clean buffer
 faceup render view buffer
 faceup view buffer
@@ -1050,7 +1121,8 @@ global display line numbers mode
 global ede mode
 global eldoc mode
 global font lock mode
-global goto address mode
+global go to address mode
+global hatty mode
 global hi lock mode
 global highlight changes mode
 global hl line mode
@@ -1077,70 +1149,243 @@ gnus agent batch
 gnus agent batch fetch
 gnus agent regenerate
 gnus agentize
+gnus article add button
+gnus article add buttons
+gnus article add buttons to head
+gnus article babel
+gnus article browse html article
+gnus article capitalize sentences
+gnus article copy part
+gnus article date english
+gnus article date lapsed
+gnus article date local
+gnus article date original
+gnus article date user
+gnus article date ut
+gnus article de quoted unreadable
+gnus article decode charset
+gnus article decode encoded words
+gnus article decode hz
+gnus article decode mime words
+gnus article delete part
+gnus article display face
+gnus article display x face
+gnus article edit article
+gnus article edit done
+gnus article edit mode
+gnus article emojize symbols
+gnus article emphasize
+gnus article encrypt body
+gnus article fill cited article
+gnus article fill cited long lines
+gnus article fill long lines
+gnus article hide
+gnus article hide boring headers
+gnus article hide citation
+gnus article hide citation in followups
+gnus article hide citation maybe
+gnus article hide headers
+gnus article hide list identifiers
+gnus article hide pem
+gnus article hide signature
+gnus article highlight
+gnus article highlight citation
+gnus article highlight headers
+gnus article highlight signature
+gnus article inline part
+gnus article jump to part
 gnus article outlook deuglify article
 gnus article outlook rearrange citation
 gnus article outlook repair attribution
 gnus article outlook unwrap lines
+gnus article pipe part
+gnus article remove cr
+gnus article remove images
+gnus article remove leading whitespace
+gnus article remove trailing blank lines
+gnus article replace part
+gnus article save part
+gnus article save part and strip
+gnus article show images
+gnus article strip all blank lines
+gnus article strip banner
+gnus article strip blank lines
+gnus article strip headers in body
+gnus article strip leading blank lines
+gnus article strip leading space
+gnus article strip multiple blank lines
+gnus article strip trailing space
+gnus article toggle fonts
+gnus article toggle truncate lines
+gnus article treat ansi sequences
+gnus article treat fold headers
+gnus article treat fold newsgroups
+gnus article treat non ascii
+gnus article treat overstrike
+gnus article treat smartquotes
+gnus article treat unfold headers
+gnus article unsplit urls
+gnus article verify x pgp sig
+gnus article view part
+gnus article view part as charset
+gnus article view part as type
+gnus article view part externally
+gnus article wash html
 gnus batch kill
 gnus batch score
+gnus binary mode
 gnus bookmark bmenu list
 gnus bookmark jump
 gnus bookmark set
+gnus bug
 gnus button reply
+gnus cache enter article
 gnus cache generate active
 gnus cache generate nov databases
+gnus cache remove article
 gnus child
 gnus child no server
 gnus child unplugged
+gnus copy file
 gnus delay article
 gnus delay send queue
+gnus demon cancel
+gnus demon init
+gnus draft mode
 gnus draft reminder
 gnus face from file
 gnus fetch group
 gnus fetch group other frame
+gnus group customize
+gnus group mail
+gnus group news
+gnus group post news
+gnus group send queue
 gnus group split setup
 gnus group split update
+gnus info find node
 gnus insert random x face header
 gnus jog cache
+gnus list debbugs
 gnus mailing list insinuate
 gnus mailing list mode
+gnus mime view all parts
+gnus mode
 gnus msg mail
 gnus no server
 gnus other frame
 gnus outlook deuglify article
+gnus pick mode
 gnus plugged
+gnus possibly score headers
 gnus random face
 gnus random x face
 gnus read ephemeral emacs bug group
 gnus registry initialize
+gnus score close
+gnus score customize
+gnus score delta default
+gnus score edit all score
+gnus score flush cache
+gnus score followup article
+gnus score followup thread
 gnus score mode
 gnus sieve article add rule
 gnus sieve generate
 gnus sieve update
-gnus slave
-gnus slave no server
 gnus slave unplugged
+gnus start date timer
+gnus sticky article
+gnus stop date timer
+gnus summary cancel article
+gnus summary current score
+gnus summary followup
+gnus summary followup to mail
+gnus summary followup to mail with original
+gnus summary followup with original
+gnus summary increase score
+gnus summary insert cached articles
+gnus summary lower same subject
+gnus summary lower same subject and select
+gnus summary lower score
+gnus summary lower thread
+gnus summary mail forward
+gnus summary mail other window
+gnus summary news other window
+gnus summary post forward
+gnus summary post news
+gnus summary raise same subject
+gnus summary raise same subject and select
+gnus summary raise score
+gnus summary raise thread
+gnus summary reply
+gnus summary reply with original
+gnus summary resend bounced mail
+gnus summary resend message
+gnus summary save article vm
+gnus summary save in folder
+gnus summary save in vm
+gnus summary set score
+gnus summary supersede article
+gnus summary wide reply
+gnus summary wide reply with original
+gnus symbolic argument
+gnus topic mode
 gnus treat from gravatar
 gnus treat from picon
 gnus treat mail gravatar
 gnus treat mail picon
 gnus treat newsgroups picon
+gnus treat smiley
 gnus unplugged
 gnus update format
+gnus uu decode binhex
+gnus uu decode binhex view
+gnus uu decode postscript
+gnus uu decode postscript and save
+gnus uu decode postscript and save view
+gnus uu decode postscript view
+gnus uu decode save
+gnus uu decode save view
+gnus uu decode unshar
+gnus uu decode unshar and save
+gnus uu decode unshar and save view
+gnus uu decode unshar view
+gnus uu decode uu
+gnus uu decode uu and save
+gnus uu decode uu and save view
+gnus uu decode uu view
+gnus uu decode yenc
+gnus uu digest mail forward
+gnus uu digest post forward
+gnus uu invert processable
+gnus uu mark all
+gnus uu mark buffer
+gnus uu mark by regexp
+gnus uu mark over
+gnus uu mark region
+gnus uu mark series
+gnus uu mark sparse
+gnus uu mark thread
+gnus uu post news
+gnus uu unmark by regexp
+gnus uu unmark region
+gnus uu unmark thread
+gnus version
 gnus x face from file
 go mod ts mode
+go to address
+go to address at point
+go to address mode
+go to address prog mode
+go to char
+go to history element
+go to line
+go to line relative
+go to next locus
 go ts mode
 go work ts mode
 gomoku
-goto address
-goto address at point
-goto address mode
-goto address prog mode
-goto char
-goto history element
-goto line
-goto line relative
-goto next locus
 gpm mouse mode
 grep
 grep find
@@ -1160,18 +1405,30 @@ handle switch frame
 handwrite
 hanoi
 hanoi unix
+hatty mode
+hatty reallocate
 header line indent mode
 heex ts mode
 help
 help at pt cancel timer
 help at pt set timer
+help customize
 help find source
+help follow symbol
 help for help
+help go back
+help go forward
+help go to info
+help go to lispref info
+help go to next page
+help go to previous page
 help make xrefs
 help mode
+help mode menu
 help quick
 help quick toggle
 help quit
+help view source
 help with tutorial
 help with tutorial spec language
 helper describe bindings
@@ -1209,8 +1466,26 @@ horizontal scroll bar mode
 how many
 hs indentation mode
 hs minor mode
+html autoview mode
+html checkboxes
+html div
+html horizontal rule
+html href anchor
+html href anchor file
+html id anchor
+html image
+html line
+html list item
 html mode
+html mode menu
+html name anchor
+html navigational links
+html ordered list
+html paragraph
+html radio buttons
+html span
 html ts mode
+html unordered list
 htmlfontify buffer
 htmlfontify copy and link dir
 htmlfontify load rgb file
@@ -1318,8 +1593,9 @@ info display manual
 info emacs bug
 info emacs manual
 info finder
-info goto emacs command node
-info goto emacs key command node
+info go to emacs command node
+info go to emacs key command node
+info go to node
 info index
 info lookup file
 info lookup reset
@@ -1578,6 +1854,9 @@ mail other window
 mail quote printable region
 mail send and exit
 mail unquote printable region
+mailcap parse mailcaps
+mailcap parse mimetypes
+mailcap view file
 mairix edit saved searches
 mairix edit saved searches customize
 mairix search
@@ -1631,6 +1910,7 @@ mark whole buffer
 mark word
 master mode
 maximize window
+mc hide unmatched lines mode
 memory report
 menu bar bottom and right window divider
 menu bar bottom window divider
@@ -1675,7 +1955,7 @@ message bounce
 message cancel news
 message followup
 message forward
-message goto eoh
+message go to eoh
 message insinuate rmail
 message mail
 message mail other frame
@@ -1688,9 +1968,11 @@ message news other window
 message recover
 message reply
 message resend
+message send and exit
 message supersede
 message unbold region
 message wide reply
+message yank original
 messages buffer mode
 metafont mode
 metapost mode
@@ -1823,11 +2105,13 @@ multi isearch files
 multi isearch files regexp
 multi occur
 multi occur in matching buffers
+multiple cursors mode
 mwheel scroll
 name last kbd macro
 narrow to defun
 narrow to page
 narrow to region
+native comp limple mode
 native compile prune cache
 nato region
 negative argument
@@ -1884,9 +2168,9 @@ occur edit mode
 occur menu map
 occur mode
 occur mode display occurrence
-occur mode goto occurrence
-occur mode goto occurrence other window
-occur mode mouse goto
+occur mode go to occurrence
+occur mode go to occurrence other window
+occur mode mouse go to
 occur next
 occur next error
 occur prev
@@ -1905,7 +2189,7 @@ org agenda list stuck projects
 org agenda set restriction lock
 org agenda to appt
 org babel load file
-org calendar goto agenda
+org calendar go to agenda
 org capture
 org capture import remember templates
 org capture string
@@ -1970,6 +2254,7 @@ package vc upgrade all
 paragraph indent minor mode
 paragraph indent text mode
 pascal mode
+password reset
 pcomplete continue
 pcomplete expand
 pcomplete expand and complete
@@ -2190,6 +2475,8 @@ read expression switch to completions
 read extended command mode
 read kbd macro
 read only mode
+read passwd mode
+read passwd toggle visibility
 read regexp toggle case fold
 recenter
 recenter current error
@@ -2205,8 +2492,16 @@ recover file
 recover session
 recover session finish
 recover this file
+rectangle backward char
+rectangle exchange point and mark
+rectangle forward char
+rectangle left char
 rectangle mark mode
+rectangle next line
 rectangle number lines
+rectangle previous line
+rectangle right char
+rectangular region mode
 recursive edit
 redirect debugging output
 redraw display
@@ -2399,6 +2694,7 @@ set locale environment
 set mark command
 set mouse color
 set next selection coding system
+set rectangular region anchor
 set right margin
 set rmail inbox list
 set selection coding system
@@ -2408,7 +2704,31 @@ set variable
 set visited file name
 setenv
 setup specified language environment
+sgml attributes
+sgml auto attributes
+sgml close tag
+sgml delete tag
+sgml electric tag pair mode
+sgml guess indent
+sgml indent line
+sgml maybe end tag
+sgml maybe name self
 sgml mode
+sgml mode menu
+sgml name char
+sgml name self
+sgml namify char
+sgml pretty print
+sgml quote
+sgml show context
+sgml skip tag backward
+sgml skip tag forward
+sgml slash
+sgml slash matching
+sgml tag
+sgml tag help
+sgml tags invisible
+sgml validate
 sh base mode
 sh mode
 shadow define cluster
@@ -2423,7 +2743,22 @@ shortdoc
 shortdoc display group
 show paren local mode
 show paren mode
+shr browse image
+shr browse url
+shr copy url
+shr insert image
+shr maybe probe and copy url
+shr mouse browse url
+shr mouse browse url new window
+shr next link
+shr previous link
+shr probe and copy url
+shr probe url
+shr render buffer
 shr render region
+shr save contents
+shr show alt text
+shr zoom image
 shrink window
 shrink window horizontally
 shrink window if larger than buffer
@@ -2668,6 +3003,8 @@ texinfo format region
 texinfo mode
 text mode
 text mode menu
+text property search backward
+text property search forward
 text scale adjust
 text scale decrease
 text scale increase
@@ -2800,7 +3137,15 @@ upcase initials region
 upcase region
 upcase word
 update directory autoloads
+url cookie delete
+url cookie list
+url cookie mode
+url cookie parse file netscape
+url cookie setup save timer
+url cookie undo
 url handler mode
+url history save history
+url history setup save timer
 url mail
 url setup privacy info
 url view url
@@ -2919,6 +3264,14 @@ visible mode
 visit tags table
 visual line mode
 visual wrap prefix mode
+vtable header line sort
+vtable header mode
+vtable narrow current column
+vtable next column
+vtable previous column
+vtable revert command
+vtable sort by current column
+vtable widen current column
 wallpaper set
 wdired change to wdired mode
 webjump
@@ -2959,10 +3312,23 @@ whitespace toggle options
 whois
 whois reverse lookup
 widen
+widget backward
+widget beginning of line
 widget browse
 widget browse at
 widget browse other window
+widget button click
+widget button press
+widget complete
+widget describe
+widget end of line
+widget field activate
+widget forward
+widget key sequence read event
+widget kill line
 widget minor mode
+widget move and invoke
+widget narrow to field
 windmove default keybindings
 windmove delete default keybindings
 windmove delete down

@@ -99,6 +99,7 @@ release archive unpacked into `user-emacs-directory'."
         (error (voxmacs--log "send failed: %s" (error-message-string err)))))))
 
 (defun voxmacs--send-vocabulary (&optional force)
+  (voxmacs--update-commands)
   (let* ((vocab (voxmacs-listening-vocabulary))
          (key (cons vocab voxmacs-grammar--runtime-tick)))
     (when (or force (not (equal key voxmacs--sent-vocabulary)))

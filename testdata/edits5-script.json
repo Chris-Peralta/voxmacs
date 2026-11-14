@@ -1,0 +1,365 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "rectangle open",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "rectangle open",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "bring this to register mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "bring register north to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "rectangle mark",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "bring this to register elm",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "bring apricot crunch to register sun",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "rectangle kill",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "rectangle mark",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "rectangle mark",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "rectangle clear",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "rectangle type",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "bring register van after trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "rectangle type",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "rectangle number",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "bring register bomb to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "bring register fine to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "rectangle number",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "rectangle type",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "rectangle clear",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "bring register ram after lamp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "rectangle kill",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "bring this to register lex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "rectangle copy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "bring this to register mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "bring register crunch to red crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "rectangle copy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "rectangle yank",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "rectangle yank",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "rectangle mark",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "rectangle open",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "rectangle type",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 33,
+   "text": "rectangle open",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "rectangle number",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "rectangle copy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "rectangle number",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "rectangle copy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "bring register north after zone",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 39,
+   "text": "rectangle type",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "bring green sun to register cap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "rectangle kill",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "bring blue yard to register ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "rectangle copy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 44,
+   "text": "bring this to register elm",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 45,
+   "text": "rectangle yank",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "bring hush to register gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "rectangle clear",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "bring crunch to register gust",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "rectangle clear",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "rectangle yank",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "bring register ram to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "rectangle number",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "rectangle kill",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "bring register mike to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "bring register ox to this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "bring this to register north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "bring register fine before green joy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "rectangle mark",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "bring register elm before van",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "rectangle kill",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "rectangle yank",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "rectangle clear",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "rectangle open",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "rectangle copy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "rectangle number",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "rectangle open",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "bring imp to register air",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "rectangle clear",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "rectangle type",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "rectangle yank",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "rectangle mark",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "rectangle kill",
+   "vocabulary": "awake"
+  }
+ ]
+}

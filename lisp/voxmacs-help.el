@@ -42,7 +42,7 @@ call it, and \"run\" for a command."
                (copy-sequence (or (voxmacs-grammar-sayings name) (list name)))))
            (append (reverse voxmacs--actions) (reverse voxmacs--commands)))
    (when-let* (((commandp function))
-               (spoken (voxmacs-commands--spoken function))
+               (spoken (voxmacs-commands--spoken (symbol-name function)))
                ((eq (voxmacs-commands-lookup spoken) function)))
      (list (concat (voxmacs-grammar--spoken "run") " " spoken)))))
 

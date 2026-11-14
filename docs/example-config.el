@@ -65,8 +65,8 @@
 (setopt voxmacs-abbreviations '(("okay" . "OK")
                                 ("tomorrow" . "tmrw")))
 
-;; Parts of Emacs command names said differently after "run":
-;; `goto-line' becomes "run go to line".
+;; Parts of Emacs command names said differently after "run" and in
+;; families: `dired' becomes "run dir ed".  Keep the default "goto".
 (setopt voxmacs-command-spellings '(("goto" . "go to")
                                     ("dired" . "dir ed")))
 

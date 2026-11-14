@@ -135,7 +135,32 @@ runs an action on the selection or the cursor.
 | `tab previous` | Call `tab-previous`. |
 | `tab close` | Call `tab-close`. |
 | `tab open` | Call `tab-new`. |
+| `mark` | Call `set-mark-command`. |
+| `go back` | Call `pop-to-mark-command`. |
+| `global go back` | Call `pop-global-mark`. |
+| `rectangle kill` | Call `kill-rectangle`. |
+| `rectangle copy` | Call `copy-rectangle-as-kill`. |
+| `rectangle yank` | Call `yank-rectangle`. |
+| `rectangle open` | Call `open-rectangle`. |
+| `rectangle clear` | Call `clear-rectangle`. |
+| `rectangle type` | Call `string-rectangle`. |
+| `rectangle mark` | Call `rectangle-mark-mode`. |
+| `rectangle number` | Call `rectangle-number-lines`. |
+| `term left [<small>]` | Call `backward-sexp`. |
+| `term right [<small>]` | Call `forward-sexp`. |
+| `term up [<small>]` | Call `backward-up-list`. |
+| `term down [<small>]` | Call `down-list`. |
+| `term kill [<small>]` | Call `kill-sexp`. |
+| `transpose char [<small>]` | Call `transpose-chars`. |
+| `transpose word [<small>]` | Call `transpose-words`. |
+| `transpose line [<small>]` | Call `transpose-lines`. |
+| `transpose term [<small>]` | Call `transpose-sexps`. |
+| `transpose sentence [<small>]` | Call `transpose-sentences`. |
 | `scroll up [<small>]` | Scroll the window back count lines, or half a window. |
 | `scroll down [<small>]` | Scroll the window forward count lines, or half a window. |
 | `prefix [<small>]` | Give the next command count as its prefix argument, or C-u without one. |
 | `go split <small>` | Select window number count. |
+| `describe function <text>` | Describe the function text names, or type its name at the prompt. |
+| `describe variable <text>` | Describe the variable text names, or type its name at the prompt. |
+| `apropos <text>` | List the functions and variables named with the words of text. |
+| `manual <text>` | Open the Info manual text names, or type its name at the prompt. |

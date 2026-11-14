@@ -1,0 +1,710 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "merge next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "merge keep all",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "outline hide sublevels",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "outline move subtree up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "outline insert heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "merge refine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "outline show entry",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "outline hide leaves",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "merge keep current",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "xref quit and go to xref",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "outline show entry",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "merge keep lower",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "outline mark subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "outline next visible heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "xref go to xref",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "outline hide subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "outline move subtree down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "outline show children",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "outline show entry",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "merge prev",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "outline up heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "outline move subtree down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "outline hide leaves",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "merge ediff",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "outline promote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "xref show location at point",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "outline backward same level",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "merge keep upper",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "merge next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "outline hide subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "xref next line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "xref query replace in results",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 33,
+   "text": "outline backward same level",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "merge ediff",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "outline move subtree up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "xref next group",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "xref next group",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "outline hide body",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 39,
+   "text": "outline forward same level",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "merge keep lower",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "merge keep current",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "xref quit and go to xref",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "outline promote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 44,
+   "text": "merge keep lower",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 45,
+   "text": "outline cycle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "outline previous visible heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "xref prev line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "xref next line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "outline hide by heading regexp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "xref next line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "outline forward same level",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "outline show subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "xref change to xref edit mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "merge keep base",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "outline show subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "outline up heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "outline hide entry",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "xref quit and pop marker stack",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "merge keep upper",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "outline hide body",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "outline mark subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "merge combine with next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "xref prev group",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "outline previous visible heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "merge resolve",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "outline demote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "outline show branches",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "outline show branches",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "outline insert heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "xref show location at point",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "outline show children",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "xref go to xref",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "outline move subtree down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "outline hide leaves",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "outline up heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "outline show by heading regexp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 77,
+   "text": "outline cycle buffer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "outline backward same level",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "merge combine with next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "outline hide other",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 81,
+   "text": "outline show all",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "xref change to xref edit mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "outline cycle buffer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 84,
+   "text": "outline hide other",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 85,
+   "text": "xref quit and pop marker stack",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 86,
+   "text": "outline show branches",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 87,
+   "text": "outline show all",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 88,
+   "text": "xref next group",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 89,
+   "text": "merge keep base",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 90,
+   "text": "xref prev group",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 91,
+   "text": "merge prev",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 92,
+   "text": "outline promote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 93,
+   "text": "xref go to xref",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 94,
+   "text": "xref prev line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 95,
+   "text": "outline cycle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 96,
+   "text": "outline hide other",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 97,
+   "text": "outline mark subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 98,
+   "text": "xref quit and pop marker stack",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 99,
+   "text": "xref prev line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 100,
+   "text": "merge prev",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "outline show by heading regexp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "outline hide entry",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 103,
+   "text": "xref change to xref edit mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "outline move subtree up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 105,
+   "text": "outline hide body",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "outline hide by heading regexp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "outline insert heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 108,
+   "text": "merge keep all",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 109,
+   "text": "outline previous visible heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 110,
+   "text": "outline hide sublevels",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 111,
+   "text": "outline demote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 112,
+   "text": "outline show by heading regexp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 113,
+   "text": "merge keep base",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 114,
+   "text": "merge keep all",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 115,
+   "text": "xref prev group",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "merge next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 117,
+   "text": "outline show children",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "outline hide entry",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 119,
+   "text": "merge refine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 120,
+   "text": "outline show all",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 121,
+   "text": "outline cycle buffer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 122,
+   "text": "outline cycle",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 123,
+   "text": "xref query replace in results",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 124,
+   "text": "outline forward same level",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 125,
+   "text": "merge keep current",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 126,
+   "text": "merge resolve",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 127,
+   "text": "outline hide sublevels",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 128,
+   "text": "merge refine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 129,
+   "text": "outline hide subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 130,
+   "text": "outline hide by heading regexp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 131,
+   "text": "outline show subtree",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 132,
+   "text": "outline demote",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 133,
+   "text": "xref quit and go to xref",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 134,
+   "text": "outline next visible heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 135,
+   "text": "xref query replace in results",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 136,
+   "text": "merge ediff",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 137,
+   "text": "merge combine with next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 138,
+   "text": "merge resolve",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 139,
+   "text": "outline next visible heading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 140,
+   "text": "xref show location at point",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 141,
+   "text": "merge keep upper",
+   "vocabulary": "awake"
+  }
+ ]
+}

@@ -13,7 +13,10 @@
   {"name": "dictate", "covers": "dictation; score it by WER, not exact match"},
   {"name": "modes", "covers": "dictation and mixed modes (the dictation, mixed and mixed-code vocabularies)"},
   {"name": "windows", "covers": "hat shapes, extra colors, window marks and the split and tab commands"},
+  {"name": "families", "covers": "the commands of the merge, outline and xref families; run with -family-commands"},
   {"name": "edits", "covers": "clipboard and line-edit actions, paste, drag and redo"},
   {"name": "edits2", "covers": "wrap, repack, call, format, increment, arrange and extend"},
-  {"name": "edits3", "covers": "the view and language server actions and scroll"}
+  {"name": "edits3", "covers": "the view and language server actions and scroll"},
+  {"name": "edits4", "covers": "the mark ring, term motion, transpose and the lookups, with take mark beside mark"},
+  {"name": "edits5", "covers": "the rectangle commands and registers"}
 ]

@@ -33,8 +33,9 @@
   "Define the mark NAME, a word of the grammar's mark list, by PROPERTIES:
   :regions FN       FN, called with BARE as `voxmacs--mark-regions' is,
                     returns marker pairs (BEG . END)
-  :read, :write FN  for text outside any buffer: READ returns it and
-                    WRITE replaces it"
+  :read, :write FN  for text outside any buffer: READ, called with the
+                    target, returns it and WRITE, called with the text
+                    and the target, replaces it"
   (setf (alist-get name voxmacs--marks nil nil #'equal) properties))
 
 (defun voxmacs--store (spec)
@@ -47,7 +48,7 @@
 yanking it would insert it, or a literal; nil with modifiers."
   (unless (or (plist-get spec :modifiers) (plist-get spec :items) (plist-get spec :end))
     (if-let* ((store (voxmacs--store spec)))
-        (voxmacs--yanked (funcall (plist-get store :read)))
+        (voxmacs--yanked (funcall (plist-get store :read) spec))
       (plist-get spec :literal))))
 
 (defun voxmacs--without (spec keys)
@@ -209,7 +210,7 @@ modifier to widen, rather than the symbol there."
     (`(:color ,color :letter ,letter . ,shape)
      (list (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter) (plist-get shape :shape))
                (user-error "no %s hat on %s" (string-join (delq nil (list color (plist-get shape :shape))) " ") letter))))
-    (`(:mark ,name)
+    (`(:mark ,name . ,_)
      (funcall (or (plist-get (alist-get name voxmacs--marks nil nil #'equal) :regions)
                   (user-error "%s is not in a buffer" name))
               bare))
@@ -222,11 +223,19 @@ modifier to widen, rather than the symbol there."
 (voxmacs-define-mark "source" :regions (lambda (_) (voxmacs--live voxmacs--source "source")))
 (voxmacs-define-mark "nothing" :regions #'ignore)
 (voxmacs-define-mark "clip"
-  :read (lambda () (or (ignore-errors (current-kill 0 t)) (user-error "The kill ring is empty")))
-  :write #'kill-new)
+  :read (lambda (_) (or (ignore-errors (current-kill 0 t)) (user-error "The kill ring is empty")))
+  :write (lambda (text _) (kill-new text)))
 (voxmacs-define-mark "primary"
-  :read (lambda () (or (ignore-errors (gui-get-primary-selection)) (user-error "No primary selection")))
-  :write (lambda (text) (gui-set-selection 'PRIMARY text)))
+  :read (lambda (_) (or (ignore-errors (gui-get-primary-selection)) (user-error "No primary selection")))
+  :write (lambda (text _) (gui-set-selection 'PRIMARY text)))
+(voxmacs-define-mark "register"
+  :read (lambda (spec)
+          (let ((register (voxmacs-grammar-letter-char (plist-get spec :letter))))
+            (pcase (get-register register)
+              ((and (pred stringp) text) text)
+              ('nil (user-error "Register %c is empty" register))
+              (_ (user-error "Register %c holds no text" register)))))
+  :write (lambda (text spec) (set-register (voxmacs-grammar-letter-char (plist-get spec :letter)) text)))
 (voxmacs-define-mark "mark"
   :regions (lambda (_) (let ((m (or (mark t) (user-error "No mark set")))) (list (cons (copy-marker m) (copy-marker m))))))
 (voxmacs-define-mark "yank"

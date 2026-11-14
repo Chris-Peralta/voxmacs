@@ -77,6 +77,25 @@ but make commands longer: \"chuck blue fox air\"."
         voxmacs-grammar--runtime-tick (1+ voxmacs-grammar--runtime-tick))
   (run-hooks 'voxmacs-grammar-change-hook))
 
+(defun voxmacs-hats-enable ()
+  "Apply voxmacs's hat styles and draw hats in every window."
+  (voxmacs-hats-apply-styles)
+  (global-hatty-mode 1))
+
+(defun voxmacs-hats-disable ()
+  "Stop drawing hats and give hatty back its own styles."
+  (global-hatty-mode -1)
+  (voxmacs-hats-restore-styles))
+
+(defun voxmacs-hats-clear-screen ()
+  "Take the hats off the screen before Emacs exits.
+Quitting with a screen full of hat images, as in the tutorial, has frozen
+the display."
+  (when global-hatty-mode
+    (global-hatty-mode -1)
+    (clear-image-cache t)
+    (redisplay t)))
+
 (defvar voxmacs-hats-test-map nil
   "When non-nil, pins hats and bypasses hatty.
 A list of (COLOR CHAR POS [BUFFER]), where COLOR is a color name or

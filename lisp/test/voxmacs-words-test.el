@@ -34,7 +34,7 @@ the commands, with \"wake\" for the wake phrase and the drop phrase."
     (should (voxmacs-scopes-defined-p scope))))
 
 (ert-deftest voxmacs-every-mark-word-has-a-definition ()
-  (should (equal (sort (voxmacs-test--slot "mark") #'string<)
+  (should (equal (sort (append (voxmacs-test--slot "mark") (voxmacs-test--slot "register")) #'string<)
                  (sort (mapcar #'car voxmacs--marks) #'string<))))
 
 (ert-deftest voxmacs-word-lists-in-lisp-match-the-vocabulary ()

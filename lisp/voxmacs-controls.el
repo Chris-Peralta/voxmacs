@@ -15,6 +15,7 @@
 (require 'voxmacs-actions)
 (require 'voxmacs-commands)
 (require 'voxmacs-dictate)
+(declare-function Info-find-file "info")
 
 (defvar voxmacs--recent nil
   "Phrases typed in dictation, newest first.")
@@ -443,13 +444,6 @@ height, by `voxmacs-split-resize-lines' without a prefix argument."
   (interactive (list (voxmacs--resize-lines)))
   (shrink-window lines (window-full-height-p)))
 
-(defun voxmacs--register-command-rows (table entries)
-  "Register ENTRIES, as `voxmacs-custom-commands' describes them, for TABLE.
-A count said after one is its prefix argument."
-  (voxmacs--register-table table 'voxmacs--commands entries
-                           (lambda (command _) (cl-function (lambda (&key count &allow-other-keys) (voxmacs-commands-call-command command count))))
-                           "Call `%s'."))
-
 (defconst voxmacs--command-rows
   '(("split right" voxmacs-split-right) ("split down" voxmacs-split-down)
     ("split next" other-window) ("split last" voxmacs-split-last) ("split solo" delete-other-windows)
@@ -457,7 +451,15 @@ A count said after one is its prefix argument."
     ("split grow" voxmacs-split-grow
      :cursorless ("split grow, split shrink" "(Talon)" "five lines or columns, or as many as you say"))
     ("split shrink" voxmacs-split-shrink)
-    ("tab next" tab-next) ("tab previous" tab-previous) ("tab close" tab-close) ("tab open" tab-new))
+    ("tab next" tab-next) ("tab previous" tab-previous) ("tab close" tab-close) ("tab open" tab-new)
+    ("mark" set-mark-command) ("go back" pop-to-mark-command) ("global go back" pop-global-mark)
+    ("rectangle kill" kill-rectangle) ("rectangle copy" copy-rectangle-as-kill) ("rectangle yank" yank-rectangle)
+    ("rectangle open" open-rectangle) ("rectangle clear" clear-rectangle) ("rectangle type" string-rectangle)
+    ("rectangle mark" rectangle-mark-mode) ("rectangle number" rectangle-number-lines)
+    ("term left" backward-sexp) ("term right" forward-sexp) ("term up" backward-up-list)
+    ("term down" down-list) ("term kill" kill-sexp)
+    ("transpose char" transpose-chars) ("transpose word" transpose-words) ("transpose line" transpose-lines)
+    ("transpose term" transpose-sexps) ("transpose sentence" transpose-sentences))
   "The commands that call an Emacs command, as entries of
 `voxmacs-custom-commands'.")
 
@@ -482,6 +484,42 @@ A count said after one is its prefix argument."
   "Select window number COUNT."
   (select-window (voxmacs-window count)))
 
+;;;; Lookups
+
+(defun voxmacs--look-up (command name value)
+  "Call COMMAND with VALUE, or when VALUE is nil, call it from the command
+loop with NAME typed at its prompt."
+  (if value
+      (funcall command value)
+    (voxmacs-commands-call (lambda ()
+                             (minibuffer-with-setup-hook (lambda () (insert name))
+                               (call-interactively command))))))
+
+(defun voxmacs--lisp-name (text)
+  (string-join (split-string text) "-"))
+
+(voxmacs-define-command "describe function" (&key text)
+  "Describe the function TEXT names, or type its name at the prompt."
+  :cursorless '("describe function, describe variable, manual" "(Talon) types the name at the prompt"
+                "show it at once when the name is exact")
+  (let* ((name (voxmacs--lisp-name text)) (symbol (intern-soft name)))
+    (voxmacs--look-up #'describe-function name (and (fboundp symbol) symbol))))
+
+(voxmacs-define-command "describe variable" (&key text)
+  "Describe the variable TEXT names, or type its name at the prompt."
+  (let* ((name (voxmacs--lisp-name text)) (symbol (intern-soft name)))
+    (voxmacs--look-up #'describe-variable name (and symbol (boundp symbol) symbol))))
+
+(voxmacs-define-command "apropos" (&key text)
+  "List the functions and variables named with the words of TEXT."
+  (apropos text))
+
+(voxmacs-define-command "manual" (&key text)
+  "Open the Info manual TEXT names, or type its name at the prompt."
+  (require 'info)
+  (let ((name (voxmacs--lisp-name text)))
+    (voxmacs--look-up #'info-display-manual name (and (Info-find-file name t) name))))
+
 ;;;; Custom commands
 
 (defcustom voxmacs-custom-commands nil
@@ -494,8 +532,13 @@ For example, (\"git stage\" vc-next-action)."
   :initialize #'custom-initialize-reset
   :set (lambda (symbol value)
          (set-default symbol value)
-         (voxmacs--register-command-rows 'custom-commands value)
-         (voxmacs-grammar-set-runtime-slot "customcommand" (mapcar #'car value))))
+         (voxmacs-define-commands 'custom-commands value)))
+
+;;;; Families
+
+(voxmacs-define-family "merge" 'smerge-mode "smerge-")
+(voxmacs-define-family "outline" 'outline-minor-mode "outline-")
+(voxmacs-define-family "xref" 'xref--xref-buffer-mode "xref-")
 
 (provide 'voxmacs-controls)
 ;;; voxmacs-controls.el ends here

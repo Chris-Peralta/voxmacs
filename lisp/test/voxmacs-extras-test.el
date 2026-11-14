@@ -83,6 +83,24 @@ macro's, can record a keyboard macro.  A string is a phrase."
       (voxmacs-test-from-timer "bring clip after blue bomb")
       (should (equal (buffer-string) "bravo alpha alpha\n")))))
 
+(ert-deftest voxmacs-registers-hold-text-by-letter ()
+  (voxmacs-test-at "alpha bravo\n" "bravo"
+    (let ((register-alist nil))
+      (voxmacs-test-from-timer "bring blue bomb to register cap")
+      (should (equal (get-register ?c) "bravo"))
+      (voxmacs-test-from-timer "bring register cap after air")
+      (should (equal (buffer-string) "alpha bravo bravo\n"))
+      (voxmacs-test-from-timer "bring register drum after air")
+      (should (equal (buffer-string) "alpha bravo bravo\n")))))
+
+(ert-deftest voxmacs-rectangle-kill-cuts-the-selected-columns ()
+  (voxmacs-test-with-buffer "abc\ndef\n" nil
+    (transient-mark-mode 1)
+    (set-mark 2)
+    (goto-char 7)
+    (voxmacs-test-from-timer "rectangle kill")
+    (should (equal (buffer-string) "ac\ndf\n"))))
+
 (ert-deftest voxmacs-literal-targets ()
   (voxmacs-test-at "alpha, bravo\n" "bravo"
     (voxmacs-test-from-timer "bring car dot after blue bomb" "bring number forty two before air")

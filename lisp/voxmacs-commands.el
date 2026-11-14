@@ -15,9 +15,9 @@
 (require 'voxmacs-compat)
 (require 'voxmacs-grammar)
 
-(defcustom voxmacs-command-spellings nil
+(defcustom voxmacs-command-spellings '(("goto" . "go to"))
   "Alist of (PART . SPOKEN) for parts of command names said differently.
-For example (\"goto\" . \"go to\") makes `goto-line' \"go to line\"."
+The default (\"goto\" . \"go to\") makes `goto-line' \"go to line\"."
   :type '(alist :key-type string :value-type string)
   :group 'voxmacs
   :set (lambda (sym val)
@@ -27,10 +27,10 @@ For example (\"goto\" . \"go to\") makes `goto-line' \"go to line\"."
 (defvar voxmacs-commands--table nil
   "Hash table from spoken name to command symbol, or nil until built.")
 
-(defun voxmacs-commands--spoken (symbol)
-  "What to say for SYMBOL, or nil when its name is not plain words.
+(defun voxmacs-commands--spoken (name)
+  "What to say for the command NAME, or nil when it is not plain words.
 Names with digits, punctuation or a \"--\" (internal) part are skipped."
-  (let ((name (downcase (symbol-name symbol))))
+  (let ((name (downcase name)))
     (when (string-match-p "\\`[a-z]+\\(-[a-z]+\\)*\\'" name)
       (voxmacs-grammar-normalize
        (mapconcat (lambda (part) (alist-get part voxmacs-command-spellings part nil #'equal))
@@ -43,7 +43,7 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
      (lambda (sym)
        (when-let* (((commandp sym))
                    ((not (get sym 'byte-obsolete-info)))
-                   (spoken (voxmacs-commands--spoken sym)))
+                   (spoken (voxmacs-commands--spoken (symbol-name sym))))
          (let ((prev (gethash spoken table)))
            (when (or (not prev) (string< (symbol-name sym) (symbol-name prev)))
              (puthash spoken sym table))))))

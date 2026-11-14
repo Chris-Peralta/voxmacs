@@ -65,9 +65,8 @@ minor mode lighters still show.")
       (progn
         (add-to-list 'mode-line-misc-info voxmacs--mode-line-entry)
         (add-hook 'help-fns-describe-function-functions #'voxmacs-help-describe-function)
-        (voxmacs-hats-apply-styles)
+        (voxmacs-hats-enable)
         (voxmacs-load-macros)
-        (global-hatty-mode 1)
         (add-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
         (voxmacs-commands--events-mode 1)
         (when voxmacs-commands--table (voxmacs-commands-refresh))
@@ -77,8 +76,7 @@ minor mode lighters still show.")
     (voxmacs-off)
     (setq mode-line-misc-info (delete voxmacs--mode-line-entry mode-line-misc-info))
     (remove-hook 'help-fns-describe-function-functions #'voxmacs-help-describe-function)
-    (global-hatty-mode -1)
-    (voxmacs-hats-restore-styles)
+    (voxmacs-hats-disable)
     (remove-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
     (voxmacs-commands--events-mode -1)
     (remove-hook 'after-load-functions #'voxmacs-commands--after-load)
@@ -99,13 +97,8 @@ minor mode lighters still show.")
   (voxmacs--stop))
 
 (defun voxmacs--before-exit ()
-  "Take the hats off the screen, then let the helper close the microphone.
-Quitting with a screen full of hat images, as in the tutorial, has frozen
-the display."
-  (when global-hatty-mode
-    (global-hatty-mode -1)
-    (clear-image-cache t)
-    (redisplay t))
+  "Take the hats off the screen, then let the helper close the microphone."
+  (voxmacs-hats-clear-screen)
   (voxmacs--stop))
 
 (defun voxmacs-sleep ()

@@ -1,0 +1,48 @@
+# 31.1
+xref change to xref edit mode
+xref go to xref
+xref next group
+xref next line
+xref prev group
+xref prev line
+xref query replace in results
+xref quit and go to xref
+xref quit and pop marker stack
+xref show location at point
+outline backward same level
+outline cycle
+outline cycle buffer
+outline demote
+outline forward same level
+outline hide body
+outline hide by heading regexp
+outline hide entry
+outline hide leaves
+outline hide other
+outline hide sublevels
+outline hide subtree
+outline insert heading
+outline mark subtree
+outline move subtree down
+outline move subtree up
+outline next visible heading
+outline previous visible heading
+outline promote
+outline show all
+outline show branches
+outline show by heading regexp
+outline show children
+outline show entry
+outline show subtree
+outline up heading
+merge combine with next
+merge ediff
+merge keep all
+merge keep base
+merge keep current
+merge keep lower
+merge keep upper
+merge next
+merge prev
+merge refine
+merge resolve
