@@ -14,39 +14,69 @@
 (require 'subr-x)
 (require 'voxmacs-grammar)
 
-(defconst voxmacs-dictate--prose '("say" "sentence" "title" "trot" "proud" "leap")
-  "Formatters for prose, which follow punctuation with a space.")
+(defvar voxmacs-dictate--formatters nil
+  "Alist of (WORD FUNCTION . PROPERTIES), from `voxmacs-define-formatter'.")
+
+(defun voxmacs-define-formatter (word function &rest properties)
+  "Make the formatter WORD write dictated text with FUNCTION, which takes
+the list of words said and returns the text.  With :prose t in
+PROPERTIES, the text is prose: punctuation before it is followed by a
+space.  The word is heard at once, in \"WORD <text>\" and \"format WORD
+at <target>\"."
+  (setq voxmacs-dictate--formatters
+        (append (assoc-delete-all word voxmacs-dictate--formatters)
+                (list (cons word (cons function properties))))))
+
+(defun voxmacs-dictate-formatters ()
+  "The formatter words."
+  (mapcar #'car voxmacs-dictate--formatters))
 
 (defun voxmacs-dictate--initial (word)
   (if (string-empty-p word) word (concat (upcase (substring word 0 1)) (substring word 1))))
 
 (defun voxmacs-dictate-format (formatter text)
   "TEXT, words separated by spaces, written the way FORMATTER says."
-  (let ((words (split-string text)))
-    (pcase formatter
-      ("say" (string-join words " "))
-      ("sentence" (voxmacs-dictate--initial (string-join words " ")))
-      ("title" (mapconcat #'voxmacs-dictate--initial words " "))
-      ("snake" (string-join words "_"))
-      ("dash" (string-join words "-"))
-      ("constant" (upcase (string-join words "_")))
-      ("camel" (concat (car words) (mapconcat #'voxmacs-dictate--initial (cdr words) "")))
-      ("pascal" (mapconcat #'voxmacs-dictate--initial words ""))
-      ("all cap" (upcase (string-join words " ")))
-      ("all down" (downcase (string-join words " ")))
-      ("dotted" (string-join words "."))
-      ("dub string" (format "\"%s\"" (string-join words " ")))
-      ("string" (format "'%s'" (string-join words " ")))
-      ("dunder" (string-join words "__"))
-      ("packed" (string-join words "::"))
-      ("padded" (format " %s " (string-join words " ")))
-      ("slasher" (concat "/" (string-join words "/")))
-      ("conga" (string-join words "/"))
-      ("smash" (string-join words ""))
-      ("trot" (concat (string-join words " ") " "))
-      ("proud" (voxmacs-dictate--initial (string-join words " ")))
-      ("leap" (concat (voxmacs-dictate--initial (string-join words " ")) " "))
-      (_ (error "Unknown formatter %S" formatter)))))
+  (funcall (car (or (cdr (assoc formatter voxmacs-dictate--formatters))
+                    (error "Unknown formatter %S" formatter)))
+           (split-string text)))
+
+(defun voxmacs-dictate--prose-p (formatter)
+  (plist-get (cddr (assoc formatter voxmacs-dictate--formatters)) :prose))
+
+(defun voxmacs-dictate--joiner (separator &optional each)
+  "A formatter joining the words with SEPARATOR, each changed by EACH."
+  (lambda (words) (mapconcat (or each #'identity) words separator)))
+
+(pcase-dolist (`(,word ,function . ,properties)
+               `(("say" ,(voxmacs-dictate--joiner " ") :prose t)
+                 ("sentence" ,(lambda (w) (voxmacs-dictate--initial (string-join w " "))) :prose t)
+                 ("title" ,(voxmacs-dictate--joiner " " #'voxmacs-dictate--initial) :prose t)
+                 ("snake" ,(voxmacs-dictate--joiner "_"))
+                 ("dash" ,(voxmacs-dictate--joiner "-"))
+                 ("constant" ,(voxmacs-dictate--joiner "_" #'upcase))
+                 ("camel" ,(lambda (w) (concat (car w) (mapconcat #'voxmacs-dictate--initial (cdr w) ""))))
+                 ("pascal" ,(voxmacs-dictate--joiner "" #'voxmacs-dictate--initial))
+                 ("all cap" ,(voxmacs-dictate--joiner " " #'upcase))
+                 ("all down" ,(voxmacs-dictate--joiner " " #'downcase))
+                 ("dotted" ,(voxmacs-dictate--joiner "."))
+                 ("dub string" ,(lambda (w) (format "\"%s\"" (string-join w " "))))
+                 ("string" ,(lambda (w) (format "'%s'" (string-join w " "))))
+                 ("dunder" ,(voxmacs-dictate--joiner "__"))
+                 ("packed" ,(voxmacs-dictate--joiner "::"))
+                 ("padded" ,(lambda (w) (format " %s " (string-join w " "))))
+                 ("slasher" ,(lambda (w) (concat "/" (string-join w "/"))))
+                 ("conga" ,(voxmacs-dictate--joiner "/"))
+                 ("smash" ,(voxmacs-dictate--joiner ""))
+                 ("trot" ,(lambda (w) (concat (string-join w " ") " ")) :prose t)
+                 ("proud" ,(lambda (w) (voxmacs-dictate--initial (string-join w " "))) :prose t)
+                 ("leap" ,(lambda (w) (concat (voxmacs-dictate--initial (string-join w " ")) " ")) :prose t)))
+  (apply #'voxmacs-define-formatter word function properties))
+
+(defun voxmacs-dictate-delete-selection ()
+  "Delete the active region, which typed text replaces."
+  (when (use-region-p)
+    (delete-region (region-beginning) (region-end))
+    (deactivate-mark)))
 
 (defun voxmacs-dictate--joins-p (char prose)
   "Whether CHAR needs a space between it and inserted text."
@@ -58,10 +88,8 @@
   "Insert TEXT formatted by FORMATTER at point, replacing an active region.
 Add a space where it would run into a neighboring word.  Return markers
 around the inserted text."
-  (when (use-region-p)
-    (delete-region (region-beginning) (region-end))
-    (deactivate-mark))
-  (let ((prose (member formatter voxmacs-dictate--prose)))
+  (voxmacs-dictate-delete-selection)
+  (let ((prose (voxmacs-dictate--prose-p formatter)))
     (when (voxmacs-dictate--joins-p (char-before) prose) (insert " "))
     (let ((beg (point-marker)))
       (insert (voxmacs-dictate-format formatter text))
@@ -189,9 +217,7 @@ With RAW, TEXT is typed as it is, spaced but not changed."
   "Insert TEXT, spoken prose, at point, replacing an active region, the
 way `voxmacs-dictate-prose-string' types it.  Return markers around it,
 without the space before it."
-  (when (use-region-p)
-    (delete-region (region-beginning) (region-end))
-    (deactivate-mark))
+  (voxmacs-dictate-delete-selection)
   (let* ((typed (voxmacs-dictate-prose-string
                  text (buffer-substring-no-properties (max (point-min) (- (point) 200)) (point)) raw))
          (start (+ (point) (if (string-prefix-p " " typed) 1 0))))

@@ -106,6 +106,12 @@ runs an action on the selection or the cursor.
 | `ship <letters>` | Type the letters spelled, in capitals. |
 | `brief <abbreviation>` | Type the abbreviation spoken as name. |
 | `<pair> <wrap> <target>`, `<pair>` | Type the paired delimiters name names, with point between them. |
+| `math <operator>` | Type an operator in the language at point, such as " + " for "math plus" in Python. |
+| `is <comparison>` | Type a comparison in the language at point, such as " == " for "is equal" in Python. |
+| `put <keyword>` | Type a keyword in the language at point. |
+| `type <codetype>` | Type a type in the language at point. |
+| `returns <codetype>` | Type a function's return type in the language at point, such as " -> int" in Python. |
+| `funky <text>` | Start a function in the language at point, named by the dictated text in the language's naming convention, with point in its parameters. |
 | `<letter>`, `<symbol>`, `<arrow>`, `<specialkey>`, `<fkey>`, `<press> <keys>`, `<press> <mods>` | Press keys, each a list of modifier words and a key word. |
 | `run <emacs>` | Run the Emacs command spoken as name, prompting as M-x does. |
 | `go ahead` | Confirm the current prompt. |

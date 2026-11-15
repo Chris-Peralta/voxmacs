@@ -204,7 +204,7 @@ argument it was typed with.")
 
 ;;;; Typing and keys
 
-(voxmacs-define-command "type" (&key text)
+(voxmacs-define-command "typed" (&key text)
   "Type the symbol's TEXT, such as \"=>\" for \"dub arrow\"."
   (voxmacs--type-command text))
 
@@ -230,6 +230,43 @@ argument it was typed with.")
     (voxmacs--edit (lambda ()
                      (prog1 (list (voxmacs--type (concat (car d) (cdr d))))
                        (backward-char (length (cdr d))))))))
+
+;;;; Code
+
+(defun voxmacs--code-command (typed)
+  "Type TYPED, as `voxmacs-code-insert' takes it, as one voice command."
+  (voxmacs--edit (lambda () (list (voxmacs-code-insert typed)))))
+
+(voxmacs-define-command "math" (&key name)
+  "Type an operator in the language at point, such as \" + \" for \"math
+plus\" in Python."
+  :cursorless '(nil "(Talon) op plus, heard where the language has the operator" "heard everywhere, refusing where the language has none of that name; Emacs Lisp gets a form, (+ )")
+  (voxmacs--code-command (voxmacs-code-value :operators name)))
+
+(voxmacs-define-command "is" (&key name)
+  "Type a comparison in the language at point, such as \" == \" for \"is
+equal\" in Python."
+  (voxmacs--code-command (voxmacs-code-value :comparisons name)))
+
+(voxmacs-define-command "put" (&key name)
+  "Type a keyword in the language at point."
+  :cursorless '(nil "(Talon) one or more keywords" "one keyword")
+  (voxmacs--code-command (voxmacs-code-value :keywords name)))
+
+(voxmacs-define-command "type" (&key name)
+  "Type a type in the language at point."
+  (voxmacs--code-command (voxmacs-code-value :types name)))
+
+(voxmacs-define-command "returns" (&key name)
+  "Type a function's return type in the language at point, such as
+\" -> int\" in Python."
+  (voxmacs--code-command (voxmacs-code-returns name)))
+
+(voxmacs-define-command "funky" (&key text)
+  "Start a function in the language at point, named by the dictated
+TEXT in the language's naming convention, with point in its parameters."
+  :cursorless '(nil "(Talon) takes modifiers, as \"pub funky\"" "no modifiers")
+  (voxmacs--code-command (voxmacs-code-function text)))
 
 (voxmacs-define-command "key" (&key keys)
   "Press KEYS, each a list of modifier words and a key word."

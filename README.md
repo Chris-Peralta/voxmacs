@@ -52,6 +52,11 @@ practice text.
   a scope that a regexp matches with `voxmacs-custom-scopes`.
   [docs/example-config.el](docs/example-config.el) shows them and the
   hat settings.
+- In Python and Emacs Lisp, and in their Org and Markdown code blocks,
+  "math plus", "is equal", "put return", "type integer", "returns string",
+  "funky get user" and snippets such as "snip if" type code.
+  `voxmacs-define-language` adds a language, and
+  `voxmacs-define-formatter` a formatter.
 - `voxmacs-run-command`: type a command instead of speaking it.
 - `voxmacs-help`: what to say for every action and command, with your
   renames and custom rows ([docs/commands.md](docs/commands.md) has the

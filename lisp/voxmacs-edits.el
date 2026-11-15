@@ -258,7 +258,7 @@ after \"to\", or after or before them."
           ("after" (goto-char end))
           ("before" (goto-char beg))
           (_ (delete-region beg end) (goto-char beg)))
-        (voxmacs-snippets--call :insert snippet nil)))))
+        (voxmacs-snippets-insert snippet nil)))))
 
 (defun voxmacs--snippet-wrap (sources snippet)
   "Wrap each of SOURCES in the snippet SNIPPET."
@@ -268,7 +268,7 @@ after \"to\", or after or before them."
         (let ((text (buffer-substring beg end)))
           (delete-region beg end)
           (goto-char beg)
-          (voxmacs-snippets--call :insert snippet text))))))
+          (voxmacs-snippets-insert snippet text))))))
 
 (voxmacs-define-action "snip make" (sources)
   "Start a new snippet holding the targets' text."

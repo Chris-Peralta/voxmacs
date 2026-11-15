@@ -65,6 +65,14 @@ installed, else the first other mode defined, or nil."
 
 ;;;; Code blocks
 
+(defun voxmacs-languages-name (pos)
+  "The language at POS, a name such as \"python\": the forced one, a code
+block's or the major mode's, or nil."
+  (if-let* ((name (or voxmacs-language (nth 2 (voxmacs-languages-block-at pos)))))
+      (let ((name (downcase name)))
+        (or (cdr (assoc name voxmacs-languages--aliases)) name))
+    (car (seq-find (lambda (e) (seq-some #'derived-mode-p (nthcdr 2 e))) voxmacs-languages--modes))))
+
 (defun voxmacs-languages-block-mode (name)
   "Major mode for code blocks in language NAME, from `org-src-lang-modes'
 or `markdown-code-lang-modes' first.  A mode with a tree-sitter variant

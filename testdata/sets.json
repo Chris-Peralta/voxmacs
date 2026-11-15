@@ -25,5 +25,11 @@
                                          "help voxmacs", "help alphabet", "help symbols", "help formatters", "help scopes"],
                           "action": ["narrow", "tidy", "fuse", "break point", "snip make"],
                           "customcommand": [], "customcount": [], "customaction": [], "snippet": []},
-              "per_entry": 6, "fill": "mode-words.json"}}
+              "per_entry": 6, "fill": "mode-words.json"}},
+  {"name": "code8", "covers": "code insertion: operators, comparisons, keywords, types, the languages' snippets and funky, sampled; run with -slots testdata/mode-words.json",
+   "sample": {"entries": {"operator": [], "comparison": [], "keyword": [], "codetype": [],
+                          "snippet": ["if", "else", "else when", "for", "while", "try", "with", "class", "from import", "match", "main",
+                                      "when", "unless", "let", "cond"],
+                          "{funky}": ["funky"]},
+              "per_entry": 3, "fill": "mode-words.json"}}
 ]

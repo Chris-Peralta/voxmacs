@@ -6,11 +6,13 @@
 
 ;; The snippets the "snip" actions name: the snippet slot holds the
 ;; snippets of the buffer, and `voxmacs-snippet-functions' lists, inserts
-;; and makes them, with yasnippet by default.
+;; and makes them, with yasnippet by default.  The languages' snippets
+;; (`voxmacs-define-language') fill in where it has none of that name.
 
 ;;; Code:
 
 (require 'voxmacs-actions)
+(require 'voxmacs-code)
 
 (defvar yas-minor-mode)
 (defvar yas-selected-text)
@@ -20,6 +22,8 @@
 (declare-function yas-active-keys "yasnippet")
 (declare-function yas-expand "yasnippet")
 (declare-function yas-new-snippet "yasnippet")
+(declare-function yas-expand-snippet "yasnippet")
+(defvar yas-indent-line)
 
 (defun voxmacs-snippets--yas-names ()
   "The keys of the yasnippet snippets of this buffer that are words."
@@ -58,7 +62,22 @@ and :make takes text and starts a new snippet holding it."
 (defun voxmacs-snippets--call (key &rest args)
   (apply (plist-get voxmacs-snippet-functions key) args))
 
-(voxmacs-define-slot "snippet" :words (lambda () (voxmacs-snippets--call :names)))
+(defun voxmacs-snippets-insert (name text)
+  "Insert the snippet NAME at point, around TEXT when non-nil: the one
+`voxmacs-snippet-functions' has, else the language's."
+  (let ((template (voxmacs-code-snippet name)))
+    (cond ((member name (voxmacs-snippets--call :names)) (voxmacs-snippets--call :insert name text))
+          ((not template) (user-error "no snippet %s here" name))
+          ((bound-and-true-p yas-minor-mode)
+           (let ((yas-indent-line 'fixed)
+                 (mark-active nil)
+                 (yas-selected-text text)
+                 (yas-wrap-around-region (and text t)))
+             (yas-expand-snippet template)))
+          (t (voxmacs-code-expand template text)))))
+
+(voxmacs-define-slot "snippet"
+  :words (lambda () (seq-union (voxmacs-snippets--call :names) (voxmacs-code-words :snippets))))
 
 (provide 'voxmacs-snippets)
 ;;; voxmacs-snippets.el ends here

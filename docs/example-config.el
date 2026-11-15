@@ -84,6 +84,17 @@
                (let ((start (window-start)))
                  (list (cons (copy-marker start) (copy-marker start)))))))
 
+;; A formatter, "shout hello" typing "HELLO!", and code in Ruby: "math
+;; spaceship", "put end" and "funky to string".  A language's words are
+;; heard in every buffer and refused where the language lacks them.
+(with-eval-after-load 'voxmacs
+  (voxmacs-define-formatter "shout" (lambda (words) (concat (upcase (string-join words " ")) "!")))
+  (voxmacs-define-language "ruby"
+    :operators '(("plus" . " + ") ("spaceship" . " <=> "))
+    :keywords '(("return" . "return ") ("end" . "end"))
+    :function '("def %s(" . ")")
+    :naming "snake"))
+
 ;; The phrase that wakes voxmacs after "sleep now".
 (setopt voxmacs-wake-phrase "hey voxmacs")
 

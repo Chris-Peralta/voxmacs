@@ -39,6 +39,9 @@ func TestSampledPhrasesSayTheEntry(t *testing.T) {
 	if phrase, ok := m.Sample(r, "customcommand", "git stage"); !ok || phrase != "git stage" {
 		t.Errorf("sampled %q for a runtime slot's entry", phrase)
 	}
+	if phrase, ok := m.Sample(r, Literal("funky"), "funky"); !ok || !strings.HasPrefix(phrase, "funky ") {
+		t.Errorf("sampled %q for a literal", phrase)
+	}
 	if _, ok := m.Sample(r, "no such slot", "anything"); ok {
 		t.Error("sampled a slot no template names")
 	}

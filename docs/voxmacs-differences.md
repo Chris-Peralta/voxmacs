@@ -57,6 +57,10 @@ any new commands have been chosen to limit mishearings and performance.
 | git no stage, git restore | git unstage, git revert | "git unstage" was heard as "git stage", "git revert" as "reverse" |
 | step in | step into (Talon) | "step into" was heard as "tab" |
 | find, find back, find next, find last | hunt this, hunt next (Talon) | "hunt" is cursorfree's occur, and "search next" was dropped more |
+| math plus, math equals | op plus, op equals (Talon) | "op" was dropped or heard as "up" |
+| math floor divide | op int divide (Talon) | "int divide" was heard as "divide" |
+| put else when, snip else when | put elif (Talon) | "elif" and "else if" lost the "if" |
+| put asynchronous, put delete | put async, put dell (Talon) | "async" was heard as "as", "dell" as "down" |
 
 ## Behavior
 
@@ -102,6 +106,9 @@ any new commands have been chosen to limit mishearings and performance.
 | force python | sets the language everywhere | sets it for the current buffer, and only for languages Emacs has a mode for |
 | scratch that | undoes the last thing you dictated | undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since |
 | redo that | (Talon) redoes the last undo | redoes the last "scratch that" in every buffer it changed, until you say another command |
+| math | (Talon) op plus, heard where the language has the operator | heard everywhere, refusing where the language has none of that name; Emacs Lisp gets a form, (+ ) |
+| put | (Talon) one or more keywords | one keyword |
+| funky | (Talon) takes modifiers, as "pub funky" | no modifiers |
 | recent list | in a window | in the echo area, the last ten |
 | copy to vocab | teaches the recognizer the word | types the word when you say it, as a replacement, since the dictation model can't learn words |
 | split grow, split shrink | (Talon) | five lines or columns, or as many as you say |

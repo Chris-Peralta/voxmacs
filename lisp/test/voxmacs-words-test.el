@@ -53,7 +53,6 @@ a user's, and those heard only in a mode."
                  (sort (voxmacs-test--slot "abbreviation") #'string<))))
 
 (ert-deftest voxmacs-word-lists-in-lisp-match-the-vocabulary ()
-  (should-not (seq-difference voxmacs-dictate--prose (voxmacs-test--slot "formatter")))
   (should-not (seq-difference (mapcar #'car voxmacs-hats--spoken-shapes) (voxmacs-test--slot "shape")))
   (should (equal (sort (mapcar #'car voxmacs--command-rows) #'string<)
                  (sort (append (voxmacs-test--slot "rowcommand") (voxmacs-test--slot "countcommand")) #'string<)))

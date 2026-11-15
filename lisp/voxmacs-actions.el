@@ -24,6 +24,7 @@
 (require 'voxmacs-grammar)
 (require 'voxmacs-commands)
 (require 'voxmacs-dictate)
+(require 'voxmacs-code)
 (require 'voxmacs-scopes)
 (require 'voxmacs-languages)
 (require 'voxmacs-targets)
@@ -486,6 +487,11 @@ customaction slots to their sorted words."
 (defconst voxmacs--table-slots
   `(("symbol" . ,(lambda () (mapcar #'car voxmacs-symbols)))
     ("typed" . ,(lambda () (mapcar #'car voxmacs-typed)))
+    ("formatter" . voxmacs-dictate-formatters)
+    ("operator" . ,(lambda () (voxmacs-code-words :operators)))
+    ("comparison" . ,(lambda () (voxmacs-code-words :comparisons)))
+    ("keyword" . ,(lambda () (voxmacs-code-words :keywords)))
+    ("codetype" . ,(lambda () (voxmacs-code-words :types)))
     ("language" . ,(lambda () (mapcar #'car voxmacs-language-names)))
     ("plural" . ,(lambda () (voxmacs--plurals-of "scope")))
     ("codeplural" . ,(lambda () (voxmacs--plurals-of "codescope")))
@@ -574,9 +580,7 @@ answering a prompt edits at once."
 (defun voxmacs--type (string)
   "Insert STRING at point, replacing an active region.  Return markers
 around it."
-  (when (use-region-p)
-    (delete-region (region-beginning) (region-end))
-    (deactivate-mark))
+  (voxmacs-dictate-delete-selection)
   (let ((beg (point-marker)))
     (insert string)
     (cons beg (point-marker))))

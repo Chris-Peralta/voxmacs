@@ -1,0 +1,1745 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "put prog n",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "type any",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "is none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "math plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "math equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "put else when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "returns union",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "returns complex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "math plus equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "put with",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "put true",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "math plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "put finally",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "put require",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "is less or equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "is in",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "put when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "put try",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "math times",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "type integer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "math equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "type string",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "put require",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "type list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "math bit not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "math divide equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "type byte array",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "math bit ex or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "snip when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "put is",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "is not in",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "while wrap block and head char",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 33,
+   "text": "returns object",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "is less",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "put require",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "is less or equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "put assert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "put case",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 39,
+   "text": "math left shift",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "math bit not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "from import wrap number six between glyph special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "put assert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "put continue",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 44,
+   "text": "is equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 45,
+   "text": "is greater or equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "put let",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "math or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "class wrap problem and down eight past three",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "math subscript",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "math mod equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "snip for",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "is not equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "returns union",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "put none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "put as",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "math lambda",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "math bit or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "math divide",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "put if",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "put cond",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "math bit and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "put yield",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "put and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "is equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "math right shift",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "type string",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "math or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "returns sequence",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "put not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "type bytes",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "else when wrap mark",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "put match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "math decrement",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "put with",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "is less",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "put non local",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 77,
+   "text": "returns complex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "type any",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "snip when to zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "snip if",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 81,
+   "text": "put prog n",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "put from",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "snip else when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 84,
+   "text": "is none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 85,
+   "text": "returns boolean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 86,
+   "text": "put false",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 87,
+   "text": "put is",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 88,
+   "text": "math bit and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 89,
+   "text": "math and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 90,
+   "text": "unless wrap car special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 91,
+   "text": "put deaf",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 92,
+   "text": "put raise",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 93,
+   "text": "put global",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 94,
+   "text": "put else when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 95,
+   "text": "returns callable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 96,
+   "text": "math and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 97,
+   "text": "main wrap box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 98,
+   "text": "math not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 99,
+   "text": "put import",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 100,
+   "text": "put match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "with wrap short block and chapter empty",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "try wrap down fourteen slice eighteen and pink hole special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 103,
+   "text": "put break",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "while wrap nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 105,
+   "text": "put assert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "math divide equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "put unless",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 108,
+   "text": "match wrap until environment register hush",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 109,
+   "text": "put a wait",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 110,
+   "text": "type iterable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 111,
+   "text": "math times",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 112,
+   "text": "returns sequence",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 113,
+   "text": "put except",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 114,
+   "text": "with wrap yellow cross zero past glyph zero glyph five clip",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 115,
+   "text": "is less",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "put let",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 117,
+   "text": "math and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "type tuple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 119,
+   "text": "snip else",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 120,
+   "text": "put when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 121,
+   "text": "is equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 122,
+   "text": "type set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 123,
+   "text": "put else",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 124,
+   "text": "put delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 125,
+   "text": "put lambda",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 126,
+   "text": "put prog n",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 127,
+   "text": "put finally",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 128,
+   "text": "from import wrap register crunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 129,
+   "text": "math increment",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 130,
+   "text": "put lambda",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 131,
+   "text": "put for",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 132,
+   "text": "put yield",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 133,
+   "text": "put asynchronous",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 134,
+   "text": "math bit and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 135,
+   "text": "type byte array",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 136,
+   "text": "put deaf",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 137,
+   "text": "math floor divide",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 138,
+   "text": "returns complex",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 139,
+   "text": "math times equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 140,
+   "text": "math floor divide",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 141,
+   "text": "put else",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 142,
+   "text": "put none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 143,
+   "text": "returns set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 144,
+   "text": "put else",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 145,
+   "text": "is not none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 146,
+   "text": "math decrement",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 147,
+   "text": "main wrap head seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 148,
+   "text": "put unless",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 149,
+   "text": "math minus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 150,
+   "text": "put or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 151,
+   "text": "funky list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 152,
+   "text": "returns set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 153,
+   "text": "put try",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 154,
+   "text": "type iterable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 155,
+   "text": "snip match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 156,
+   "text": "math mod",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 157,
+   "text": "is greater",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 158,
+   "text": "try wrap problem",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 159,
+   "text": "put when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 160,
+   "text": "put let star",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 161,
+   "text": "is not in",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 162,
+   "text": "put let star",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 163,
+   "text": "while wrap up twenty one slice seventeen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 164,
+   "text": "math subscript",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 165,
+   "text": "put while",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 166,
+   "text": "put pass",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 167,
+   "text": "type no return",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 168,
+   "text": "math mod",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 169,
+   "text": "put raise",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 170,
+   "text": "put cond",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 171,
+   "text": "returns float",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 172,
+   "text": "is not none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 173,
+   "text": "put try",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 174,
+   "text": "put while",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 175,
+   "text": "is less or equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 176,
+   "text": "put import",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 177,
+   "text": "put return",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 178,
+   "text": "math bit or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 179,
+   "text": "is not in",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 180,
+   "text": "put continue",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 181,
+   "text": "returns callable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 182,
+   "text": "type frozen set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 183,
+   "text": "is none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 184,
+   "text": "math bit or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 185,
+   "text": "math not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 186,
+   "text": "put asynchronous",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 187,
+   "text": "math increment",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 188,
+   "text": "class wrap mark",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 189,
+   "text": "put for",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 190,
+   "text": "put global",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 191,
+   "text": "returns dictionary",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 192,
+   "text": "returns float",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 193,
+   "text": "returns list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 194,
+   "text": "put or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 195,
+   "text": "put and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 196,
+   "text": "snip when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 197,
+   "text": "type string",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 198,
+   "text": "returns dictionary",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 199,
+   "text": "math minus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 200,
+   "text": "is greater",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 201,
+   "text": "put defvar",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 202,
+   "text": "put global",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 203,
+   "text": "else when wrap its",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 204,
+   "text": "math right shift",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 205,
+   "text": "is in",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 206,
+   "text": "returns none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 207,
+   "text": "is greater or equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 208,
+   "text": "math bit not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 209,
+   "text": "type dictionary",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 210,
+   "text": "snip cond",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 211,
+   "text": "put finally",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 212,
+   "text": "math or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 213,
+   "text": "math power",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 214,
+   "text": "is greater",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 215,
+   "text": "put delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 216,
+   "text": "type object",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 217,
+   "text": "put with",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 218,
+   "text": "funky list list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 219,
+   "text": "returns tuple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 220,
+   "text": "math bit ex or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 221,
+   "text": "returns no return",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 222,
+   "text": "put not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 223,
+   "text": "math divide equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 224,
+   "text": "put lambda",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 225,
+   "text": "put let star",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 226,
+   "text": "returns bytes",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 227,
+   "text": "returns iterable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 228,
+   "text": "put else when",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 229,
+   "text": "put non local",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 230,
+   "text": "math divide",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 231,
+   "text": "put none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 232,
+   "text": "cond wrap visible",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 233,
+   "text": "math plus equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 234,
+   "text": "returns union",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 235,
+   "text": "math mod equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 236,
+   "text": "let wrap blue urge",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 237,
+   "text": "snip if",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 238,
+   "text": "put delete",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 239,
+   "text": "returns bytes",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 240,
+   "text": "let wrap bounds past problem",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 241,
+   "text": "put if",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 242,
+   "text": "math minus equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 243,
+   "text": "type none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 244,
+   "text": "is not none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 245,
+   "text": "math plus equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 246,
+   "text": "is not equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 247,
+   "text": "put class",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 248,
+   "text": "snip unless",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 249,
+   "text": "snip match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 250,
+   "text": "put asynchronous",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 251,
+   "text": "type sequence",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 252,
+   "text": "put class",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 253,
+   "text": "put from",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 254,
+   "text": "returns integer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 255,
+   "text": "put defvar",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 256,
+   "text": "put except",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 257,
+   "text": "math times",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 258,
+   "text": "returns no return",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 259,
+   "text": "put defvar",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 260,
+   "text": "type float",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 261,
+   "text": "returns list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 262,
+   "text": "snip if after that between trailing",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 263,
+   "text": "snip unless",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 264,
+   "text": "class wrap last nine blocks",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 265,
+   "text": "type object",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 266,
+   "text": "math equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 267,
+   "text": "put as",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 268,
+   "text": "returns none",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 269,
+   "text": "put a wait",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 270,
+   "text": "for wrap zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 271,
+   "text": "put except",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 272,
+   "text": "math floor divide",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 273,
+   "text": "type any",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 274,
+   "text": "put return",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 275,
+   "text": "is not equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 276,
+   "text": "put true",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 277,
+   "text": "put false",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 278,
+   "text": "put match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 279,
+   "text": "math bit ex or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 280,
+   "text": "math mod equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 281,
+   "text": "put return",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 282,
+   "text": "put break",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 283,
+   "text": "main wrap split twelve and leading until its",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 284,
+   "text": "type frozen set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 285,
+   "text": "snip else",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 286,
+   "text": "is in",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 287,
+   "text": "math lambda",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 288,
+   "text": "snip else",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 289,
+   "text": "math power",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 290,
+   "text": "put for",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 291,
+   "text": "put class",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 292,
+   "text": "put not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 293,
+   "text": "put let",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 294,
+   "text": "try wrap register trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 295,
+   "text": "math subscript",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 296,
+   "text": "is greater or equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 297,
+   "text": "math minus equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 298,
+   "text": "math not",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 299,
+   "text": "put raise",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 300,
+   "text": "put import",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 301,
+   "text": "cond wrap token register queen slice number ten",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 302,
+   "text": "math divide",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 303,
+   "text": "put continue",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 304,
+   "text": "put as",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 305,
+   "text": "returns callable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 306,
+   "text": "type frozen set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 307,
+   "text": "returns byte array",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 308,
+   "text": "math minus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 309,
+   "text": "type boolean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 310,
+   "text": "put unless",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 311,
+   "text": "math increment",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 312,
+   "text": "funky next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 313,
+   "text": "math lambda",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 314,
+   "text": "math plus",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 315,
+   "text": "put deaf",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 316,
+   "text": "put a wait",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 317,
+   "text": "put case",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 318,
+   "text": "put yield",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 319,
+   "text": "math times equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 320,
+   "text": "snip with after end of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 321,
+   "text": "math left shift",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 322,
+   "text": "put cond",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 323,
+   "text": "math mod",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 324,
+   "text": "put pass",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 325,
+   "text": "type tuple",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 326,
+   "text": "returns boolean",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 327,
+   "text": "put true",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 328,
+   "text": "put or",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 329,
+   "text": "put pass",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 330,
+   "text": "put if",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 331,
+   "text": "snip let",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 332,
+   "text": "math times equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 333,
+   "text": "snip for to trim pair right paint number one past source",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 334,
+   "text": "put from",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 335,
+   "text": "put while",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 336,
+   "text": "from import wrap car special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 337,
+   "text": "put and",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 338,
+   "text": "put break",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 339,
+   "text": "put case",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 340,
+   "text": "math right shift",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 341,
+   "text": "put is",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 342,
+   "text": "put non local",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 343,
+   "text": "math left shift",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 344,
+   "text": "math power",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 345,
+   "text": "type integer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 346,
+   "text": "math decrement",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 347,
+   "text": "put false",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 348,
+   "text": "math minus equals",
+   "vocabulary": "awake"
+  }
+ ]
+}
