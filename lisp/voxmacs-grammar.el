@@ -110,11 +110,25 @@ makes \"split right\" \"window right\"."
       entry))
 
 (defun voxmacs-grammar-slots ()
-  "Slots as an alist of (NAME-STRING . WORDS)."
-  (mapcar (lambda (s)
-            (let ((name (symbol-name (car s))))
-              (cons name (cdr (or (assoc name voxmacs-grammar--runtime-slots) s)))))
-          (voxmacs-grammar--get 'slots)))
+  "Slots as an alist of (NAME-STRING . WORDS).  A copy has the words of
+its original unless it was filled at runtime."
+  (let ((slots (mapcar (lambda (s)
+                         (let ((name (symbol-name (car s))))
+                           (cons name (cdr (or (assoc name voxmacs-grammar--runtime-slots) s)))))
+                       (voxmacs-grammar--get 'slots))))
+    (append slots
+            (mapcar (pcase-lambda (`(,copy . ,original))
+                      (let ((name (symbol-name copy)))
+                        (cons name (cdr (or (assoc name voxmacs-grammar--runtime-slots)
+                                            (assoc original slots))))))
+                    (voxmacs-grammar--get 'copies)))))
+
+(defun voxmacs-grammar-unset-runtime-slots (names)
+  "Give the slots NAMES, strings, their words from the vocabulary file again."
+  (setq voxmacs-grammar--runtime-slots
+        (seq-remove (lambda (s) (member (car s) names)) voxmacs-grammar--runtime-slots)
+        voxmacs-grammar--runtime-tick (1+ voxmacs-grammar--runtime-tick))
+  (run-hooks 'voxmacs-grammar-change-hook))
 
 (defun voxmacs-grammar--parts (vocabulary)
   "The vocabularies VOCABULARY is made of: its mix, or itself."
@@ -462,8 +476,8 @@ spoken, and a numbered window (\"this split two\") adds :window."
                   (list :literal (string (voxmacs-grammar-letter-char (cdar (funcall get "grapheme"))))))
                  ((funcall get "numb") (list :literal (voxmacs-grammar--digits (assoc "number" bindings))))
                  ((funcall get "register") (list :mark "register" :letter (funcall get "letter")))
-                 ((funcall get "grapheme")
-                  (append (list :color (or (funcall get "color") "default") :letter (cdar (funcall get "grapheme")))
+                 ((funcall get "hat")
+                  (append (list :color (or (funcall get "color") "default") :letter (cdar (funcall get "hat")))
                           (when-let* ((shape (funcall get "shape"))) (list :shape shape))))
                  ((funcall get "line")
                   (let ((line (funcall get "line")))

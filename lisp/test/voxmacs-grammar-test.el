@@ -54,8 +54,14 @@
             (voxmacs-grammar-set-runtime-slot (symbol-name name) words))
           (dolist (c (alist-get 'cases conf))
             (let-alist c
-              (should (equal (list .vocabulary .input (voxmacs-grammar-parse .input (intern .vocabulary)))
-                             (list .vocabulary .input (voxmacs-test--expect->plist .expect)))))))
+              (let ((shared (copy-alist voxmacs-grammar--runtime-slots)))
+                (pcase-dolist (`(,name . ,words) .slots)
+                  (voxmacs-grammar-set-runtime-slot (symbol-name name) words))
+                (should (equal (list .vocabulary .input (voxmacs-grammar-parse .input (intern .vocabulary)))
+                               (list .vocabulary .input (voxmacs-test--expect->plist .expect))))
+                (when .slots
+                  (setq voxmacs-grammar--runtime-slots shared)
+                  (voxmacs-grammar-set-runtime-slot "emacs" (cdr (assoc "emacs" shared))))))))
       (setq voxmacs-grammar--runtime-slots saved)
       (voxmacs-grammar-set-runtime-slot "emacs" (cdr (assoc "emacs" saved))))))
 

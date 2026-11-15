@@ -61,6 +61,8 @@ any new commands have been chosen to limit mishearings and performance.
 | math floor divide | op int divide (Talon) | "int divide" was heard as "divide" |
 | put else when, snip else when | put elif (Talon) | "elif" and "else if" lost the "if" |
 | put asynchronous, put delete | put async, put dell (Talon) | "async" was heard as "as", "dell" as "down" |
+| put type define | put type deaf (Talon, C) | "type deaf" was heard as "put deaf", Python's def |
+| type slice, returns slice | type string slice (Talon, Rust) | "type" was dropped, leaving the "string" formatter |
 
 ## Behavior
 
@@ -83,6 +85,7 @@ any new commands have been chosen to limit mishearings and performance.
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
 | hat shapes and colors | turned on and off in Cursorless's settings | `voxmacs-hat-colors` turns default colors off, `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` turn shapes, navy and apricot on |
+| no hats | hats are always drawn | `voxmacs-hats` off draws none, and the hat words stop being commands |
 
 ## Actions and commands
 

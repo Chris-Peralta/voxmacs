@@ -226,3 +226,9 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
             (should (equal (buffer-name) "*voxmacs tutorial*"))
             (should (equal (buffer-substring (point) (line-end-position)) step))))
       (when (get-buffer "*voxmacs tutorial*") (kill-buffer "*voxmacs tutorial*")))))
+
+(ert-deftest voxmacs-tutorial-needs-hats ()
+  (let ((voxmacs-hats nil))
+    (should-error (voxmacs-tutorial) :type 'user-error)
+    (should-error (voxmacs-tutorial-code) :type 'user-error)))
+

@@ -90,20 +90,70 @@ is a word, but not a scope's, is refused unless :unspoken."
 PROPS may hold :scope, which also sets how neighbors brought before or
 after are separated, :explicit for a target whose bounds came from a
 modifier, and :just for one deleted and joined without inference."
-  (let* ((scope (plist-get props :scope))
-         (between (if (plist-get props :just) ""
-                    (pcase (voxmacs-scopes--prop scope :separation)
-                      ('line (save-excursion
-                               (goto-char (car region))
-                               (concat "\n" (make-string (current-indentation) ?\s))))
-                      ('paragraph "\n\n")
-                      ('list ", ")
-                      ('none "")
-                      (_ " ")))))
+  (let ((between (cond ((plist-get props :just) "")
+                       ((eq (voxmacs-scopes--prop (plist-get props :scope) :separation) 'line)
+                        (voxmacs-scopes-separator (plist-get props :scope) region))
+                       (t (voxmacs-scopes--plain-separator (plist-get props :scope))))))
     (cursorfree-make-target region
                             :deletion-region (when (plist-get props :just) region)
                             :pre-insertion-string between :post-insertion-string between
                             :properties props)))
+
+(defun voxmacs-scopes--plain-separator (scope)
+  (pcase (voxmacs-scopes--prop scope :separation)
+    ('line "\n")
+    ('paragraph "\n\n")
+    ('list ", ")
+    ('none "")
+    (_ " ")))
+
+(defun voxmacs-scopes-separator (scope region)
+  "What goes between the instance of SCOPE at REGION and a neighbor beside
+it.  New lines keep the instance's indentation, and in code so do blank
+lines."
+  (let ((indent (save-excursion (goto-char (car region)) (make-string (current-indentation) ?\s))))
+    (pcase (voxmacs-scopes--prop scope :separation)
+      ('line (concat "\n" indent))
+      ('paragraph (concat "\n\n" (and (voxmacs-scopes--code-p (car region)) indent)))
+      ('list (voxmacs-scopes--list-separator scope region))
+      (_ (voxmacs-scopes--plain-separator scope)))))
+
+(defun voxmacs-scopes-with-separator (target)
+  "TARGET, a scope's instance, with the separator its neighbors get, or
+TARGET itself."
+  (let ((scope (and (cursorfree-region-p target) (voxmacs-scopes-prop target :scope))))
+    (if (or (not scope) (voxmacs-scopes-prop target :just)
+            (not (memq (voxmacs-scopes--prop scope :separation) '(paragraph list))))
+        target
+      (let ((between (with-current-buffer (marker-buffer (car (cursorfree-region-content-region target)))
+                       (voxmacs-scopes-separator scope (cursorfree-region-content-region target))))
+            (copy (copy-cursorfree-region target)))
+        (setf (cursorfree-region-pre-insertion-string copy) between
+              (cursorfree-region-post-insertion-string copy) between)
+        copy))))
+
+(defun voxmacs-scopes--code-p (pos)
+  "Whether POS is in code: a code block, a forced language or a code mode."
+  (or voxmacs-language (voxmacs-languages-block-at pos) (derived-mode-p 'prog-mode)))
+
+(defun voxmacs-scopes--lisp-p (pos)
+  "Whether the code at POS is Lisp."
+  (if-let* ((name (voxmacs-languages-name pos))
+            (mode (voxmacs-languages-mode name)))
+      (provided-mode-derived-p mode 'lisp-data-mode)
+    (derived-mode-p 'lisp-data-mode)))
+
+(defun voxmacs-scopes--list-separator (scope region)
+  "A comma and a space in a list on one line, or a comma and a new line
+indented to the instance in one that spans lines.  Lisp lists separate
+with the space or new line alone."
+  (save-excursion
+    (let* ((list (ignore-errors (voxmacs-scopes--iteration scope (car region))))
+           (lines (and list (goto-char (car list)) (search-forward "\n" (cdr list) t)))
+           (comma (if (voxmacs-scopes--lisp-p (car region)) "" ",")))
+      (if lines
+          (concat comma "\n" (progn (goto-char (car region)) (make-string (current-column) ?\s)))
+        (concat comma " ")))))
 
 (defun voxmacs-scopes-prop (target prop)
   (plist-get (cursorfree-region-properties target) prop))

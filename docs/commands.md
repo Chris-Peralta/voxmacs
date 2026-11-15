@@ -15,8 +15,8 @@ runs an action on the selection or the cursor.
 | `front <target>` | Put a cursor before each target. |
 | `post <target>` | Put a cursor after each target. |
 | `change <target>` | Delete the targets, leaving a cursor in each place. |
-| `drink <target>` | Open a line above each target. |
-| `pour <target>` | Open a line below each target. |
+| `drink <target>` | Start a new instance of each target's scope before it, or open a line above a target with no scope. |
+| `pour <target>` | Start a new instance of each target's scope after it, or open a line below a target with no scope. |
 | `extend <target>` | Select the targets too (Cursorless "append"). |
 | `extend front <target>` | Add a cursor before each target. |
 | `extend post <target>` | Add a cursor after each target. |

@@ -31,5 +31,8 @@
                           "snippet": ["if", "else", "else when", "for", "while", "try", "with", "class", "from import", "match", "main",
                                       "when", "unless", "let", "cond"],
                           "{funky}": ["funky"]},
+              "per_entry": 3, "fill": "mode-words.json"}},
+  {"name": "langs8", "covers": "the words code insertion added for JavaScript, TypeScript, Go, Rust, C, C++ and Java, sampled; run with -slots testdata/mode-words.json",
+   "sample": {"entries": {"operator": ["address of", "dereference"], "comparison": ["weak equal", "weak not equal"], "keyword": ["abstract", "auto", "catch", "const", "default", "defer", "do", "dynamic", "enum", "export", "extends", "extern", "fall through", "final", "function", "go", "go to", "implement", "implements", "inline", "instance of", "interface", "loop", "module", "move", "mutable", "namespace", "new", "package", "private", "protected", "public", "range", "select", "self", "size of", "static", "struct", "super", "switch", "template", "this", "throw", "throws", "trait", "type define", "undefined", "union", "unsafe", "unsigned", "use", "using", "var", "virtual", "void", "volatile", "where"], "codetype": ["box", "byte", "character", "double", "error", "hash map", "hash set", "long", "never", "number", "option", "result", "rune", "short", "size", "slice", "undefined", "unknown", "unsigned", "vector", "void"], "snippet": ["switch"]},
               "per_entry": 3, "fill": "mode-words.json"}}
 ]

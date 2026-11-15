@@ -62,24 +62,45 @@
   (deactivate-mark)
   (cursorfree-change (voxmacs--parallel sources)))
 
-(defun voxmacs--open-line (sources above)
-  "Open a line ABOVE or below each of SOURCES, with a cursor on it."
+(defun voxmacs--open-line-at (region above)
+  (funcall (if above #'cursorfree-drink #'cursorfree-pour) (cursorfree-make-target region))
+  (when (derived-mode-p 'prog-mode) (indent-according-to-mode)))
+
+(defun voxmacs--new-instance (sources before)
+  "Start an instance of each source's scope BEFORE or after it, with a
+cursor where it goes, or open a line for a source with no scope or a
+line."
   (deactivate-mark)
-  (cursorfree-on-content-region-cursor-effect (voxmacs--parallel sources)
-    (lambda (r)
-      (funcall (if above #'cursorfree-drink #'cursorfree-pour) (cursorfree-make-target r))
-      (when (derived-mode-p 'prog-mode) (indent-according-to-mode))))
+  (let ((separators
+         (mapcar (lambda (s)
+                   (let ((r (voxmacs--region s))
+                         (scope (voxmacs-scopes-prop s :scope)))
+                     (cons (car r)
+                           (unless (or (not scope) (voxmacs-scopes-line-p scope))
+                             (with-current-buffer (marker-buffer (car r))
+                               (voxmacs-scopes-separator scope r))))))
+                 sources)))
+    (cursorfree-on-content-region-cursor-effect (voxmacs--parallel sources)
+      (lambda (r)
+        (let ((separator (cdr (seq-find (lambda (e) (and (eq (marker-buffer (car e)) (current-buffer))
+                                                         (= (car e) (car r))))
+                                        separators))))
+          (cond ((not separator) (voxmacs--open-line-at r before))
+                (before (goto-char (car r)) (save-excursion (insert separator)))
+                (t (goto-char (cdr r)) (insert separator)))))))
   (voxmacs-that (list (voxmacs--markers (cons (point) (point))))))
 
 (voxmacs-define-action "drink" (sources)
-  "Open a line above each target."
+  "Start a new instance of each target's scope before it, or open a line
+above a target with no scope."
   :cursor t
-  (voxmacs--open-line sources t))
+  (voxmacs--new-instance sources t))
 
 (voxmacs-define-action "pour" (sources)
-  "Open a line below each target."
+  "Start a new instance of each target's scope after it, or open a line
+below a target with no scope."
   :cursor t
-  (voxmacs--open-line sources nil))
+  (voxmacs--new-instance sources nil))
 
 (defun voxmacs--extend (sources here side)
   "Select HERE, the cursors before, and SOURCES, or with SIDE `start' or

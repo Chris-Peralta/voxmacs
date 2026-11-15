@@ -25,6 +25,7 @@
 (require 'voxmacs-commands)
 (require 'voxmacs-dictate)
 (require 'voxmacs-code)
+(require 'voxmacs-code-languages)
 (require 'voxmacs-scopes)
 (require 'voxmacs-languages)
 (require 'voxmacs-targets)
@@ -691,7 +692,8 @@ keywords.  Return markers around each region \"that\" names afterwards."
 \"before\" it.  Return markers around each copy."
   (mapcar
    (lambda (dest)
-     (let* ((dest-region (cursorfree-content-region dest))
+     (let* ((dest (voxmacs-scopes-with-separator dest))
+            (dest-region (cursorfree-content-region dest))
             (at (copy-marker (if (equal position "after") (cdr dest-region) (car dest-region))))
             (end (copy-marker at t)))
        (pcase position

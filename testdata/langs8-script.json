@@ -1,0 +1,1250 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "put range",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "put mutable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "put unsafe",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "put extern",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "returns short",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "put this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "returns vector",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "is weak equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "put loop",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "put union",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "put loop",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "type slice",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "put unsafe",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "put default",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "put defer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "put volatile",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "put fall through",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "returns character",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "returns double",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "put move",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "put new",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "returns vector",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "returns double",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "type rune",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "put where",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "put private",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "put new",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "returns unsigned",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "type byte",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "put function",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "put instance of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "put const",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 33,
+   "text": "put interface",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "returns short",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "put unsafe",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "returns hash set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "put type define",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "put type define",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 39,
+   "text": "put extends",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "put default",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "put struct",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "put trait",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "put size of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 44,
+   "text": "put self",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 45,
+   "text": "put dynamic",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "type unknown",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "put const",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "type box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "put implement",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "put self",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "put do",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "put dynamic",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "put go to",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "put struct",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "put fall through",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "put final",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "type void",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "put extern",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "put inline",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "put throw",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "math dereference",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "type character",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "is weak not equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "put move",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "put void",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "put abstract",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "put module",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "put static",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "returns hash map",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "put switch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "put virtual",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "put struct",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "put inline",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "type unsigned",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "put catch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "snip switch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 77,
+   "text": "returns byte",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "put switch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "put package",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "type box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 81,
+   "text": "put range",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "put super",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "switch wrap between head token and slice blue zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 84,
+   "text": "put go",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 85,
+   "text": "type never",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 86,
+   "text": "put static",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 87,
+   "text": "math address of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 88,
+   "text": "type box",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 89,
+   "text": "put abstract",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 90,
+   "text": "put public",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 91,
+   "text": "put instance of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 92,
+   "text": "put switch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 93,
+   "text": "put var",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 94,
+   "text": "put protected",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 95,
+   "text": "put virtual",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 96,
+   "text": "returns long",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 97,
+   "text": "put virtual",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 98,
+   "text": "type never",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 99,
+   "text": "returns error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 100,
+   "text": "put final",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "is weak not equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "put go to",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 103,
+   "text": "put do",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "put public",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 105,
+   "text": "type double",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "put throws",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "put mutable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 108,
+   "text": "put void",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 109,
+   "text": "math dereference",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 110,
+   "text": "put final",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 111,
+   "text": "returns undefined",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 112,
+   "text": "put namespace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 113,
+   "text": "put const",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 114,
+   "text": "returns hash map",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 115,
+   "text": "returns result",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "put move",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 117,
+   "text": "returns size",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "put export",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 119,
+   "text": "type unknown",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 120,
+   "text": "put private",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 121,
+   "text": "type option",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 122,
+   "text": "put namespace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 123,
+   "text": "returns byte",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 124,
+   "text": "put export",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 125,
+   "text": "put where",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 126,
+   "text": "returns slice",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 127,
+   "text": "put extends",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 128,
+   "text": "put template",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 129,
+   "text": "put range",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 130,
+   "text": "put public",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 131,
+   "text": "put go to",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 132,
+   "text": "math address of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 133,
+   "text": "type unknown",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 134,
+   "text": "put self",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 135,
+   "text": "returns vector",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 136,
+   "text": "is weak equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 137,
+   "text": "put interface",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 138,
+   "text": "math address of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 139,
+   "text": "put protected",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 140,
+   "text": "is weak not equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 141,
+   "text": "put interface",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 142,
+   "text": "put throw",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 143,
+   "text": "put function",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 144,
+   "text": "put auto",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 145,
+   "text": "put auto",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 146,
+   "text": "returns long",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 147,
+   "text": "put use",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 148,
+   "text": "put package",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 149,
+   "text": "put fall through",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 150,
+   "text": "type never",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 151,
+   "text": "put package",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 152,
+   "text": "put trait",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 153,
+   "text": "put throw",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 154,
+   "text": "returns void",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 155,
+   "text": "put undefined",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 156,
+   "text": "put static",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 157,
+   "text": "type size",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 158,
+   "text": "returns rune",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 159,
+   "text": "returns rune",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 160,
+   "text": "put auto",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 161,
+   "text": "returns slice",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 162,
+   "text": "put default",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 163,
+   "text": "put super",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 164,
+   "text": "put select",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 165,
+   "text": "type hash set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 166,
+   "text": "put use",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 167,
+   "text": "put dynamic",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 168,
+   "text": "put using",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 169,
+   "text": "put do",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 170,
+   "text": "put template",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 171,
+   "text": "put implements",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 172,
+   "text": "put undefined",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 173,
+   "text": "put select",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 174,
+   "text": "put extends",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 175,
+   "text": "put mutable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 176,
+   "text": "type option",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 177,
+   "text": "put instance of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 178,
+   "text": "returns hash map",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 179,
+   "text": "put inline",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 180,
+   "text": "put template",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 181,
+   "text": "returns number",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 182,
+   "text": "put unsigned",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 183,
+   "text": "put implements",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 184,
+   "text": "snip switch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 185,
+   "text": "returns error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 186,
+   "text": "type number",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 187,
+   "text": "put select",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 188,
+   "text": "put void",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 189,
+   "text": "put unsigned",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 190,
+   "text": "put protected",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 191,
+   "text": "put throws",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 192,
+   "text": "put union",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 193,
+   "text": "put go",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 194,
+   "text": "put where",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 195,
+   "text": "returns result",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 196,
+   "text": "put using",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 197,
+   "text": "returns void",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 198,
+   "text": "put this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 199,
+   "text": "put type define",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 200,
+   "text": "put function",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 201,
+   "text": "put new",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 202,
+   "text": "put catch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 203,
+   "text": "put var",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 204,
+   "text": "is weak equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 205,
+   "text": "put throws",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 206,
+   "text": "type undefined",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 207,
+   "text": "type unsigned",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 208,
+   "text": "put enum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 209,
+   "text": "type long",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 210,
+   "text": "type short",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 211,
+   "text": "put export",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 212,
+   "text": "put union",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 213,
+   "text": "returns error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 214,
+   "text": "put use",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 215,
+   "text": "put volatile",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 216,
+   "text": "returns undefined",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 217,
+   "text": "put implement",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 218,
+   "text": "put enum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 219,
+   "text": "put enum",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 220,
+   "text": "put catch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 221,
+   "text": "put trait",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 222,
+   "text": "put defer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 223,
+   "text": "put this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 224,
+   "text": "type size",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 225,
+   "text": "put namespace",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 226,
+   "text": "put size of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 227,
+   "text": "put undefined",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 228,
+   "text": "type result",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 229,
+   "text": "put module",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 230,
+   "text": "put abstract",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 231,
+   "text": "put using",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 232,
+   "text": "put implement",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 233,
+   "text": "put volatile",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 234,
+   "text": "put super",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 235,
+   "text": "math dereference",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 236,
+   "text": "put unsigned",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 237,
+   "text": "returns hash set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 238,
+   "text": "type character",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 239,
+   "text": "put extern",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 240,
+   "text": "put var",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 241,
+   "text": "put defer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 242,
+   "text": "put size of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 243,
+   "text": "put private",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 244,
+   "text": "put loop",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 245,
+   "text": "put go",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 246,
+   "text": "returns option",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 247,
+   "text": "put implements",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 248,
+   "text": "put module",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 249,
+   "text": "type number",
+   "vocabulary": "awake"
+  }
+ ]
+}

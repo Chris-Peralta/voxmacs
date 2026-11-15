@@ -44,7 +44,8 @@ practice text.
   need the dictation model.
 - Hats come in more shapes and two more colors ("chuck blue fox air") once
   you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`, and in
-  fewer colors with `voxmacs-hat-colors`.
+  fewer colors with `voxmacs-hat-colors`. Turn them off with `voxmacs-hats`
+  and name targets by scope, row and marks instead.
 - Rename words, letters and commands with `voxmacs-spoken-forms`. Call
   any Emacs command at a target with `voxmacs-custom-actions`, or with
   no target with `voxmacs-custom-commands`. Teach a code scope a
@@ -52,7 +53,8 @@ practice text.
   a scope that a regexp matches with `voxmacs-custom-scopes`.
   [docs/example-config.el](docs/example-config.el) shows them and the
   hat settings.
-- In Python and Emacs Lisp, and in their Org and Markdown code blocks,
+- In Python, Emacs Lisp, JavaScript, TypeScript, Go, Rust, C, C++ and
+  Java, and in their Org and Markdown code blocks,
   "math plus", "is equal", "put return", "type integer", "returns string",
   "funky get user" and snippets such as "snip if" type code.
   `voxmacs-define-language` adds a language, and

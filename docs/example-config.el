@@ -24,6 +24,14 @@
 (with-eval-after-load 'voxmacs-hats
   (set-face-attribute 'voxmacs-hat-navy nil :foreground "#4060d0"))
 
+;; Bigger hats, if small ones are hard to tell apart.
+(setopt hatty-scale-factor 1.5)
+
+;; No hats at all: name targets by scope, position and marks ("take next
+;; funk", "take row twelve", "take glyph air").  The rest of this file
+;; says hats, so this stays off here.
+;; (setopt voxmacs-hats nil)
+
 ;; Which styles the tokens near the cursor get, and whether hats stay
 ;; put or move to the best tokens, are hatty's own options.  A lower
 ;; penalty puts a style nearer the cursor.

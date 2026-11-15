@@ -24,6 +24,7 @@ source blocks use, such as \"python\".  nil follows the major mode.")
 
 (defconst voxmacs-languages--modes
   '(("python" python python-ts-mode python-mode)
+    ("json" json json-ts-mode js-json-mode)
     ("js" javascript js-ts-mode js-mode)
     ("typescript" typescript typescript-ts-mode)
     ("tsx" tsx tsx-ts-mode)
@@ -38,11 +39,11 @@ source blocks use, such as \"python\".  nil follows the major mode.")
     ("sh" bash bash-ts-mode sh-mode)
     ("css" css css-ts-mode css-mode)
     ("html" html html-ts-mode mhtml-mode html-mode)
-    ("json" json json-ts-mode js-json-mode)
     ("yaml" yaml yaml-ts-mode yaml-mode)
     ("markdown" markdown markdown-ts-mode markdown-mode)
     ("elisp" nil emacs-lisp-mode))
-  "Language name, tree-sitter grammar, tree-sitter mode, then other modes.")
+  "Language name, tree-sitter grammar, tree-sitter mode, then other modes.
+A language whose mode derives from another's comes first.")
 
 (defconst voxmacs-languages--aliases
   '(("javascript" . "js") ("ts" . "typescript") ("c++" . "cpp") ("cs" . "csharp")

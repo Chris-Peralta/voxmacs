@@ -13,7 +13,10 @@
 
 (defun voxmacs-tutorial--open (file name mode)
   "Show a fresh copy of FILE in buffer NAME with major MODE and return it.
-Turns on `voxmacs-mode' so the copy has hats a command can name."
+Turns on `voxmacs-mode' so the copy has hats a command can name, and
+refuses when `voxmacs-hats' is off."
+  (unless voxmacs-hats
+    (user-error "The tutorial names hats; turn on `voxmacs-hats' first"))
   (unless (bound-and-true-p voxmacs-mode)
     (voxmacs-mode 1))
   (let ((buffer (get-buffer-create name)))

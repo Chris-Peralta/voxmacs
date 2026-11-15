@@ -24,6 +24,13 @@
   (when (bound-and-true-p voxmacs-mode)
     (voxmacs-hats-apply-styles)))
 
+(defcustom voxmacs-hats t
+  "Whether hats are drawn.  When nil, hatty does no work, the lines keep
+their spacing, and commands name targets by scopes, positions and marks
+only: \"take air\" is not a command."
+  :type 'boolean
+  :set #'voxmacs-hats--set-style)
+
 (defcustom voxmacs-hat-shapes nil
   "Hat shapes drawn besides the plain one, as in Cursorless's hat shape
 settings, which are off by default.  More shapes put hats on more tokens
@@ -56,7 +63,8 @@ them on fewer tokens.  Uncolored hats are always drawn."
 
 (defun voxmacs-hats-apply-styles ()
   "Draw the plain shape and `voxmacs-hat-shapes' in `voxmacs-hat-colors'
-and `voxmacs-hat-extra-colors', and let the grammar name only those."
+and `voxmacs-hat-extra-colors', and let the grammar name only those, or
+none when `voxmacs-hats' is nil."
   (unless voxmacs-hats--saved
     (setq voxmacs-hats--saved (cons hatty-shapes hatty-colors)))
   (pcase-let ((`(,shapes . ,colors) voxmacs-hats--saved))
@@ -67,13 +75,17 @@ and `voxmacs-hat-extra-colors', and let the grammar name only those."
                                (mapcar (lambda (c) (cons c (intern (format "voxmacs-hat-%s" c))))
                                        voxmacs-hat-extra-colors))))
   (voxmacs-grammar-set-runtime-slot
-   "shape" (seq-filter (lambda (w) (assq (voxmacs-hats--shape w) hatty-shapes))
-                       (voxmacs-grammar--get 'slots 'shape)))
+   "shape" (and voxmacs-hats (seq-filter (lambda (w) (assq (voxmacs-hats--shape w) hatty-shapes))
+                                         (voxmacs-grammar--get 'slots 'shape))))
   (voxmacs-grammar-set-runtime-slot
-   "color" (seq-filter (lambda (w) (assq (intern w) hatty-colors))
-                       (voxmacs-grammar--get 'slots 'color)))
-  (when global-hatty-mode
-    (global-hatty-mode -1)
+   "color" (and voxmacs-hats (seq-filter (lambda (w) (assq (intern w) hatty-colors))
+                                         (voxmacs-grammar--get 'slots 'color))))
+  (let ((copies (mapcar (lambda (c) (symbol-name (car c))) (voxmacs-grammar--get 'copies))))
+    (if voxmacs-hats
+        (voxmacs-grammar-unset-runtime-slots copies)
+      (dolist (copy copies) (voxmacs-grammar-set-runtime-slot copy nil))))
+  (global-hatty-mode -1)
+  (when voxmacs-hats
     (global-hatty-mode 1)))
 
 (defun voxmacs-hats-restore-styles ()
@@ -82,15 +94,13 @@ and `voxmacs-hat-extra-colors', and let the grammar name only those."
     (setq hatty-shapes (car voxmacs-hats--saved)
           hatty-colors (cdr voxmacs-hats--saved)
           voxmacs-hats--saved nil))
-  (setq voxmacs-grammar--runtime-slots
-        (seq-remove (lambda (s) (member (car s) '("shape" "color"))) voxmacs-grammar--runtime-slots)
-        voxmacs-grammar--runtime-tick (1+ voxmacs-grammar--runtime-tick))
-  (run-hooks 'voxmacs-grammar-change-hook))
+  (voxmacs-grammar-unset-runtime-slots
+   (append '("shape" "color") (mapcar (lambda (c) (symbol-name (car c))) (voxmacs-grammar--get 'copies)))))
 
 (defun voxmacs-hats-enable ()
-  "Apply voxmacs's hat styles and draw hats in every window."
-  (voxmacs-hats-apply-styles)
-  (global-hatty-mode 1))
+  "Apply voxmacs's hat styles and draw hats in every window, unless
+`voxmacs-hats' is nil."
+  (voxmacs-hats-apply-styles))
 
 (defun voxmacs-hats-disable ()
   "Stop drawing hats and give hatty back its own styles."

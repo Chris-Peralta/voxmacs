@@ -136,3 +136,37 @@
               (should (equal (buffer-string) "alpha\n"))
               (should (= 1 (length (split-string (with-current-buffer other (buffer-string))))))))
         (kill-buffer other)))))
+
+(ert-deftest voxmacs-hats-can-be-turned-off ()
+  (cl-letf (((symbol-function 'voxmacs--stop) #'ignore))
+    (let ((voxmacs-hats voxmacs-hats))
+      (setopt voxmacs-hats nil)
+      (voxmacs-mode 1)
+      (unwind-protect
+          (save-window-excursion
+            (with-temp-buffer
+              (switch-to-buffer (current-buffer))
+              (insert "alpha beta gamma\n")
+              (hatty-reallocate)
+              (should-not (or hatty-mode hatty--hats))
+              (setopt voxmacs-hats t)
+              (hatty-reallocate)
+              (should (and hatty-mode hatty--hats))))
+        (voxmacs-mode -1)))))
+
+(ert-deftest voxmacs-hats-off-leaves-hat-targets-unsaid ()
+  (cl-letf (((symbol-function 'voxmacs--stop) #'ignore))
+    (voxmacs-mode 1)
+    (unwind-protect
+        (progn
+          (setopt voxmacs-hats nil)
+          (voxmacs-test-with-buffer "alpha abc\ngamma\n" '(("default" ?a 7))
+            (goto-char (point-min))
+            (should (equal (voxmacs-test-buffer-after "chuck air") "alpha abc\ngamma\n"))
+            (should (equal (voxmacs-test-buffer-after "chuck glyph bomb") "alpha ac\ngamma\n"))
+            (should (equal (voxmacs-test-buffer-after "chuck row two") "alpha ac\n")))
+          (setopt voxmacs-hats t)
+          (voxmacs-test-with-buffer "alpha abc\ngamma\n" '(("default" ?a 7))
+            (should (equal (voxmacs-test-buffer-after "chuck air") "alpha\ngamma\n"))))
+      (setopt voxmacs-hats t)
+      (voxmacs-mode -1))))
