@@ -30,8 +30,8 @@ func NewParser(f *File, vocabulary, wake string) (*Parser, error) {
 
 func (p *Parser) Matcher() *Matcher { return p.matcher }
 
-// Parse rejects a phrase the vocabulary does not match, or one whose
-// template binds no action or command.
+// Parse rejects a phrase the vocabulary does not match, or one with a
+// command whose template binds no action or command.
 func (p *Parser) Parse(text string) (Command, bool) {
 	m, ok := p.matcher.Match(text)
 	if !ok {
@@ -43,9 +43,28 @@ func (p *Parser) Parse(text string) (Command, bool) {
 	if m.Slots[FreeSlot] == m.Text {
 		return Command{Command: "prose"}, true
 	}
+	cmd := p.name(m.Commands[0])
+	switch {
+	case cmd.Action != "":
+		cmd.Command = ""
+	case cmd.Command == "" && m.Text == p.wake:
+		cmd.Command = "wake"
+	case cmd.Command == "":
+		return Command{}, false
+	}
+	for _, bs := range m.Commands[1:] {
+		if c := p.name(bs); c.Action == "" && c.Command == "" {
+			return Command{}, false
+		}
+	}
+	return cmd, true
+}
+
+// name reads the action and the command bindings bs name, if any.
+func (p *Parser) name(bs []Binding) Command {
 	var cmd Command
 	named := false
-	for _, b := range m.Bindings {
+	for _, b := range bs {
 		if cmd.Action == "" && slices.Contains(p.file.Meanings.Actions, b.Name) {
 			cmd.Action = b.Value
 		}
@@ -59,13 +78,5 @@ func (p *Parser) Parse(text string) (Command, bool) {
 			cmd.Command, named = b.Value, true
 		}
 	}
-	switch {
-	case cmd.Action != "":
-		cmd.Command = ""
-	case cmd.Command == "" && m.Text == p.wake:
-		cmd.Command = "wake"
-	case cmd.Command == "":
-		return Command{}, false
-	}
-	return cmd, true
+	return cmd
 }

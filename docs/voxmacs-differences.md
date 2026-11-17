@@ -77,6 +77,7 @@ any new commands have been chosen to limit mishearings and performance.
 | symbols | several words for most symbols ("paren", "L paren", "left paren") | one each, listed in the tutorial; "-" is only "minus", since "dash" is a formatter |
 | keys | also command, option, keypad keys, f thirteen to f twenty, menu key, print screen | control, shift, meta, super, f one to f twelve |
 | repeat | a bare ordinal repeats ("third" runs it twice more) | ordinals are only Cursorless's scopes |
+| several commands in one utterance | any commands, one after the other | "then" before and after any that can be a single word (a key, letter, symbol, "twice", "again"...) |
 | trot, proud, leap | take one word | take any words |
 | abbreviations | a long list | a short one; add yours in `voxmacs-abbreviations` |
 | macros | also macro copy and macro list; voice commands only | record, stop, play and save as; Emacs keyboard macros, so they mix keys and voice and C-x e plays them |

@@ -39,6 +39,11 @@ practice text.
 - `voxmacs-on`: start listening (awake). `voxmacs-off`: stop the helper
   and close the microphone.
 - `voxmacs-sleep` / `voxmacs-wake`, or say "sleep now" and the wake phrase.
+- Say several commands at once: "chuck air take bomb". Put "then" before
+  and after a command that can be one word, such as a key or a letter
+  ("chuck air then bomb"). Each runs as its own command, so "scratch
+  that" undoes the last; if one is refused the rest are dropped, and
+  "cancel cancel" at the end drops them all.
 - Say "dictation mode" to type everything you say, "mixed mode" to run
   commands and type everything else, and "command mode" to go back. Both
   need the dictation model.

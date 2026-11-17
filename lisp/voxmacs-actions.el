@@ -148,7 +148,8 @@ reported now instead, leaving `last-command' and any keyboard macro alone."
 (defun voxmacs--execute-now (text)
   (setq voxmacs--queue (append voxmacs--queue (list text)))
   (while voxmacs--queue
-    (voxmacs--run (pop voxmacs--queue))))
+    (let ((next (pop voxmacs--queue)))
+      (if (consp next) (voxmacs--run (car next) (cdr next)) (voxmacs--run next)))))
 
 (defun voxmacs--run-next (texts)
   "Run the commands TEXTS before any other waiting voice command."
@@ -165,12 +166,12 @@ say again, as its `voxmacs-say-' command and its words.")
 command, so `last-command' and `repeat' see that."
   (interactive "e")
   (let* ((text (cadr event))
-         (fn (let ((voxmacs-commands--queued 0)) (voxmacs--run text))))
+         (fn (let ((voxmacs-commands--queued 0)) (voxmacs--run text (nth 2 event)))))
     (when (and fn (eq this-command 'voxmacs-voice-command))
       (setq this-command fn real-this-command fn))))
 
 (defun voxmacs--report (text result &optional fmt &rest args)
-  (when fmt (message "voxmacs: %s" (apply #'format fmt args)))
+  (when fmt (message "voxmacs: %s%s" (apply #'format fmt args) (if (eq result 'failed) (or voxmacs--chain-note "") "")))
   (run-hook-with-args 'voxmacs-command-functions text result))
 
 ;;;; Registries
@@ -518,31 +519,129 @@ giving them.")
 
 (defun voxmacs--parse (text)
   "TEXT parsed in the selected window's buffer, or nil."
+  (car (voxmacs--parse-chain text)))
+
+(defun voxmacs--parse-chain (text)
+  "TEXT parsed in the selected window's buffer as a list of (WORDS
+. COMMAND), or nil."
   (voxmacs-commands-ensure)
   (voxmacs--update-slots)
   (with-current-buffer (window-buffer (selected-window))
-    (voxmacs-grammar-parse text (voxmacs-listening-vocabulary))))
+    (voxmacs-grammar-parse-chain text (voxmacs-listening-vocabulary))))
 
-(defun voxmacs--run (text)
-  "Run the voice command TEXT.  Return its `voxmacs-say-' command, or nil
-when TEXT is not a command."
+(defvar voxmacs--chain nil
+  "The chain whose next command waits to run, or nil.  A chain is a plist:
+:rest, the commands left, each (WORDS . COMMAND); :total, how many it
+has; and :hats, (HAT . MARKERS) for each hat it names, as they were when
+it was heard.")
+
+(defvar voxmacs--chain-next nil
+  "The event or queue entry of `voxmacs--chain''s next command.")
+
+(defvar voxmacs--chain-note nil
+  "Added to the report of a refused command in a chain.")
+
+(defun voxmacs--chain-waiting-p ()
+  "Whether a chain's next command is still queued."
+  (when-let* ((next voxmacs--chain-next))
+    (or (memq next voxmacs--queue)
+        (seq-some (lambda (e) (or (eq e next) (eq (cdr-safe e) next))) unread-command-events))))
+
+(defun voxmacs--chain-note (chain)
+  "The note for a refused command of CHAIN, or nil when none is left."
+  (when-let* ((left (length (plist-get chain :rest)))
+              ((> left 0)))
+    (format " (command %d of %d; %d dropped)" (- (plist-get chain :total) left) (plist-get chain :total) left)))
+
+(defun voxmacs--end-chain (chain)
+  "Release CHAIN's hat markers."
+  (pcase-dolist (`(,_ . (,beg . ,end)) (plist-get chain :hats))
+    (set-marker beg nil)
+    (set-marker end nil))
+  (when (eq chain voxmacs--chain)
+    (setq voxmacs--chain nil voxmacs--chain-next nil)))
+
+(defun voxmacs--drop-chain ()
+  "Drop the waiting chain's commands, for a command the command loop ran
+that was refused.  Return the note for its report."
+  (when (voxmacs--chain-waiting-p)
+    (let ((next voxmacs--chain-next)
+          (chain voxmacs--chain))
+      (setq voxmacs--queue (delq next voxmacs--queue)
+            unread-command-events (seq-remove (lambda (e) (or (eq e next) (eq (cdr-safe e) next)))
+                                              unread-command-events))
+      (prog1 (voxmacs--chain-note chain)
+        (voxmacs--end-chain chain)))))
+
+(setq voxmacs-commands-refused-function #'voxmacs--drop-chain)
+
+(defun voxmacs--hats-of (command)
+  "The hats COMMAND names, each (COLOR LETTER SHAPE)."
+  (let (hats)
+    (named-let walk ((x command))
+      (when (consp x)
+        (when (and (keywordp (car x)) (plist-get x :letter) (plist-member x :color))
+          (push (list (plist-get x :color) (plist-get x :letter) (plist-get x :shape)) hats))
+        (while (consp x)
+          (walk (car x))
+          (setq x (cdr x)))))
+    hats))
+
+(defun voxmacs--snapshot-hats (commands)
+  "(HAT . MARKERS) for each hat COMMANDS name that is on the screen now."
+  (delq nil (mapcar (lambda (hat)
+                      (when-let* ((region (voxmacs-hats-resolve (nth 0 hat) (voxmacs-grammar-letter-char (nth 1 hat))
+                                                                (nth 2 hat))))
+                        ;; Text inserted at either edge stays outside.
+                        (cons hat (cons (copy-marker (car region) t) (copy-marker (cdr region))))))
+                    (delete-dups (mapcan #'voxmacs--hats-of commands)))))
+
+(defun voxmacs--run (text &optional chain)
+  "Run the voice command TEXT, or the next command of CHAIN, whose words
+are TEXT.  A chain's commands run one at a time: each queues the next
+once it succeeds, so a prompt it opens reads the rest, and a refusal
+drops the rest.  Return the `voxmacs-say-' command, or nil when TEXT is
+not a command."
   (with-current-buffer (window-buffer (selected-window))
-    (let* ((cmd (voxmacs--parse text))
-           (props (if-let* ((action (plist-get cmd :action)))
-                      (voxmacs--action action)
-                    (voxmacs--command (plist-get cmd :command)))))
-      (if (null cmd)
-          (voxmacs--report text (if (eq voxmacs-state 'asleep) 'ignored 'rejected)
-                           (unless (eq voxmacs-state 'asleep) "not a command: %S") text)
-        (voxmacs--run-parsed text cmd props)
-        (unless (and (plist-member props :history) (not (plist-get props :history)))
-          ;; Also from a prompt, where no command loop would set it.
-          (setq last-repeatable-command (plist-get props :command)
-                voxmacs--spoken (cons (plist-get props :command) text)))
-        (plist-get props :command)))))
+    (let ((commands (if chain (list (pop (plist-get chain :rest))) (voxmacs--parse-chain text))))
+      (when (and (not chain) (cdr commands))
+        (setq chain (list :rest (cdr commands) :total (length commands)
+                          :hats (voxmacs--snapshot-hats (mapcar #'cdr commands)))
+              text (caar commands)))
+      (when (and voxmacs--chain (not (eq chain voxmacs--chain)))
+        (voxmacs--end-chain voxmacs--chain))
+      (setq voxmacs--chain nil voxmacs--chain-next nil)
+      (pcase-let* ((`(,words . ,cmd) (car commands))
+                   (props (if-let* ((action (plist-get cmd :action)))
+                              (voxmacs--action action)
+                            (voxmacs--command (plist-get cmd :command))))
+                   (rest (plist-get chain :rest)))
+        (if (null cmd)
+            (voxmacs--report text (if (eq voxmacs-state 'asleep) 'ignored 'rejected)
+                             (unless (eq voxmacs-state 'asleep) "not a command: %S") text)
+          (let* ((voxmacs--chain-hats (plist-get chain :hats))
+                 (voxmacs--chain-note (voxmacs--chain-note chain))
+                 (result (voxmacs--run-parsed words cmd props)))
+            (unless (and (plist-member props :history) (not (plist-get props :history)))
+              ;; Also from a prompt, where no command loop would set it.
+              (setq last-repeatable-command (plist-get props :command)
+                    voxmacs--spoken (cons (plist-get props :command) words)))
+            (cond ((and rest (not (eq result 'failed))) (voxmacs--run-next-of chain))
+                  (chain (voxmacs--end-chain chain))))
+          (plist-get props :command))))))
+
+(defun voxmacs--run-next-of (chain)
+  "Queue CHAIN's next command before any other waiting voice command."
+  (let ((next (list 'voxmacs-say (car (car (plist-get chain :rest))) chain)))
+    (if voxmacs-commands--queued
+        (voxmacs-commands-next next)
+      (setq next (cons (cadr next) chain)
+            voxmacs--queue (cons next voxmacs--queue)))
+    (setq voxmacs--chain chain voxmacs--chain-next next)))
 
 (defun voxmacs--run-parsed (text cmd props)
-  "Run CMD, parsed from TEXT, whose definition has PROPS, and report it."
+  "Run CMD, parsed from TEXT, whose definition has PROPS, and report it.
+Return how it went, as `voxmacs--dispatch' does."
   (let ((action (plist-get cmd :action))
         (voxmacs-running-function (plist-get props :command)))
     (voxmacs--dispatch text (lambda ()
@@ -551,14 +650,16 @@ when TEXT is not a command."
                                     (t (user-error "no command %s" (plist-get cmd :command))))))))
 
 (defun voxmacs--dispatch (text fn)
-  "Call FN for the command TEXT and report how it went."
-  (condition-case err
-      (if (eq (funcall fn) 'ignored)
-          (voxmacs--report text 'ignored)
-        (voxmacs--report text 'executed))
-    (user-error (voxmacs--report text 'failed "%s" (error-message-string err)))
-    (quit (voxmacs--report text 'failed)
-          (signal (car err) (cdr err)))))
+  "Call FN for the command TEXT, report how it went and return that:
+`executed', `ignored' or `failed'."
+  (let ((result 'failed))
+    (condition-case err
+        (setq result (if (eq (funcall fn) 'ignored) 'ignored 'executed))
+      (user-error (voxmacs--report text 'failed "%s" (error-message-string err)))
+      (quit (voxmacs--report text 'failed)
+            (signal (car err) (cdr err))))
+    (unless (eq result 'failed) (voxmacs--report text result))
+    result))
 
 (defun voxmacs--edit (fn &optional buffers flash)
   "Call FN as one voice command, undone as one step in the current buffer

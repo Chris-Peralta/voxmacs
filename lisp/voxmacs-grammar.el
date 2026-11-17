@@ -135,15 +135,20 @@ its original unless it was filled at runtime."
   (or (mapcar #'intern (alist-get vocabulary (voxmacs-grammar--get 'mixes)))
       (list vocabulary)))
 
+(defun voxmacs-grammar-chained-p (vocabulary)
+  "Whether an utterance in VOCABULARY may be several commands."
+  (member (symbol-name vocabulary) (voxmacs-grammar--get 'chain 'vocabularies)))
+
 (defun voxmacs-grammar-templates (vocabulary)
   "Templates of VOCABULARY (a symbol such as `awake'), with <wake> filled
-in.  Commands may end with the drop phrase (\"cancel cancel\"), which
-throws the utterance away."
+in.  Commands, or a chain of them, may end with the drop phrase
+\(\"cancel cancel\"), which throws the utterance away."
   (let ((wake (voxmacs-grammar-wake-phrase))
         (drop (voxmacs-grammar--get 'drop)))
     (mapcar (lambda (tm)
               (string-replace "<wake>" wake
-                              (if (or (not drop) (equal tm drop) (string-search "<wake>" tm)
+                              (if (or (not drop) (voxmacs-grammar-chained-p vocabulary)
+                                      (equal tm drop) (string-search "<wake>" tm)
                                       (string-search "<text>" tm))
                                   tm
                                 (format "%s [%s]" tm drop))))
@@ -327,8 +332,11 @@ spoken word to its entries, each (SPOKEN-WORDS . ENTRY)."
                                                 (cdr s))))
                         (voxmacs-grammar-slots)))
          (rules (mapcar (lambda (r) (cons (car r) (mapcar #'voxmacs-grammar--parse-template (cdr r))))
-                        (voxmacs-grammar-rules vocabulary))))
-    (list :templates (mapcar #'voxmacs-grammar--parse-template (voxmacs-grammar-templates vocabulary))
+                        (voxmacs-grammar-rules vocabulary)))
+         (templates (mapcar (lambda (tm) (cons tm (voxmacs-grammar--parse-template tm)))
+                            (voxmacs-grammar-templates vocabulary))))
+    (list :templates (mapcar #'cdr templates)
+          :chain (voxmacs-grammar--chain-roles vocabulary templates rules slots)
           :rules (mapcar (lambda (r)
                            (cons (car r) (mapcar (lambda (alt) (cons (voxmacs-grammar--starter alt rules slots) alt))
                                                  (cdr r))))
@@ -339,6 +347,49 @@ spoken word to its entries, each (SPOKEN-WORDS . ENTRY)."
                                (when (car entry) (push entry (gethash (caar entry) index))))
                              (cons (car s) index)))
                          slots))))
+
+(defun voxmacs-grammar--min-words (nodes rules slots memo)
+  "The length of the shortest phrase of NODES, or nil when there is none.
+MEMO, a hash table, keeps the length for each rule and slot."
+  (catch 'none
+    (let ((n 0))
+      (dolist (node nodes n)
+        (setq n (+ n (pcase node
+                       (`(:word ,_) 1)
+                       (`(:literal ,l) (length (split-string (voxmacs-grammar--spoken l))))
+                       (`(:optional ,_) 0)
+                       ('(:slot "text") 1)
+                       (`(:slot ,name)
+                        (or (voxmacs-grammar--min-words-of name rules slots memo) (throw 'none nil))))))))))
+
+(defun voxmacs-grammar--min-words-of (name rules slots memo)
+  "The length of the shortest phrase of the rule or slot NAME, or nil."
+  (pcase (gethash name memo 'unknown)
+    ('unknown
+     (let ((lengths (if-let* ((alts (cdr (assoc name rules))))
+                        (delq nil (mapcar (lambda (a) (voxmacs-grammar--min-words a rules slots memo)) alts))
+                      (delq 0 (mapcar (lambda (e) (length (car e))) (cdr (assoc name slots)))))))
+       (puthash name (and lengths (apply #'min lengths)) memo)))
+    (n n)))
+
+(defun voxmacs-grammar--chain-roles (vocabulary templates rules slots)
+  "For a chained VOCABULARY, the role of each of TEMPLATES, given as
+\(TEXT . NODES): `alone' for the whole utterance, `end' for one that
+ends a chain, `link' for one another command may follow, `short' for one
+that can be one word and so joins only through the separator, or
+`short-end'."
+  (when (voxmacs-grammar-chained-p vocabulary)
+    (let ((ends (voxmacs-grammar--get 'chain 'ends))
+          (drop (voxmacs-grammar--get 'drop))
+          (memo (make-hash-table :test #'equal)))
+      (mapcar (pcase-lambda (`(,tm . ,nodes))
+                (let ((short (eql 1 (voxmacs-grammar--min-words nodes rules slots memo)))
+                      (end (or (member tm ends) (equal (car (last nodes)) '(:slot "text")))))
+                  (cond ((member tm (list "<text>" drop)) 'alone)
+                        (short (if end 'short-end 'short))
+                        (end 'end)
+                        (t 'link))))
+              templates))))
 
 (defvar voxmacs-grammar--compiled-cache nil)
 
@@ -386,24 +437,72 @@ BINDINGS are newest first; a rule binds (NAME . SUB-BINDINGS) in order."
            (when (equal (seq-take words n) spoken)
              (funcall next (nthcdr n words) (cons (cons (concat "{" l "}") l) bindings)))))))))
 
-(defun voxmacs-grammar--bindings (text vocabulary)
-  "Bindings of the best full parse of TEXT, in order, or `none'.
-A parse without free words beats one with them, and among those the
-one with the fewest free words wins."
-  (let ((g (voxmacs-grammar--compiled vocabulary))
-        (words (split-string text))
-        (best 'none) best-free)
-    (catch 'exact
-      (dolist (tm (plist-get g :templates))
-        (voxmacs-grammar--match
+(defun voxmacs-grammar--free (bindings)
+  "How many free words end BINDINGS, newest first."
+  (if (equal (caar bindings) "text") (length (split-string (cdar bindings))) 0))
+
+(defun voxmacs-grammar--better (p q)
+  "Whether parse P beats Q: fewer free words, then fewer commands.  A
+parse is (FREE . COMMANDS), COMMANDS each (BINDINGS . WORDS), or nil."
+  (and p (or (null q) (< (car p) (car q))
+             (and (= (car p) (car q)) (< (length (cdr p)) (length (cdr q)))))))
+
+(defun voxmacs-grammar--chained (g words joined memo)
+  "The best parse of WORDS as one or more commands of G, the first not
+short when JOINED (it follows a command without the separator)."
+  (let ((key (cons (length words) joined)))
+    (if-let* ((hit (assoc key (car memo))))
+        (cdr hit)
+      (let ((sep (voxmacs-grammar--get 'chain 'separator)) best)
+        (cl-loop
+         for tm in (plist-get g :templates) for role in (plist-get g :chain)
+         unless (or (eq role 'alone) (and joined (memq role '(short short-end))))
+         do (voxmacs-grammar--match
+             g tm words nil
+             (lambda (rest bs)
+               (unless (eq rest words)
+                 (let ((this (cons (reverse bs) (take (- (length words) (length rest)) words)))
+                       candidates)
+                   (cond ((null rest) (push (cons (voxmacs-grammar--free bs) nil) candidates))
+                         ((memq role '(end short-end)))
+                         (t (when (eq role 'link)
+                              (push (voxmacs-grammar--chained g rest t memo) candidates))
+                            (when (and (equal (car rest) sep) (cdr rest))
+                              (push (voxmacs-grammar--chained g (cdr rest) nil memo) candidates))))
+                   (dolist (after candidates)
+                     (when-let* ((p (and after (cons (car after) (cons this (cdr after))))))
+                       (when (voxmacs-grammar--better p best) (setq best p)))))))))
+        (push (cons key best) (car memo))
+        best))))
+
+(defun voxmacs-grammar--commands (text vocabulary)
+  "The best full parse of TEXT: a list of commands, each (BINDINGS
+. WORDS), bindings in order, or nil.  A parse without free words beats
+one with them, then the one with the fewest free words, then the one
+with the fewest commands."
+  (let* ((g (voxmacs-grammar--compiled vocabulary))
+         (words (split-string text))
+         (drop (split-string (or (voxmacs-grammar--get 'drop) "")))
+         best)
+    (cl-loop
+     with roles = (plist-get g :chain)
+     for tm in (plist-get g :templates)
+     for role = (pop roles)
+     when (or (not (plist-get g :chain)) (eq role 'alone))
+     do (voxmacs-grammar--match
          g tm words nil
          (lambda (rest bs)
-           (unless rest
-             (let ((free (if (equal (caar bs) "text") (length (split-string (cdar bs))) 0)))
-               (when (or (eq best 'none) (< free best-free))
-                 (setq best (reverse bs) best-free free))))))
-        (when (eql best-free 0) (throw 'exact nil))))
-    best))
+           (let ((p (cons (voxmacs-grammar--free bs) (list (cons (reverse bs) words)))))
+             (when (and (null rest) (voxmacs-grammar--better p best))
+               (setq best p)))))
+     until (eql (car best) 0))
+    (when (plist-get g :chain)
+      (let ((p (voxmacs-grammar--chained g words nil (list nil))))
+        (when (voxmacs-grammar--better p best) (setq best p)))
+      (when (and drop (> (length words) (length drop)) (equal (last words (length drop)) drop))
+        (let ((p (voxmacs-grammar--chained g (butlast words (length drop)) nil (list nil))))
+          (when (and p (= (car p) 0) (voxmacs-grammar--better p best)) (setq best p)))))
+    (cdr best)))
 
 ;;;; Parsing
 
@@ -543,38 +642,54 @@ the last to the first (see `voxmacs-grammar--modifier'); a range adds
 second target follows as :destination TARGET.  Anything else is
 \(:command C), C the words that name it, such as \"scratch that\" or
 \"scroll up\".  Either has the fields its other words fill, in the order
-of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3)."
+of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3).  In a
+chain the commands after the first follow as :then COMMANDS."
+  (when-let* ((chain (voxmacs-grammar-parse-chain text vocabulary)))
+    (append (cdar chain) (when (cdr chain) (list :then (mapcar #'cdr (cdr chain)))))))
+
+(defun voxmacs-grammar-parse-chain (text vocabulary)
+  "Parse TEXT as one or more commands in VOCABULARY, or return nil.
+Return a list of (WORDS . COMMAND): each command's own words, and the
+command as `voxmacs-grammar-parse' returns one."
   (let* ((text (voxmacs-grammar-normalize text))
-         (bindings (voxmacs-grammar--bindings text vocabulary))
-         (meanings (voxmacs-grammar--get 'meanings))
-         (drop (voxmacs-grammar--get 'drop))
-         action command fields targets)
+         (commands (voxmacs-grammar--commands text vocabulary))
+         (drop (voxmacs-grammar--get 'drop)))
     (cond
-     ((eq bindings 'none) nil)
-     ((or (equal text drop) (string-suffix-p (concat " " drop) text)) (list :command drop))
-     ((equal (cdr (assoc "text" bindings)) text) (list :command "prose" :text text))
-     (t
-      (pcase-dolist ((and b `(,name . ,value)) bindings)
-        (let ((slot (intern name)))
-          (when (member name '("target" "span")) (push (voxmacs-grammar--target b) targets))
-          (when (and (not action) (member name (alist-get 'actions meanings))) (setq action value))
-          (when-let* ((head (and (not command)
-                                 (if (string-prefix-p "{" name) "" (alist-get slot (alist-get 'commands meanings))))))
-            (setq command (if (equal head "") value head)))
-          (when-let* ((field (alist-get slot (alist-get 'fields meanings))))
-            (let ((key (intern (concat ":" field))))
-              (setf (plist-get fields key) (voxmacs-grammar--value key b))))))
-      (setq targets (nreverse targets)
-            fields (mapcan (lambda (k) (when (plist-get fields k) (list k (plist-get fields k))))
-                           voxmacs-grammar--fields))
-      (cond
-       (action (append (list :action action)
-                       ;; "drag up" alone drags the line at the cursor.
-                       (or (car targets) '(:modifiers nil :mark "this"))
-                       fields
-                       (when (cdr targets) (list :destination (cadr targets)))))
-       (command (cons :command (cons command fields)))
-       ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake")))))))
+     ((null commands) nil)
+     ((or (equal text drop) (string-suffix-p (concat " " drop) text)) (list (list text :command drop)))
+     ((and (null (cdr commands)) (equal (cdr (assoc "text" (caar commands))) text))
+      (list (list text :command "prose" :text text)))
+     (t (catch 'none
+          (mapcar (lambda (c)
+                    (let ((words (string-join (cdr c) " ")))
+                      (cons words (or (voxmacs-grammar--command (car c) words) (throw 'none nil)))))
+                  commands))))))
+
+(defun voxmacs-grammar--command (bindings text)
+  "The command BINDINGS, parsed from TEXT, mean, or nil."
+  (let ((meanings (voxmacs-grammar--get 'meanings))
+        action command fields targets)
+    (pcase-dolist ((and b `(,name . ,value)) bindings)
+      (let ((slot (intern name)))
+        (when (member name '("target" "span")) (push (voxmacs-grammar--target b) targets))
+        (when (and (not action) (member name (alist-get 'actions meanings))) (setq action value))
+        (when-let* ((head (and (not command)
+                               (if (string-prefix-p "{" name) "" (alist-get slot (alist-get 'commands meanings))))))
+          (setq command (if (equal head "") value head)))
+        (when-let* ((field (alist-get slot (alist-get 'fields meanings))))
+          (let ((key (intern (concat ":" field))))
+            (setf (plist-get fields key) (voxmacs-grammar--value key b))))))
+    (setq targets (nreverse targets)
+          fields (mapcan (lambda (k) (when (plist-get fields k) (list k (plist-get fields k))))
+                         voxmacs-grammar--fields))
+    (cond
+     (action (append (list :action action)
+                     ;; "drag up" alone drags the line at the cursor.
+                     (or (car targets) '(:modifiers nil :mark "this"))
+                     fields
+                     (when (cdr targets) (list :destination (cadr targets)))))
+     (command (cons :command (cons command fields)))
+     ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake")))))
 
 (defun voxmacs-grammar-sayings (name)
   "How to say the action or command NAME: each template with a slot that
@@ -621,7 +736,12 @@ BRACES when non-nil."
           `((rules . ,(mapcar (lambda (r) (cons (intern (car r))
                                                 (vconcat (mapcar (lambda (a) (voxmacs-grammar--said a t)) (cdr r)))))
                               rules))))
-      (templates . ,(vconcat (mapcar (lambda (tm) (voxmacs-grammar--said tm t)) templates))))))
+      (templates . ,(vconcat (mapcar (lambda (tm) (voxmacs-grammar--said tm t)) templates)))
+      ,@(when (voxmacs-grammar-chained-p vocabulary)
+          `((chain (separator . ,(voxmacs-grammar--get 'chain 'separator))
+                   (ends . ,(vconcat (mapcar (lambda (tm) (voxmacs-grammar--said tm t))
+                                             (voxmacs-grammar--get 'chain 'ends))))
+                   (drop . ,(voxmacs-grammar--get 'drop))))))))
 
 (provide 'voxmacs-grammar)
 ;;; voxmacs-grammar.el ends here

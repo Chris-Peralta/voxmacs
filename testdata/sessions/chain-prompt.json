@@ -1,0 +1,15 @@
+{
+  "description": "A chain whose first command leaves Emacs at a prompt, which the second answers.",
+  "voice": "kokoro:3",
+  "point": "start",
+  "hats": [],
+  "steps": [
+    {"pause": 1.0},
+    {"say": "run kill whole line then go ahead"},
+    {"pause": 2.0}
+  ],
+  "expect": {
+    "text": "jumps over the lazy dog\n",
+    "states": ["awake"]
+  }
+}

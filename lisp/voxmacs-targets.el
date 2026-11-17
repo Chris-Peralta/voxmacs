@@ -207,6 +207,10 @@ visible line by its number modulo 100, \"long row\" by its number, and
         (user-error "No line %d" line))
       (cons (point-marker) (point-marker)))))
 
+(defvar voxmacs--chain-hats nil
+  "(HAT . MARKERS) for the hats of the running chain of commands, where
+they were when it was heard; HAT is (COLOR LETTER SHAPE).")
+
 (defvar voxmacs--that nil
   "Marker pairs (BEG . END) around what the last voice command acted on.")
 
@@ -220,8 +224,16 @@ With BARE, \"this\" without a selection is the cursor itself, for a
 modifier to widen, rather than the symbol there."
   (pcase mark
     (`(:color ,color :letter ,letter . ,shape)
-     (list (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter) (plist-get shape :shape))
-               (user-error "no %s hat on %s" (string-join (delq nil (list color (plist-get shape :shape))) " ") letter))))
+     (let ((name (string-join (delq nil (list color (plist-get shape :shape))) " ")))
+       (list (if-let* ((heard (cdr (assoc (list color letter (plist-get shape :shape)) voxmacs--chain-hats))))
+                 ;; Where the hat was when the chain was heard.
+                 (if (and (marker-buffer (car heard))
+                          (get-buffer-window (marker-buffer (car heard)) 'visible)
+                          (< (car heard) (cdr heard)))
+                     (cons (copy-marker (car heard)) (copy-marker (cdr heard)))
+                   (user-error "the %s hat on %s is gone" name letter))
+               (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter) (plist-get shape :shape))
+                   (user-error "no %s hat on %s" name letter))))))
     (`(:mark ,name . ,_)
      (funcall (or (plist-get (alist-get name voxmacs--marks nil nil #'equal) :regions)
                   (user-error "%s is not in a buffer" name))

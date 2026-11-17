@@ -111,10 +111,18 @@ and C-g quits it.  FN sees the command before the voice command as
   (let ((previous last-command))
     (voxmacs-commands-next (list 'voxmacs-call (lambda () (setq last-command previous) (funcall fn))))))
 
+(defvar voxmacs-commands-refused-function #'ignore
+  "Called when a function `voxmacs-commands-call' queued signals.  A
+string it returns is added to the message of a `user-error'.")
+
 (defun voxmacs-commands--call (event)
   "Call the function EVENT carries."
   (interactive "e")
-  (funcall (cadr event)))
+  (condition-case err (funcall (cadr event))
+    (t (let ((note (funcall voxmacs-commands-refused-function)))
+         (if (and note (eq (car err) 'user-error))
+             (signal 'user-error (list (concat (error-message-string err) note)))
+           (signal (car err) (cdr err)))))))
 
 (declare-function voxmacs-voice-command "voxmacs-actions")
 

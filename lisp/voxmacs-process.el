@@ -103,7 +103,9 @@ release archive unpacked into `user-emacs-directory'."
   (voxmacs--update-slots)
   (let* ((vocab (voxmacs-listening-vocabulary))
          (key (cons vocab voxmacs-grammar--runtime-tick)))
-    (when (or force (not (equal key voxmacs--sent-vocabulary)))
+    (when (or force (and (not (equal key voxmacs--sent-vocabulary))
+                         ;; A chain is heard with one vocabulary.
+                         (not (voxmacs--chain-waiting-p))))
       (setq voxmacs--seq (1+ voxmacs--seq)
             voxmacs--sent-vocabulary key)
       (voxmacs--send `((type . "set_vocabulary")

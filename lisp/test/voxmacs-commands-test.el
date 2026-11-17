@@ -76,6 +76,12 @@
       (voxmacs-run-command "run voxmacs test bell")
       (should (equal unread-command-events '((voxmacs-run voxmacs-test-ping)))))))
 
+(ert-deftest voxmacs-chain-gives-the-rest-to-a-prompt-it-opens ()
+  (voxmacs-test-with-commands
+    (voxmacs-test-from-timer "run voxmacs test ping then go ahead")
+    (should voxmacs-test--pinged)
+    (should-not (active-minibuffer-window))))
+
 (ert-deftest voxmacs-run-refuses-inside-a-prompt ()
   (voxmacs-test-with-commands
     (voxmacs-run-command "run voxmacs test ping")
