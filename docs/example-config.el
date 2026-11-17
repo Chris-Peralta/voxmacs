@@ -116,4 +116,11 @@
 (setopt voxmacs-command-spellings '(("goto" . "go to")
                                     ("dired" . "dir ed")))
 
+;;; Microphone
+
+;; Leave the microphone's level alone.  By default speech that is too
+;; quiet or clipping is brought to a normal level; M-x
+;; voxmacs-check-microphone shows how yours reads.
+(setopt voxmacs-normalize-microphone nil)
+
 ;;; example-config.el ends here

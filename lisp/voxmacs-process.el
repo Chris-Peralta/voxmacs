@@ -33,6 +33,21 @@ release archive unpacked into `user-emacs-directory'."
   :type '(repeat string)
   :group 'voxmacs)
 
+(defcustom voxmacs-normalize-microphone t
+  "Non-nil to bring a quiet or clipping microphone's speech to a normal level.
+The recognizer gets wrong words from speech under about -30 dBFS or
+over -10; this changes nothing for speech between.  Setting it with
+`setopt' restarts a running helper, unless it is recording a session."
+  :type 'boolean
+  :set (lambda (sym val)
+         (let ((changed (and (boundp sym) (not (eq (symbol-value sym) val)))))
+           (set-default sym val)
+           (when (and changed (fboundp 'voxmacs-running-p) (voxmacs-running-p))
+             (if (bound-and-true-p voxmacs--recording)
+                 (message "voxmacs: the microphone setting applies when the recording stops")
+               (voxmacs--restart)))))
+  :group 'voxmacs)
+
 (defcustom voxmacs-start-timeout 30
   "Seconds to wait for the helper to report its vocabulary set."
   :type 'number
@@ -217,8 +232,57 @@ a major or minor mode, a parser, a forced language."
           ("phrase"
            (when (eql .seq voxmacs--seq)
              (voxmacs-execute .text)))
+          ("audio_level" (voxmacs--report-level msg))
           ("error"
            (message "voxmacs: helper error %s: %s" .code .message)))))))
+
+;;;; Microphone level
+
+(defvar voxmacs--level-requested nil
+  "The seq of the check `voxmacs-check-microphone' waits for, or nil.")
+
+(defvar voxmacs--level-seq 0)
+
+(defvar voxmacs--level-timeout 15
+  "Seconds `voxmacs-check-microphone' waits for its report.")
+
+(defconst voxmacs--level-advice
+  '(("clipping" . "it clips: lower the input volume")
+    ("quiet" . "speech is quiet: raise the input volume or move closer")
+    ("noisy" . "the background is loud next to speech: move closer or use another microphone")
+    ("no_speech" . "it heard no speech")))
+
+(defun voxmacs-check-microphone ()
+  "Measure the microphone over the next five seconds, while you speak.
+The helper also measures its first five seconds when it starts, and
+reports only problems then."
+  (interactive)
+  (unless (voxmacs-running-p) (user-error "voxmacs is off"))
+  (let ((seq (setq voxmacs--level-seq (1+ voxmacs--level-seq))))
+    (setq voxmacs--level-requested seq)
+    (voxmacs--send `((type . "check_audio") (seq . ,seq)))
+    (run-at-time voxmacs--level-timeout nil
+                 (lambda ()
+                   (when (eql voxmacs--level-requested seq)
+                     (setq voxmacs--level-requested nil)
+                     (message "voxmacs: the microphone check got too little audio; see *voxmacs-log*")))))
+  (message "voxmacs: measuring the microphone; say something for five seconds"))
+
+(defun voxmacs--report-level (msg)
+  (let-alist msg
+    (let* ((requested (and .seq (eql .seq voxmacs--level-requested)))
+           (problems (if requested
+                         (append .level.problems nil)
+                       (remove "no_speech" (append .level.problems nil))))
+           (advice (mapconcat (lambda (p) (alist-get p voxmacs--level-advice p nil #'equal))
+                              problems "; ")))
+      (cond (requested
+             (setq voxmacs--level-requested nil)
+             (message "voxmacs: microphone speech %s dBFS, noise %s dBFS: %s"
+                      .level.speech_db .level.noise_db (if problems advice "fine")))
+            (problems
+             (message "voxmacs: microphone: %s (M-x voxmacs-check-microphone measures again)"
+                      advice))))))
 
 (defun voxmacs--sentinel (proc event)
   (voxmacs--log "process %s" (string-trim event))
@@ -230,7 +294,7 @@ a major or minor mode, a parser, a forced language."
         (message "voxmacs: helper exited unexpectedly (%s); see *voxmacs-log*" (string-trim event))))
     (when (eq proc voxmacs--process)
       (setq voxmacs--process nil voxmacs--listening nil voxmacs--sent-vocabulary nil
-            voxmacs-dictation-available t))
+            voxmacs--level-requested nil voxmacs-dictation-available t))
     (force-mode-line-update t)))
 
 ;;;; macOS microphone permission
@@ -297,7 +361,10 @@ which lets every program run from it record")))))
     (setq voxmacs--warm-timer (run-with-idle-timer 2 t #'voxmacs--warm)))
   (setq voxmacs--process
         (make-process :name "voiced"
-                      :command (cons voxmacs-helper-program voxmacs-helper-args)
+                      :command `(,voxmacs-helper-program
+                                 ;; Older helpers lack the flag; pass it only when needed.
+                                 ,@(unless voxmacs-normalize-microphone '("-front-end" "none"))
+                                 ,@voxmacs-helper-args)
                       :connection-type 'pipe
                       :coding 'utf-8
                       :noquery t
@@ -306,6 +373,13 @@ which lets every program run from it record")))))
                                                  :filter #'voxmacs--stderr-filter)
                       :filter #'voxmacs--filter
                       :sentinel #'voxmacs--sentinel)))
+
+(defun voxmacs--restart ()
+  "Restart the helper, keeping the sleep state."
+  (let ((state voxmacs-state))
+    (voxmacs--stop)
+    (voxmacs--start)
+    (voxmacs-set-state state)))
 
 (defun voxmacs--stop (&optional no-wait)
   "Ask the helper to shut down, killing it if it is still alive after 2 s.

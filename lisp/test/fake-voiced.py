@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Stand-in for voiced that replays a scenario, for bridge tests.
 
-Usage: fake-voiced.py SCENARIO.json
+Usage: fake-voiced.py [HELPER FLAGS] SCENARIO.json [HELPER FLAGS]
 The scenario is a list of steps:
-  {"emit": {...}}       print a message; a "seq" of "current" becomes the last seq received
+  {"emit": {...}}       print a message; a "seq" of "current" becomes the last
+                        set_vocabulary seq received, of "check" the last check_audio seq
   {"wait_vocab": N}     wait until N set_vocabulary messages arrived (each is acknowledged)
+  {"wait_for": TYPE}    wait until a message of that type arrived
   {"sleep": SECONDS}
   {"stderr": TEXT}      print a line to stderr
   {"exit": CODE}
@@ -13,15 +15,21 @@ Received messages are appended, one per line, to SCENARIO.received.
 """
 import json, sys, threading, time
 
-scenario = json.load(open(sys.argv[1]))
-log = open(sys.argv[1] + ".received", "w")
-vocabs, current = [0], [0]
+path = next(a for a in sys.argv[1:] if a.endswith(".json"))
+scenario = json.load(open(path))
+log = open(path + ".received", "w")
+vocabs, current, check, types = [0], [0], [0], set()
 cond = threading.Condition()
 
 def reader():
     for line in sys.stdin:
         log.write(line); log.flush()
         msg = json.loads(line)
+        with cond:
+            types.add(msg.get("type"))
+            if msg.get("type") == "check_audio":
+                check[0] = msg["seq"]
+            cond.notify_all()
         if msg.get("type") == "set_vocabulary":
             with cond:
                 current[0] = msg["seq"]
@@ -38,11 +46,16 @@ for step in scenario:
         m = dict(step["emit"])
         if m.get("seq") == "current":
             m["seq"] = current[0]
+        elif m.get("seq") == "check":
+            m["seq"] = check[0]
         with cond:
             print(json.dumps(m), flush=True)
     elif "wait_vocab" in step:
         with cond:
             cond.wait_for(lambda: vocabs[0] >= step["wait_vocab"], timeout=10)
+    elif "wait_for" in step:
+        with cond:
+            cond.wait_for(lambda: step["wait_for"] in types, timeout=10)
     elif "stderr" in step:
         print(step["stderr"], file=sys.stderr, flush=True)
     elif "sleep" in step:

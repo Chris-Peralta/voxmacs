@@ -29,6 +29,7 @@ var (
 	bpe      = flag.String("bpe-model", "", "sentencepiece model, if the model directory lacks bpe.model")
 	vadModel = flag.String("vad-model", "", "Silero VAD model for the hotwords and ctc modes (default: models/silero_vad.onnx next to the binary)")
 	threads  = flag.Int("threads", 2, "recognizer threads")
+	frontEnd = flag.String("front-end", "normalize", "process input before recognition: highpass, normalize, both joined by +, or none")
 	silence  = flag.Float64("trailing-silence", 0.9, "seconds of silence that end an utterance (hotwords, ctc); must exceed the model lookahead")
 	thresh   = flag.Float64("threshold", 0, "keyword trigger threshold (kws)")
 	score    = flag.Float64("keywords-score", 0, "keyword boost (kws)")
@@ -39,6 +40,9 @@ var (
 )
 
 const defaultDictation = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+
+// levelSeconds is how much audio an input level report covers.
+const levelSeconds = 5
 
 var defaultModels = map[string]string{
 	"kws":      "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01",
@@ -87,7 +91,7 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 	rec, err := recognizer.New(recognizer.Config{
 		Mode: *mode, ModelDir: dir, BPEModel: *bpe, VADModel: *vadModel, Int8: true, Threads: *threads,
 		TrailingSilence: float32(*silence), Threshold: float32(*thresh), KeywordsScore: float32(*score),
-		SwitchMargin: float32(*margin), DictationModel: dict,
+		SwitchMargin: float32(*margin), DictationModel: dict, FrontEnd: *frontEnd,
 	})
 	if err != nil {
 		return fail("model_unavailable", err)
@@ -160,8 +164,14 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 	haveVocab := false
 	var heard int64 // samples received
 	var micSilence *audio.SilenceCheck
+	// The input level is reported after the microphone's first seconds
+	// and on request, over the seconds that follow the request; a
+	// requested report carries the request's seq.
+	var level *audio.Level
+	var levelSeq *int64
 	if *input == "" {
 		micSilence = &audio.SilenceCheck{Samples: 3 * audio.Rate}
+		level = &audio.Level{}
 	}
 	for {
 		select {
@@ -192,6 +202,8 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 				if w, ok := rec.(recognizer.Warmer); ok {
 					w.Warm(recognizer.Vocabulary{Seq: m.Seq, Name: m.Name, Grammar: m.Grammar})
 				}
+			case "check_audio":
+				level, levelSeq = &audio.Level{}, protocol.Int(m.Seq)
 			case "invalid":
 				logger.Printf("ignoring malformed message: %s", m.Name)
 			}
@@ -208,6 +220,16 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 			if micSilence != nil && micSilence.Silent(s) {
 				out.Send(protocol.Out{Type: "error", Code: "mic_silent", Message: "the microphone sent only digital silence for 3 s: " +
 					"it may be muted or the wrong input, or on macOS this Emacs may lack microphone permission"})
+			}
+			if level != nil {
+				level.Add(s)
+				if level.Seconds() >= levelSeconds {
+					r := level.Report()
+					logger.Printf("audio: speech %.1f dBFS, noise %.1f dBFS, peak %.1f dBFS, clipped %.3f%%, problems %v",
+						r.SpeechDB, r.NoiseDB, r.PeakDB, 100*r.Clipped, r.Problems)
+					out.Send(protocol.Out{Type: "audio_level", Seq: levelSeq, Level: &r})
+					level, levelSeq = nil, nil
+				}
 			}
 			if recording != nil {
 				if err := recording.Write(s); err != nil {

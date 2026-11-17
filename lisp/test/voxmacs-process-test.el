@@ -152,6 +152,68 @@ Inside BODY, `received' returns the messages the helper got."
                  (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
         (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-match-p "mic_unavailable" m)) messages)))))))
 
+(defun voxmacs-test--level (&rest problems)
+  "A startup report, or with a first argument of `check' a requested one."
+  `((emit . ((type . "audio_level")
+             ,@(when (eq (car problems) 'check) (pop problems) '((seq . "check")))
+             (level . ((peak_db . -3.0) (speech_db . -20.5) (noise_db . -61.0) (clipped . 0.0)
+                       (problems . ,(vconcat problems))))))))
+
+(defmacro voxmacs-test-messages (&rest body)
+  "Run BODY, then return the messages it showed, oldest first."
+  `(let ((messages nil))
+     (cl-letf (((symbol-function 'message)
+                (lambda (fmt &rest args) (when fmt (push (apply #'format fmt args) messages)))))
+       ,@body)
+     (nreverse messages)))
+
+(ert-deftest voxmacs-bridge-warns-of-a-poor-microphone-at-startup ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
+                                  (voxmacs-test--level "clipping" "no_speech"))
+    (should (member "voxmacs: microphone: it clips: lower the input volume (M-x voxmacs-check-microphone measures again)"
+                    (voxmacs-test-messages
+                     (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-search "clips" m)) messages))))))))
+
+(ert-deftest voxmacs-bridge-says-nothing-of-a-silent-start ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
+                                  (voxmacs-test--level "no_speech") '((stderr . "done")))
+    (should-not (seq-find (lambda (m) (string-search "microphone" m))
+                          (voxmacs-test-messages
+                           (voxmacs-test--wait (lambda ()
+                                                 (with-current-buffer "*voxmacs-log*"
+                                                   (string-search "stderr done" (buffer-string))))))))))
+
+(ert-deftest voxmacs-check-microphone-reports-what-the-helper-measured ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
+                                  ;; The startup report crosses the request.
+                                  '((wait_for . "check_audio")) (voxmacs-test--level "no_speech")
+                                  (voxmacs-test--level 'check))
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+    (should (member "voxmacs: microphone speech -20.5 dBFS, noise -61.0 dBFS: fine"
+                    (voxmacs-test-messages
+                     (voxmacs-check-microphone)
+                     (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-search "fine" m)) messages))))))))
+
+(ert-deftest voxmacs-check-microphone-gives-up-without-a-report ()
+  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+    (let ((voxmacs--level-timeout 0.2))
+      (voxmacs-test-messages
+       (voxmacs-check-microphone)
+       (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-search "too little audio" m)) messages)))))))
+
+(ert-deftest voxmacs-normalize-microphone-reaches-the-helper-and-restarts-it ()
+  (let ((voxmacs-normalize-microphone t))
+    (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+      (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+      (voxmacs-sleep)
+      (let ((first voxmacs--process))
+        (should-not (member "-front-end" (process-command first)))
+        (setopt voxmacs-normalize-microphone nil)
+        (should-not (process-live-p first))
+        (should (equal (cadr (member "-front-end" (process-command voxmacs--process))) "none"))
+        (should (eq voxmacs-state 'asleep))))))
+
 (ert-deftest voxmacs-bridge-reports-crashes ()
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)) '((exit . 3)))
     (let ((messages nil))

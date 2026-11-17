@@ -76,6 +76,11 @@ practice text.
   spoken.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.
+- `voxmacs-check-microphone`: measure speech level, background noise and
+  clipping while you talk for five seconds. The helper also measures its
+  first five seconds and says if the microphone is quiet, clips or is
+  noisy. Quiet and clipping speech is brought to a normal level unless
+  `voxmacs-normalize-microphone` is nil.
 
 ### Differences from Cursorless and Talon
 
