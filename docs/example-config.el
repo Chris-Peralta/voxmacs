@@ -116,6 +116,20 @@
 (setopt voxmacs-command-spellings '(("goto" . "go to")
                                     ("dired" . "dir ed")))
 
+;;; Feedback
+
+;; How long the mode line shows the last phrase heard, and how long
+;; what a voice command changed stays highlighted.  0 turns either off.
+(setopt voxmacs-heard-seconds 6)
+(setopt voxmacs-changed-duration 1.0)
+
+;;; Mixed mode
+
+;; In code, type speech that is not a command as a name in the
+;; language's style: "get user name" types get_user_name in Python.
+;; A command heard wrongly is typed as a name too.
+(setopt voxmacs-mixed-code-names t)
+
 ;;; Microphone
 
 ;; Leave the microphone's level alone.  By default speech that is too

@@ -78,7 +78,7 @@ in spoken order, as Cursorless infers it: \"bring air after line its\"."
                       (unless previous (user-error "\"its\" needs a target before it"))
                       (append (list :modifiers (seq-remove (lambda (m) (equal (plist-get m :type) "its")) mods))
                               previous
-                              (voxmacs--without p '(:modifiers :color :shape :letter :mark :number :literal :window))))))
+                              (voxmacs--without p '(:modifiers :color :shape :letter :mark :number :literal :search :backward :window))))))
                 (span (p)
                   (let ((start (primitive p)))
                     (if-let* ((end (plist-get p :end)))
@@ -98,6 +98,7 @@ in spoken order, as Cursorless infers it: \"bring air after line its\"."
          (append (list :color (plist-get spec :color) :letter (plist-get spec :letter))
                  (when-let* ((shape (plist-get spec :shape))) (list :shape shape))))
         ((plist-get spec :literal) (list :literal (plist-get spec :literal)))
+        ((plist-get spec :search) (list :search (plist-get spec :search) :backward (plist-get spec :backward)))
         ((plist-get spec :number) (list :mark (plist-get spec :mark) :number (plist-get spec :number)))
         (t (list :mark (plist-get spec :mark)))))
 
@@ -238,7 +239,8 @@ modifier to widen, rather than the symbol there."
      (funcall (or (plist-get (alist-get name voxmacs--marks nil nil #'equal) :regions)
                   (user-error "%s is not in a buffer" name))
               bare))
-    (`(:literal ,literal) (list (voxmacs--nearest literal)))))
+    (`(:literal ,literal) (list (voxmacs--nearest literal)))
+    (`(:search ,text :backward ,backward) (list (voxmacs--found text backward)))))
 
 (voxmacs-define-mark "this"
   :regions (lambda (bare)
@@ -301,6 +303,54 @@ that is non-nil."
                      (t before))))
       (unless at (user-error "no %S here" string))
       (cons (copy-marker (car at)) (copy-marker (cdr at))))))
+
+(defvar voxmacs--last-found nil
+  "Markers around the last match \"seek\" named, which saying it again
+moves past.")
+
+(defun voxmacs--word-edge-p (pos)
+  "Whether a word starts or ends at POS: no letter or digit on one side,
+or a lower-case letter before an upper-case one, as in getUser."
+  (let ((before (char-before pos))
+        (after (char-after pos))
+        (alnum (lambda (c) (and c (memq (get-char-code-property c 'general-category) '(Lu Ll Lt Lm Lo Nd))))))
+    (or (not (funcall alnum before)) (not (funcall alnum after))
+        (and (/= before (upcase before)) (/= after (downcase after))))))
+
+(defun voxmacs--matches (regexp)
+  "Each (BEG . END) in the buffer that REGEXP matches whole words of."
+  (save-excursion
+    (goto-char (point-min))
+    (let (matches)
+      (while (re-search-forward regexp nil t)
+        (let ((m (cons (match-beginning 0) (match-end 0))))
+          (when (and (voxmacs--word-edge-p (car m)) (voxmacs--word-edge-p (cdr m)))
+            (push m matches))
+          (goto-char (1+ (car m)))))
+      (nreverse matches))))
+
+(defun voxmacs--found (text backward)
+  "Markers around the next match of TEXT's words after the cursor, or
+the one before it when BACKWARD, wrapping around.  Words match whole, in
+any case and with anything but a new line between them, so \"get user\"
+finds get_user and getUser.  The match \"seek\" named last is skipped,
+so saying it again moves on."
+  (let* ((words (or (split-string text "[^[:alnum:]]+" t) (user-error "Nothing to find")))
+         (case-fold-search t)
+         (matches (or (voxmacs--matches (mapconcat #'regexp-quote words "[^[:alnum:]\n]*"))
+                      (user-error "No %S in this buffer" text)))
+         (from (if (use-region-p) (if backward (region-beginning) (region-end)) (point)))
+         (last voxmacs--last-found)
+         (fresh (lambda (m) (not (and last (eq (marker-buffer (car last)) (current-buffer))
+                                      (= (car m) (car last)) (= (cdr m) (cdr last))))))
+         (at (if backward
+                 (or (seq-find (lambda (m) (and (<= (cdr m) from) (funcall fresh m))) (reverse matches))
+                     (car (last matches)))
+               (or (seq-find (lambda (m) (and (>= (car m) from) (funcall fresh m))) matches)
+                   (car matches)))))
+    (when last (set-marker (car last) nil) (set-marker (cdr last) nil))
+    (setq voxmacs--last-found (cons (copy-marker (car at)) (copy-marker (cdr at))))
+    (cons (copy-marker (car at)) (copy-marker (cdr at)))))
 
 (defun voxmacs--this-regions (&optional bare)
   "\"This\" at each cursor: its region, else the symbol there unless

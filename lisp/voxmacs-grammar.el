@@ -610,6 +610,14 @@ spans is (:items TARGETS)."
                          (seq-filter (lambda (b) (equal (car b) "span")) (cdr binding)))))
       (if (cdr items) (list :items items) (car items)))))
 
+(defun voxmacs-grammar--found (bindings text)
+  "Target plist from a found rule's BINDINGS: TEXT searched for from the
+cursor, backward when the searchback slot is bound."
+  (append (list :modifiers (mapcar (lambda (m) (voxmacs-grammar--modifier (cdr m)))
+                                   (cdr (assoc "chain" bindings)))
+                :search text)
+          (when (assoc "searchback" bindings) (list :backward t))))
+
 (defconst voxmacs-grammar--fields '(:position :name :snippet :formatter :text :language :count :keys :unit)
   "Command fields, in the order a parse lists them.")
 
@@ -638,8 +646,10 @@ The vocabulary's meanings say what each binding means.  An action is
 \(:action A :modifiers MODS :color C :letter L) for a hat, or (:action A
 :modifiers MODS :mark M) for \"this\" or \"that\", where MODS apply from
 the last to the first (see `voxmacs-grammar--modifier'); a range adds
-:range R :end TARGET, and a list is (:action A :items TARGETS).  A
-second target follows as :destination TARGET.  Anything else is
+:range R :end TARGET, a list is (:action A :items TARGETS), and text
+searched for is (:action A :modifiers MODS :search TEXT), with
+:backward t for \"seek back\".  The meanings' targets name the rules
+that are targets, and the slot whose words a target searches for.  A second target follows as :destination TARGET.  Anything else is
 \(:command C), C the words that name it, such as \"scratch that\" or
 \"scroll up\".  Either has the fields its other words fill, in the order
 of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3).  In a
@@ -668,15 +678,19 @@ command as `voxmacs-grammar-parse' returns one."
 (defun voxmacs-grammar--command (bindings text)
   "The command BINDINGS, parsed from TEXT, mean, or nil."
   (let ((meanings (voxmacs-grammar--get 'meanings))
-        action command fields targets)
+        action command fields targets taken)
     (pcase-dolist ((and b `(,name . ,value)) bindings)
       (let ((slot (intern name)))
-        (when (member name '("target" "span")) (push (voxmacs-grammar--target b) targets))
+        (when-let* ((takes (alist-get slot (alist-get 'targets meanings))))
+          (push (if (equal takes "") (voxmacs-grammar--target b)
+                  (voxmacs-grammar--found value (cdr (assoc takes bindings))))
+                targets)
+          (unless (equal takes "") (push takes taken)))
         (when (and (not action) (member name (alist-get 'actions meanings))) (setq action value))
         (when-let* ((head (and (not command)
                                (if (string-prefix-p "{" name) "" (alist-get slot (alist-get 'commands meanings))))))
           (setq command (if (equal head "") value head)))
-        (when-let* ((field (alist-get slot (alist-get 'fields meanings))))
+        (when-let* ((field (and (not (member name taken)) (alist-get slot (alist-get 'fields meanings)))))
           (let ((key (intern (concat ":" field))))
             (setf (plist-get fields key) (voxmacs-grammar--value key b))))))
     (setq targets (nreverse targets)
@@ -698,6 +712,9 @@ after `voxmacs-spoken-forms'."
   (let ((meanings (voxmacs-grammar--get 'meanings))
         (templates (delete-dups (mapcan (lambda (v) (copy-sequence (voxmacs-grammar--get 'templates v)))
                                         '(awake dictation))))
+        ;; A target that takes text, as "seek <text>" does, is said as <target> is.
+        (searches (mapcan (lambda (r) (unless (equal (cdr r) "") (list (car r))))
+                          (alist-get 'targets (voxmacs-grammar--get 'meanings))))
         sayings)
     (pcase-dolist (`(,slot . ,words) (voxmacs-grammar-slots))
       (let* ((head (alist-get (intern slot) (alist-get 'commands meanings)))
@@ -706,7 +723,8 @@ after `voxmacs-spoken-forms'."
                                (member name words))
                           (voxmacs-grammar--spoken name)))))
         (dolist (template (and said templates))
-          (when (string-search (format "<%s>" slot) template)
+          (when (and (string-search (format "<%s>" slot) template)
+                     (not (seq-some (lambda (r) (string-search (format "<%s>" r) template)) searches)))
             (push (voxmacs-grammar--said (string-replace (format "<%s>" slot) said template)) sayings)))))
     (dolist (template templates)
       (when (string-search (format "{%s}" name) template)

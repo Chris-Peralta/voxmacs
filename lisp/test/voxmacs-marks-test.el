@@ -129,6 +129,66 @@
       (voxmacs-test-from-timer "take match")
       (should (equal (voxmacs-test--selection) "beta")))))
 
+(ert-deftest voxmacs-seek-targets-the-next-match-after-the-cursor ()
+  (voxmacs-test-with-buffer "total = getUser(get_user)\nreturn total\n" nil
+    (transient-mark-mode 1)
+    (goto-char 1)
+    (voxmacs-test-from-timer "take seek get user")
+    (should (equal (voxmacs-test--selection) "getUser"))
+    (voxmacs-test-from-timer "take seek get user")
+    (should (equal (voxmacs-test--selection) "get_user"))
+    (voxmacs-test-from-timer "take seek get user")
+    (should (equal (voxmacs-test--selection) "getUser"))
+    (voxmacs-test-from-timer "chuck line seek back total")
+    (should (equal (buffer-string) "return total\n"))))
+
+(ert-deftest voxmacs-seek-back-targets-the-match-before-the-cursor ()
+  (voxmacs-test-with-words
+    (goto-char 13)
+    (voxmacs-test-from-timer "chuck seek back alpha")
+    (should (equal (buffer-string) "beta gamma\n"))
+    (goto-char 1)
+    (voxmacs-test-from-timer "bring seek back gamma")
+    (should (equal (buffer-string) "gammabeta gamma\n"))))
+
+(ert-deftest voxmacs-seek-finds-the-match-around-the-cursor ()
+  (voxmacs-test-with-buffer "alpha total beta" nil
+    (goto-char 9)
+    (voxmacs-test-from-timer "take seek total")
+    (should (equal (voxmacs-test--selection) "total"))
+    (goto-char 9)
+    (deactivate-mark)
+    (voxmacs-test-from-timer "take seek back total")
+    (should (equal (voxmacs-test--selection) "total"))))
+
+(ert-deftest voxmacs-seek-matches-whole-words ()
+  (voxmacs-test-with-buffer "subtotal = banana
+total = a
+" nil
+    (goto-char 1)
+    (voxmacs-test-from-timer "chuck seek total")
+    (should (equal (buffer-string) "subtotal = banana
+= a
+"))
+    (voxmacs-test-from-timer "chuck seek a")
+    (should (equal (buffer-string) "subtotal = banana
+=\n"))))
+
+(ert-deftest voxmacs-saying-seek-again-moves-on ()
+  (voxmacs-test-with-buffer "total one total two total" nil
+    (transient-mark-mode -1)
+    (goto-char 1)
+    (voxmacs-test-from-timer "front seek total" "front seek total")
+    (should (= (point) 11))
+    (goto-char (point-max))
+    (voxmacs-test-from-timer "take seek back total" "take seek back total")
+    (should (= (point) 16))))
+
+(ert-deftest voxmacs-seek-refuses-text-not-in-the-buffer ()
+  (voxmacs-test-with-words
+    (should (equal (voxmacs-test--results "chuck seek delta") '(failed)))
+    (should (equal (buffer-string) voxmacs-test--words))))
+
 (ert-deftest voxmacs-problem-is-the-diagnostic-on-the-line ()
   (voxmacs-test-with-words
     (setq-local flymake-diagnostic-functions

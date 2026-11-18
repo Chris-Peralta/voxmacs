@@ -93,6 +93,8 @@ string, those whose sayings contain it."
     (with-current-buffer standard-output
       (insert "Words in <angle brackets> name a list or a rule, such as <target>\n"
               "for a hat or \"this\" and <small> for a number; [brackets] are optional.\n"
+              "The last target can also be \"seek\" or \"seek back\" and its text:\n"
+              "\"take seek total\".\n"
               "The lists: M-x voxmacs-help-list.\n\n")
       (voxmacs-help--section "Actions" 'voxmacs--actions filter)
       (insert "\n")

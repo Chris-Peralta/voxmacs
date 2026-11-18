@@ -3,9 +3,11 @@
 Generated from the definitions by tools/docs.sh; `M-x voxmacs-help`
 lists the same with your spoken forms and custom rows. Words in
 `<angle brackets>` name a list or a rule, such as `<target>` for a hat
-or "this" and `<small>` for a number; [brackets] are optional. Each is
-also an Emacs command, `voxmacs-say-` and its words with hyphens: M-x
-runs an action on the selection or the cursor.
+or "this" and `<small>` for a number; [brackets] are optional. The
+last target can also be "seek" or "seek back" and its text: "take
+seek total" selects the next "total" after the cursor. Each is also an
+Emacs command, `voxmacs-say-` and its words with hyphens: M-x runs an
+action on the selection or the cursor.
 
 ## Actions
 

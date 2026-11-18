@@ -66,11 +66,12 @@ minor mode lighters still show.")
     ('off " Vox:off")
     ('starting " Vox:...")
     ('asleep " Vox:asleep")
-    ('awake (propertize (pcase voxmacs-speech-mode
-                          ('dictation " Vox:DICTATE")
-                          ('mixed " Vox:MIXED")
-                          (_ " Vox:AWAKE"))
-                        'face 'warning))))
+    ('awake (concat (propertize (pcase voxmacs-speech-mode
+                                  ('dictation " Vox:DICTATE")
+                                  ('mixed " Vox:MIXED")
+                                  (_ " Vox:AWAKE"))
+                                'face 'warning)
+                    (voxmacs-heard-mode-line)))))
 
 ;;;###autoload
 (define-minor-mode voxmacs-mode

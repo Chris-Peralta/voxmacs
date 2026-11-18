@@ -445,6 +445,13 @@ last yanked text, "match" the last search's match and "problem" the
 Flymake diagnostic on the cursor's line; the nearest one for yank and
 match.
 
+For text too far away to have a hat, say "seek" and the words: "take
+seek total" selects the next "total" after the cursor, "chuck line seek
+back order" deletes the line of the "order" before it.  Saying it again
+moves on to the next one.  The words match in any case and across _ and
+-, so "seek get user" finds getUser.  Everything after "seek" is the
+text, so it ends the command.
+
 "macro record", then commands, then "macro stop" makes a keyboard macro
 of what you say and type; "macro play" or C-x e runs it and "macro save as <name>" keeps it for "macro
 play <name>".  "brief <word>" types an abbreviation ("brief argument"

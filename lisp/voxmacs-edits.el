@@ -661,20 +661,10 @@ screen LINE, as `recenter' counts."
           (dolist (ov (overlays-in from to))
             (when (overlay-get ov 'voxmacs-fold) (delete-overlay ov))))))))
 
-(defun voxmacs--overlays (sources face &optional property)
-  "Overlays with FACE, and PROPERTY if given, on each of SOURCES."
-  (mapcar (lambda (s)
-            (pcase-let* ((`(,beg . ,end) (voxmacs--region s))
-                         (ov (make-overlay beg end (marker-buffer beg))))
-              (overlay-put ov 'face face)
-              (when property (overlay-put ov property t))
-              ov))
-          sources))
-
 (voxmacs-define-action "flash" (sources)
   "Highlight the targets for a second."
   :direct t
-  (let ((overlays (voxmacs--overlays sources 'voxmacs-flash)))
+  (let ((overlays (voxmacs--highlight (mapcar #'voxmacs--region sources) 'voxmacs-flash)))
     (run-at-time 1 nil #'mapc #'delete-overlay overlays)))
 
 (defface voxmacs-highlight '((t :inherit highlight)) "Targets \"highlight\" marked." :group 'voxmacs)
@@ -693,7 +683,7 @@ same targets again clears them."
                      (mapcar (lambda (ov) (list (overlay-buffer ov) (overlay-start ov) (overlay-end ov)))
                              voxmacs--highlights))))
     (mapc #'delete-overlay voxmacs--highlights)
-    (setq voxmacs--highlights (unless same (voxmacs--overlays sources 'voxmacs-highlight)))))
+    (setq voxmacs--highlights (unless same (voxmacs--highlight (mapcar #'voxmacs--region sources) 'voxmacs-highlight)))))
 
 (defun voxmacs-follow ()
   "Open what is at point: a button, an Org link, a URL or a file name,

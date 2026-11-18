@@ -46,11 +46,15 @@ practice text.
   "cancel cancel" at the end drops them all.
 - Say "dictation mode" to type everything you say, "mixed mode" to run
   commands and type everything else, and "command mode" to go back. Both
-  need the dictation model.
+  need the dictation model. With `voxmacs-mixed-code-names`, mixed mode
+  types what isn't a command in code as a name in the language's style
+  (get_user_name in Python, getUserName in JavaScript).
 - Hats come in more shapes and two more colors ("chuck blue fox air") once
   you set `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors`, and in
   fewer colors with `voxmacs-hat-colors`. Turn them off with `voxmacs-hats`
   and name targets by scope, row and marks instead.
+- Name a target by its text: "take seek total" selects the next "total"
+  after the cursor, "chuck seek back total" deletes the one before.
 - Rename words, letters and commands with `voxmacs-spoken-forms`. Call
   any Emacs command at a target with `voxmacs-custom-actions`, or with
   no target with `voxmacs-custom-commands`. Teach a code scope a
@@ -70,7 +74,9 @@ practice text.
   defaults). Each is also an Emacs command, `voxmacs-say-chuck` for
   "chuck", which C-x z repeats after you say it.
 - `voxmacs-heard`: each phrase heard and how it went, linked to the
-  command's documentation.
+  command's documentation. The mode line shows the last phrase for a few
+  seconds, what a command changed is highlighted, and a change out of
+  view says which line it was on.
 - "macro record" and "macro stop" record an Emacs keyboard macro of
   what you say and type; "again" repeats the last command, typed or
   spoken.

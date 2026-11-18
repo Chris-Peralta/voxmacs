@@ -38,6 +38,14 @@
 
 (defface voxmacs-flash '((t :inherit pulse-highlight-start-face)) "Target flash.")
 
+(defcustom voxmacs-changed-duration 0.6
+  "Seconds to highlight what a voice command changed; 0 disables.  Text
+typed at the cursor is not highlighted."
+  :type 'number
+  :group 'voxmacs)
+
+(defface voxmacs-changed '((t :inherit highlight)) "What a voice command changed.")
+
 (defvar-local voxmacs-vocabulary nil
   "Vocabulary used while awake in this buffer, a key of `templates' in the
 vocabulary file.  The `code' vocabulary adds scopes such as funk and arg.
@@ -668,16 +676,54 @@ names afterwards.  FLASH, marker pairs about to be removed, are
 highlighted first when this runs as `voxmacs-voice-command'; a command
 answering a prompt edits at once."
   (when (and flash voxmacs-commands--queued (> voxmacs-flash-duration 0))
-    (let ((overlays (mapcar (lambda (r)
-                              (let ((ov (make-overlay (car r) (cdr r) (marker-buffer (car r)))))
-                                (overlay-put ov 'face 'voxmacs-flash)
-                                ov))
-                            flash)))
+    (let ((overlays (voxmacs--highlight flash 'voxmacs-flash)))
       (unwind-protect (progn (redisplay) (sleep-for voxmacs-flash-duration))
         (mapc #'delete-overlay overlays))))
-  (voxmacs--undoable (delete-dups (cons (current-buffer) buffers))
-                     (lambda () (setq voxmacs--that (funcall fn))))
+  (let* ((buffers (delete-dups (cons (current-buffer) buffers)))
+         (ticks (mapcar #'buffer-chars-modified-tick buffers))
+         (cursor (if (use-region-p) (region-beginning) (point))))
+    (voxmacs--undoable buffers (lambda () (setq voxmacs--that (funcall fn))))
+    (voxmacs--show-changes cursor (seq-filter (lambda (r)
+                                         (let* ((b (marker-buffer (car r)))
+                                                (i (seq-position buffers b)))
+                                           (and b (or (null i) (/= (buffer-chars-modified-tick b) (nth i ticks))))))
+                                       voxmacs--that)))
   nil)
+
+(defun voxmacs--highlight (regions face)
+  "Overlays with FACE on REGIONS, marker pairs."
+  (mapcar (lambda (r)
+            (let ((ov (make-overlay (car r) (cdr r) (marker-buffer (car r)))))
+              (overlay-put ov 'face face)
+              ov))
+          regions))
+
+(defun voxmacs--shown-p (pos buffer)
+  "Whether a window shows POS in BUFFER, or will once it follows point."
+  (with-current-buffer buffer
+    (seq-some (lambda (w)
+                (or (= pos (window-point w))
+                    (and (>= pos (window-start w))
+                         (< pos (save-excursion
+                                  (goto-char (window-start w))
+                                  (vertical-motion (window-body-height w) w)
+                                  (point))))))
+              (get-buffer-window-list buffer nil 'visible))))
+
+(defun voxmacs--show-changes (cursor regions)
+  "Highlight REGIONS, marker pairs around changed text, other than text
+typed at CURSOR, and say where the first is when no window shows it."
+  (let ((typed (lambda (r) (and (eq (marker-buffer (car r)) (current-buffer))
+                                (= (car r) cursor) (= (cdr r) (point))))))
+    (when (> voxmacs-changed-duration 0)
+      (when-let* ((overlays (voxmacs--highlight (seq-remove (lambda (r) (or (= (car r) (cdr r)) (funcall typed r))) regions)
+                                                'voxmacs-changed)))
+        (run-with-timer voxmacs-changed-duration nil #'mapc #'delete-overlay overlays)))
+    (when-let* ((hidden (seq-find (lambda (r) (not (voxmacs--shown-p (car r) (marker-buffer (car r))))) regions)))
+      (let ((buffer (marker-buffer (car hidden))))
+        (message "voxmacs: changed line %d%s"
+                 (with-current-buffer buffer (line-number-at-pos (car hidden)))
+                 (if (eq buffer (window-buffer)) "" (format " of %s" (buffer-name buffer))))))))
 
 (defun voxmacs--type (string)
   "Insert STRING at point, replacing an active region.  Return markers

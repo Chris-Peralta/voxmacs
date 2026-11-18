@@ -1,0 +1,405 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "swap end of command with seek buffer name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "take seek line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "call yank on seek list name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "snip cond before seek back name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "escaped box repack seek back file error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "void repack leading outside car special line seek error test",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "diamond wrap left paint seek back value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "bring source after full line seek back next list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "swap until that with seek test name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "swap content imp until visible code cell with seek back next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "paste to seek list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "paste after seek back buffer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "swap escaped round with seek back window",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "bring number nine hundred four until ninth glyph left angle glyph nine after seek value name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "git accept seek back window next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "format unformat at seek back buffer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "call mark on seek file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "paste before just part seek back next line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "bring car eight after inside seek file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "move seek next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "void repack pair forward seek error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "swap thirteenth last chapter wing seven until source with seek back line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "format say at seek test error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "call last three sub sections seek back line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "with wrap seek next test",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "define seek back next value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "call mark on seek back line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "drag up seek back next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "snip match after trim seek file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "format capital at seek window",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "bring that slice chapter source before seek file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "snip else when before seek back file error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 33,
+   "text": "format dotted at seek back value line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "call down five and every ninth zero parts long row nineteen on quad glyph five leading seek back window buffer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "snip else when after seek back test",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "bring cross zone after seek back error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "move row sixty past one hundred to seek line next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "call seek error error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 39,
+   "text": "snip try after seek back name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "snip match to seek name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "swap number fifty nine with seek test",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "void wrap seek next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "paste after seek back next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 44,
+   "text": "void wrap seek error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 45,
+   "text": "swap left paint number six six with head seek back file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "git restore seek list list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "git no stage seek back error next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "drop seek name file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "drag up seek next name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "snip match before seek back next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "format capital at seek error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "scout seek error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "git accept inside car trap leading seek back next list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "move seek back name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "git stage seek next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "snip else before sub sub section seek error file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "paste to seek back list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "drag up seek back value error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "from import wrap just seek error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "box repack seek window file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "void repack seek back next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "call end of on seek back line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "bring blue tilde before glyph special seek line test",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "swap paragraph that with seek back line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "paste to glyph zero diamond seek next test",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "move seek back error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "drag up seek list value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "call nothing on seek back line list",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "call round source on seek name buffer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "swap down zero slice five with seek back next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "paste after seek back value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "swap source with seek back test value",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "import wrap next left paint seek back file window",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "paste to seek error next",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "call end of pound and slice register gust on seek back next line",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "escaped box wrap seek error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 77,
+   "text": "swap mark with seek name",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "bring seek line file",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "format capital at seek back name error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "void wrap head seek next line",
+   "vocabulary": "awake"
+  }
+ ]
+}

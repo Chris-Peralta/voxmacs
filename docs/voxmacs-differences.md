@@ -146,6 +146,7 @@ any new commands have been chosen to limit mishearings and performance.
 | bring car dot after air | brings a character; "number five" brings a number |
 | bring clip after air | pastes the last kill; "bring air to clip" copies, "primary" is the X selection |
 | bring air to register cap | copies to Emacs register c; "bring register cap after air" inserts it. Registers hold text only here, not positions |
+| take seek get user | the next match after the cursor, wrapping around; "seek back" the one before. Words match in any case and across `_`, `-` and changes of case. The words run to the end of the phrase, so it is the last target |
 | take this past mark | the Emacs mark; "yank" is the nearest copy of the last yanked text, "match" of the last search, "problem" the Flymake diagnostic on the cursor's line |
 | narrow air, tidy air, fuse air | cursorfree's: narrows to the target ("widen buffer" undoes it), indents code or fills prose, removes its whitespace |
 | switch buffer notes, occur todo | types the dictated words at the command's prompt and, when they name a buffer exactly, goes there |

@@ -1,4 +1,4 @@
-;;; voxmacs-heard-test.el --- Log tests -*- lexical-binding: t -*-
+;;; voxmacs-heard-test.el --- What was heard and what changed -*- lexical-binding: t -*-
 
 (require 'voxmacs-test-helpers)
 
@@ -16,3 +16,59 @@
       (push-button (search-forward "chuck"))
       (with-current-buffer (help-buffer)
         (should (string-match-p "voxmacs-say-chuck" (buffer-string)))))))
+
+(ert-deftest voxmacs-mode-line-shows-the-last-phrase-heard-for-a-while ()
+  (let* ((voxmacs-heard-seconds 4)
+         (now 1000.0)
+         (real (symbol-function 'float-time))
+         (clock (lambda (&optional time) (if time (funcall real time) now))))
+    (voxmacs-test-with-buffer "alpha beta" '(("default" ?a 1))
+      (cl-letf (((symbol-function 'voxmacs-status) (lambda () 'awake))
+                ((symbol-function 'float-time) clock))
+        (voxmacs-test-from-timer "chuck air")
+        (should (equal (substring-no-properties (voxmacs--mode-line)) " Vox:AWAKE \"chuck air\""))
+        (voxmacs-test-from-timer "not a command at all")
+        (let ((shown (voxmacs--mode-line)))
+          (should (string-suffix-p "\"not a command at all\"" shown))
+          (should (eq (get-text-property (1- (length shown)) 'face shown) 'voxmacs-heard-rejected)))
+        (voxmacs-test-from-timer "half done 50% done")
+        ;; The mode line shows %% as %.
+        (should (string-suffix-p "\"half done 50%% done\"" (voxmacs--mode-line)))
+        (setq now 1005.0)
+        (should (equal (substring-no-properties (voxmacs--mode-line)) " Vox:AWAKE"))
+        (let ((voxmacs-state 'asleep))
+          (voxmacs-test-from-timer "chuck air"))
+        (should (equal (substring-no-properties (voxmacs--mode-line)) " Vox:AWAKE"))))))
+
+(defun voxmacs-test--changed ()
+  "The texts highlighted as changed."
+  (mapcar (lambda (ov) (buffer-substring (overlay-start ov) (overlay-end ov)))
+          (seq-filter (lambda (ov) (eq (overlay-get ov 'face) 'voxmacs-changed))
+                      (overlays-in (point-min) (point-max)))))
+
+(ert-deftest voxmacs-changed-text-is-highlighted-unless-typed-at-the-cursor ()
+  (let ((voxmacs-changed-duration 0.6))
+    (voxmacs-test-at "alpha one\nbravo two\n" "one"
+      (voxmacs-test-from-timer "bring air after blue bomb")
+      (should (equal (voxmacs-test--changed) '("alpha")))
+      (remove-overlays)
+      (goto-char (point-max))
+      (voxmacs-test-from-timer "bring air")
+      (should-not (voxmacs-test--changed))
+      (goto-char (point-min))
+      (forward-word)
+      (voxmacs-test-from-timer "format all cap at air")
+      (should (equal (voxmacs-test--changed) '("ALPHA"))))))
+
+(ert-deftest voxmacs-a-change-out-of-view-says-where-it-is ()
+  (voxmacs-test-with-buffer (concat "beta one\n" (make-string 300 ?\n) "gamma two\n") nil
+    (goto-char (point-min))
+    (let (said)
+      (cl-letf (((symbol-function 'message) (lambda (fmt &rest args) (push (apply #'format fmt args) said))))
+        (voxmacs-test-from-timer "chuck seek gamma")
+        (should (string-suffix-p "\ntwo\n" (buffer-string)))
+        (should (member "voxmacs: changed line 302" said))
+        (setq said nil)
+        (voxmacs-test-from-timer "chuck seek beta")
+        (should (string-prefix-p "one\n" (buffer-string)))
+        (should-not (seq-find (lambda (s) (string-prefix-p "voxmacs: changed" s)) said))))))

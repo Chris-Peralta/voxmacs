@@ -22,6 +22,7 @@
         (list :items (mapcar #'voxmacs-test--expect->target .items))
       (append (list :modifiers (mapcar #'voxmacs-test--expect->modifier .modifiers))
               (cond (.literal (list :literal .literal))
+                    (.search (append (list :search .search) (when .backward '(:backward t))))
                     (.mark (append (list :mark .mark) (when .number (list :number .number)) (when .letter (list :letter .letter))))
                     (t (append (list :color .color :letter .letter) (when .shape (list :shape .shape)))))
               (when .window (list :window .window))

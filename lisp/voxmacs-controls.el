@@ -289,17 +289,39 @@ TEXT in the language's naming convention, with point in its parameters."
 
 ;;;; Dictation
 
-(defun voxmacs--prose (words raw)
-  "Type WORDS as prose, as dictation does, RAW when already formatted."
+(defcustom voxmacs-mixed-code-names nil
+  "Whether mixed mode types speech that is not a command as a name in
+code, written as the language's :naming says (snake_case in Python,
+camelCase in JavaScript).  Speech in strings and comments stays prose.
+A command heard wrongly is then typed as a name."
+  :type 'boolean
+  :group 'voxmacs)
+
+(defun voxmacs--prose (words raw &optional formatter)
+  "Type WORDS as prose, as dictation does, RAW when already formatted,
+or as FORMATTER formats them."
   (voxmacs--edit (lambda ()
-                   (let ((r (voxmacs-dictate-prose words raw)))
+                   (let ((r (if formatter (voxmacs-dictate-insert formatter words) (voxmacs-dictate-prose words raw))))
                      (push (buffer-substring-no-properties (car r) (cdr r)) voxmacs--recent)
                      (voxmacs--trim 'voxmacs--recent)
                      (list r)))))
 
+(defun voxmacs--naming ()
+  "The formatter names take at point in mixed mode, or nil when speech
+is typed as prose there."
+  (when (and voxmacs-mixed-code-names (eq voxmacs-speech-mode 'mixed) (not (nth 8 (syntax-ppss))))
+    (when-let* ((language (ignore-error user-error (voxmacs-code-language))))
+      (or (plist-get (cdr language) :naming) "snake"))))
+
 (voxmacs-define-command "prose" (&key text)
-  "Type TEXT as prose."
-  (voxmacs--prose text nil))
+  "Type TEXT as prose.  In code in mixed mode, type it as a name when
+`voxmacs-mixed-code-names' says so."
+  (let ((formatter (voxmacs--naming))
+        (words (string-replace "'" "" (voxmacs-dictate-unformat text))))
+    (if (and formatter (not (string-empty-p words)))
+        (progn (setq voxmacs-dictate-next nil)
+               (voxmacs--prose words nil formatter))
+      (voxmacs--prose text nil))))
 
 (voxmacs-define-command "dictate" (&key formatter text)
   "Type TEXT as FORMATTER formats it."
