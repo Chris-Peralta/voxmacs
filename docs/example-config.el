@@ -123,6 +123,54 @@
 (setopt voxmacs-heard-seconds 6)
 (setopt voxmacs-changed-duration 1.0)
 
+;;; Focus
+
+;; Two ways to stop listening while no Emacs frame has focus; add only
+;; one to `after-focus-change-function'.
+
+;; Sleep, and wake when a frame gets focus back, unless you had put
+;; voxmacs to sleep yourself.  The microphone stays open, so the wake
+;; phrase still works meanwhile.
+(defvar my-voxmacs-slept-on-blur nil)
+
+(defun my-voxmacs-follow-focus ()
+  (if (seq-some #'frame-focus-state (frame-list))
+      (when my-voxmacs-slept-on-blur
+        (setq my-voxmacs-slept-on-blur nil)
+        (voxmacs-wake))
+    (when (eq voxmacs-state 'awake)
+      (setq my-voxmacs-slept-on-blur t)
+      (voxmacs-sleep))))
+
+;; Or stop the helper, closing the microphone, and start it again when
+;; a frame gets focus back, asleep if it was.  Starting reloads the
+;; models, so it waits a few seconds before stopping, and switching
+;; back sooner keeps it running.
+(defvar my-voxmacs-stopped-state nil)
+(defvar my-voxmacs-stop-timer nil)
+
+(defun my-voxmacs-stop-on-blur ()
+  (when (voxmacs-running-p)
+    (setq my-voxmacs-stopped-state voxmacs-state)
+    (voxmacs-off)))
+
+(defun my-voxmacs-follow-focus-closing-microphone ()
+  (when my-voxmacs-stop-timer
+    (cancel-timer my-voxmacs-stop-timer)
+    (setq my-voxmacs-stop-timer nil))
+  (cond ((not (seq-some #'frame-focus-state (frame-list)))
+         (setq my-voxmacs-stop-timer (run-with-timer 3 nil #'my-voxmacs-stop-on-blur)))
+        (my-voxmacs-stopped-state
+         (voxmacs-on)
+         (when (eq my-voxmacs-stopped-state 'asleep) (voxmacs-sleep))
+         (setq my-voxmacs-stopped-state nil))))
+
+(with-eval-after-load 'voxmacs
+  (add-function :after after-focus-change-function #'my-voxmacs-follow-focus)
+  ;; (add-function :after after-focus-change-function
+  ;;               #'my-voxmacs-follow-focus-closing-microphone)
+  )
+
 ;;; Mixed mode
 
 ;; In code, type speech that is not a command as a name in the
