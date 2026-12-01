@@ -77,11 +77,13 @@ any new commands have been chosen to limit mishearings and performance.
 | symbols | several words for most symbols ("paren", "L paren", "left paren") | one each, listed in the tutorial; "-" is only "minus", since "dash" is a formatter |
 | keys | also command, option, keypad keys, f thirteen to f twenty, menu key, print screen | control, shift, meta, super, f one to f twelve |
 | repeat | a bare ordinal repeats ("third" runs it twice more) | ordinals are only Cursorless's scopes |
-| several commands in one utterance | any commands, one after the other | "then" before and after any that can be a single word (a key, letter, symbol, "twice", "again"...) |
+| several commands in one utterance | any commands, one after the other; "over" ends dictated text so another command can follow | "then" before and after any that can be a single word (a key, letter, symbol, "twice", "again"...); dictated text ends the utterance |
 | trot, proud, leap | take one word | take any words |
 | abbreviations | a long list | a short one; add yours in `voxmacs-abbreviations` |
 | macros | also macro copy and macro list; voice commands only | record, stop, play and save as; Emacs keyboard macros, so they mix keys and voice and C-x e plays them |
 | not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike", "follow split", "inspect", "visualize" | |
+| not yet | "phones", "user color three" and "four", "tutorial list", "tutorial <n>", "slice past"; Talon's "split clear", "split flip", "split widen", "split narrow", "go tab <n>", "tab reopen", "tab duplicate", "before that", "<formatter> paste", file extensions, "dot com", "date insert", "padding", "is type", "funk <function>", "import", "anno", "self dot", "block comment", "dock comment", "step line", "back trace", "describe symbol <text>" | |
+| code insertion | Talon's tables for about thirty languages | Python, Emacs Lisp, JavaScript, TypeScript, Go, Rust, C, C++ and Java |
 | modifier chains | any length | up to three modifiers |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
