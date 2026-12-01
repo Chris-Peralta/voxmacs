@@ -175,6 +175,8 @@ tools/check.sh                   # go vet/test, ERT, regression, end to end
 ```
 
 `make` is optional; `make check` only calls `tools/check.sh`.
+`make anki` writes `dist/voxmacs.apkg`, an Anki deck of the default
+words, with [uv](https://docs.astral.sh/uv/).
 
 Pushing a tag `v*` publishes a release (`.github/workflows/release.yml`).
 `tools/package-release.sh` builds the same archives locally, and

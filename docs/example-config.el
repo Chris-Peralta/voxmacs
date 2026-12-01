@@ -66,9 +66,32 @@
         '(("push down" xref-find-references)
           ("visit" xref-find-definitions :stay t)))
 
-;; Phrases that call an Emacs command.
+;; Phrases that call an Emacs command.  :edits t makes what the command
+;; changes one step for "scratch that"; :count t takes a count as its
+;; prefix argument: "next error three".
+(defun my-insert-date ()
+  (interactive)
+  (insert (format-time-string "%Y-%m-%d")))
+
 (setopt voxmacs-custom-commands
-        '(("save all" save-some-buffers)))
+        '(("save all" save-some-buffers)
+          ("insert date" my-insert-date :edits t)
+          ("fill paragraph" fill-paragraph :edits t)
+          ("next error" next-error :count t)))
+
+;; Commands heard only in some buffers, here Org's.  A table's name, the
+;; first argument, is what a later call replaces.
+(with-eval-after-load 'voxmacs
+  (voxmacs-define-commands 'my-org-commands
+                           '(("to do" org-todo :edits t)
+                             ("archive tree" org-archive-subtree :edits t)
+                             ("next heading" org-next-visible-heading :count t))
+                           :when 'org-mode))
+
+;; Every command in a mode's keymap, said with a word in front: in
+;; Dired, `dired-do-rename' is "dired do rename".
+(with-eval-after-load 'voxmacs
+  (voxmacs-define-family "dired" 'dired-mode "dired-"))
 
 ;; Code scopes in a language the shipped node types miss: Nix's
 ;; attribute sets are maps ("take map").
