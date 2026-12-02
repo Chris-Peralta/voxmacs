@@ -6,7 +6,8 @@
 
 ;; Talon's debugger commands, on gud (gdb, pdb...) and edebug: "debug
 ;; start", "step in", "step over", "step out", "continue", "debug
-;; stop", and Cursorless's "break point <target>".  Each calls a command
+;; stop", "debug restart", "back trace", "list break points", and
+;; Cursorless's "break point <target>" with "clear break point <target>".  Each calls a command
 ;; here, which a `[remap ...]' binding points at another debugger (dape).
 
 ;;; Code:
@@ -21,6 +22,11 @@
 (declare-function gud-finish "gud")
 (declare-function gud-cont "gud")
 (declare-function gud-break "gud")
+(declare-function gud-remove "gud")
+(declare-function gud-call "gud")
+(declare-function gdb-display-breakpoints-buffer "gdb-mi")
+(declare-function edebug-unset-breakpoint "edebug")
+(declare-function edebug-pop-to-backtrace "edebug")
 (declare-function edebug-step-in "edebug")
 (declare-function edebug-next-mode "edebug")
 (declare-function edebug-step-out "edebug")
@@ -80,12 +86,48 @@ prefix argument, or refuse."
   (interactive)
   (voxmacs--debugger #'gud-break #'edebug-set-breakpoint))
 
+(defun voxmacs-clear-break-point ()
+  "Remove the breakpoint on the line at point."
+  (interactive)
+  (voxmacs--debugger #'gud-remove #'edebug-unset-breakpoint))
+
+(defun voxmacs--gud-say (gdb pdb)
+  "Send gud's debugger GDB under gdb, or PDB under pdb, or refuse."
+  (pcase (bound-and-true-p gud-minor-mode)
+    ((guard (bound-and-true-p edebug-mode)) (user-error "edebug cannot do that"))
+    ((or 'gdb 'gdbmi) (gud-call gdb))
+    ('pdb (gud-call pdb))
+    ('nil (user-error "no debugger here"))
+    (mode (user-error "%s cannot do that by voice" mode))))
+
+(defun voxmacs-debug-backtrace ()
+  "Show the call stack."
+  (interactive)
+  (if (bound-and-true-p edebug-mode)
+      (edebug-pop-to-backtrace)
+    (voxmacs--gud-say "backtrace" "where")))
+
+(defun voxmacs-debug-restart ()
+  "Run the program again from the start, under gud."
+  (interactive)
+  (voxmacs--gud-say "run" "restart"))
+
+(defun voxmacs-debug-breakpoints ()
+  "List the breakpoints, under gud."
+  (interactive)
+  (if (eq (bound-and-true-p gud-minor-mode) 'gdbmi)
+      (gdb-display-breakpoints-buffer)
+    (voxmacs--gud-say "info breakpoints" "break")))
+
 (voxmacs-define-commands
  'debugger '(("step in" voxmacs-debug-step-into :count t)
              ("step over" voxmacs-debug-step-over :count t)
              ("step out" voxmacs-debug-step-out)
              ("continue" voxmacs-debug-continue)
-             ("debug stop" voxmacs-debug-stop))
+             ("debug stop" voxmacs-debug-stop)
+             ("debug restart" voxmacs-debug-restart)
+             ("back trace" voxmacs-debug-backtrace)
+             ("list break points" voxmacs-debug-breakpoints))
  :when (lambda () (voxmacs-debugging-p)))
 
 (provide 'voxmacs-debug)

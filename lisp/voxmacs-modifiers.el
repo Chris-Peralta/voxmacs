@@ -10,6 +10,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'seq)
 (require 'cursorfree-core)
 (require 'voxmacs-scopes)
@@ -40,6 +41,46 @@ Cursorless: \"head funk air\" runs from the function's start to air."
      (t (mapcan (lambda (target) (voxmacs-modifiers--one first target))
                 (voxmacs-modifiers-apply rest targets))))))
 
+(defun voxmacs--range (kind start end)
+  "Targets from START to END: one through both for \"past\", up to END
+for \"until\", and between them for \"between\"; for \"slice\", one on
+each line from START's to END's, in START's columns, with \"slice
+until\" and \"slice between\" leaving out END's line or both ends'."
+  (unless (eq (cursorfree-buffer start) (cursorfree-buffer end))
+    (user-error "a range stays in one buffer"))
+  (with-current-buffer (cursorfree-buffer start)
+    (let ((a (voxmacs-scopes-region start)) (b (voxmacs-scopes-region end)))
+      (when (> (car a) (car b)) (cl-rotatef a b))
+      (pcase (split-string kind)
+        (`("slice" . ,connective)
+         (voxmacs--slice (voxmacs-scopes-region start) (voxmacs-scopes-region end) (car connective)))
+        ('("past") (let ((target (cursorfree-past start end)))
+                     (setf (cursorfree-region-properties target) (list :explicit t))
+                     (list target)))
+        ('("until") (list (voxmacs-scopes-target (cons (car a) (car b)) :explicit t)))
+        ('("between") (list (voxmacs-scopes-target (cons (cdr a) (max (cdr a) (car b))) :explicit t)))))))
+
+(defun voxmacs--slice (from to &optional connective)
+  "Targets in FROM's columns on each line from FROM's to TO's, skipping
+lines with nothing there, and TO's line for CONNECTIVE \"until\" and
+both ends' for \"between\"."
+  (save-excursion
+    (let* ((cols (progn (goto-char (car from)) (cons (current-column) (progn (goto-char (cdr from)) (current-column)))))
+           (first (line-number-at-pos (car from)))
+           (last (line-number-at-pos (car to)))
+           (step (if (<= first last) 1 -1))
+           (lines (number-sequence (if (equal connective "between") (+ first step) first)
+                                   (if (member connective '("until" "between")) (- last step) last)
+                                   step))
+           out)
+      (dolist (line (sort lines #'<))
+        (goto-char (point-min))
+        (forward-line (1- line))
+        (let* ((beg (progn (move-to-column (car cols)) (point)))
+               (end (progn (move-to-column (cdr cols)) (point))))
+          (when (< beg end) (push (voxmacs-scopes-target (cons beg end) :explicit t) out))))
+      (nreverse out))))
+
 (defun voxmacs-modifiers--one (modifier target)
   (let ((targets (voxmacs-modifiers--one-1 modifier target)))
     (if (equal (plist-get modifier :scope) "tags")
@@ -64,6 +105,9 @@ Cursorless: \"head funk air\" runs from the function's start to air."
                                            (plist-get modifier :count) (plist-get modifier :every)))
         ("relative" (voxmacs-scopes-relative scope target (plist-get modifier :offset)
                                              (plist-get modifier :count) (plist-get modifier :every)))
+        ("range" (voxmacs--range (plist-get modifier :range)
+                                 (car (voxmacs-scopes-ordinal scope target (plist-get modifier :index)))
+                                 (car (voxmacs-scopes-ordinal scope target (plist-get modifier :to)))))
         ("count" (voxmacs-scopes-count scope target (plist-get modifier :count) (plist-get modifier :every)))
         ("head" (list (voxmacs-modifiers--explicit (cursorfree-line-left target))))
         ("tail" (list (voxmacs-modifiers--explicit (cursorfree-line-right target))))

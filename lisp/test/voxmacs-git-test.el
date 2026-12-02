@@ -3,6 +3,7 @@
 (require 'voxmacs-test-helpers)
 
 (defvar edebug-mode)
+(defvar gud-minor-mode)
 
 (defmacro voxmacs-test-in-git (committed text &rest body)
   "Run BODY visiting a file of a new git repository, its commit holding
@@ -97,5 +98,64 @@ COMMITTED and the saved file TEXT."
         (let ((edebug-mode t))
           (voxmacs-test-from-timer "step over two" "step over"))
         (should (equal steps '(1 2)))))))
+
+(defun voxmacs-test-breakpoint-lines ()
+  "The lines edebug shows a breakpoint on."
+  (mapcan (lambda (o) (and (equal (overlay-get o 'help-echo) "Breakpoint")
+                           (list (line-number-at-pos (overlay-start o)))))
+          (overlays-in (point-min) (point-max))))
+
+(ert-deftest voxmacs-debugger-sets-and-clears-break-points ()
+  (voxmacs-test-with-buffer "(defun voxmacs-test-edebugged ()\n  (message \"one\"))\n" nil
+    (emacs-lisp-mode)
+    (goto-char (point-min))
+    (edebug-defun)
+    (let ((edebug-mode t) (edebug-active t))
+      (voxmacs-test-from-timer "break point row two")
+      (should (equal (voxmacs-test-breakpoint-lines) '(2)))
+      (voxmacs-test-from-timer "clear break point row two")
+      (should-not (voxmacs-test-breakpoint-lines)))))
+
+(defmacro voxmacs-test-with-debugger (mode &rest body)
+  "Run BODY with gud in MODE talking to a stand-in debugger that echoes
+what it is sent into its buffer, bound as `debugger-buffer'."
+  (declare (indent 1))
+  `(let* ((debugger-buffer (generate-new-buffer "*voxmacs-debugger*"))
+          (process (start-process "voxmacs-debugger" debugger-buffer "cat"))
+          (gud-comint-buffer debugger-buffer)
+          (gud-minor-mode ,mode))
+     (unwind-protect
+         (progn
+           (with-current-buffer debugger-buffer
+             (comint-mode)
+             (setq-local gud-delete-prompt-marker (make-marker)))
+           ,@body)
+       (delete-process process)
+       (kill-buffer debugger-buffer))))
+
+(defun voxmacs-test-debugger-heard (buffer)
+  "The lines the stand-in debugger of BUFFER was sent."
+  (while (accept-process-output (get-buffer-process buffer) 0.2))
+  (split-string (with-current-buffer buffer (buffer-string)) "\n" t))
+
+(ert-deftest voxmacs-debugger-commands-reach-pdb-and-gdb ()
+  (skip-unless (executable-find "cat"))
+  (require 'gud)
+  (voxmacs-test-with-buffer "" nil
+    (voxmacs-test-with-debugger 'pdb
+      (voxmacs-test-from-timer "back trace" "debug restart" "list break points")
+      (should (equal (voxmacs-test-debugger-heard debugger-buffer) '("where" "restart" "break"))))
+    (voxmacs-test-with-debugger 'gdb
+      (voxmacs-test-from-timer "back trace" "debug restart")
+      (should (equal (voxmacs-test-debugger-heard debugger-buffer) '("backtrace" "run"))))))
+
+(ert-deftest voxmacs-debugger-commands-refuse-other-debuggers ()
+  (skip-unless (executable-find "cat"))
+  (require 'gud)
+  (voxmacs-test-with-buffer "" nil
+    (voxmacs-test-with-debugger 'perldb
+      (should (equal (should-error (voxmacs-test-from-timer "back trace") :type 'user-error)
+                     '(user-error "perldb cannot do that by voice")))
+      (should-not (voxmacs-test-debugger-heard debugger-buffer)))))
 
 (provide 'voxmacs-git-test)

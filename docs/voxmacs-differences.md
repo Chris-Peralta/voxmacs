@@ -73,21 +73,21 @@ any new commands have been chosen to limit mishearings and performance.
 | nope that, nope selection, go head, go tail | in dictation mode | "scratch that", "scratch selection", "go line start", "go line end" only |
 | capitals in dictation | from what was dictated before, or the text before the cursor in some apps | from the text before the cursor, and "i" is always "I" |
 | code scopes like "funk" | any language with a parser | need a tree-sitter parser, except funk, arg, statement, string, comment, call, list, map and identifier |
-| ordinal ranges | "first past third funk" | not yet |
 | symbols | several words for most symbols ("paren", "L paren", "left paren") | one each, listed in the tutorial; "-" is only "minus", since "dash" is a formatter |
+| file extensions | about fifty, some for misheard words ("tot csv") | eighteen, letters spelled out ("dot c s s") |
 | keys | also command, option, keypad keys, f thirteen to f twenty, menu key, print screen | control, shift, meta, super, f one to f twelve |
 | repeat | a bare ordinal repeats ("third" runs it twice more) | ordinals are only Cursorless's scopes |
 | several commands in one utterance | any commands, one after the other; "over" ends dictated text so another command can follow | "then" before and after any that can be a single word (a key, letter, symbol, "twice", "again"...); dictated text ends the utterance |
 | trot, proud, leap | take one word | take any words |
 | abbreviations | a long list | a short one; add yours in `voxmacs-abbreviations` |
 | macros | also macro copy and macro list; voice commands only | record, stop, play and save as; Emacs keyboard macros, so they mix keys and voice and C-x e plays them |
-| not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike", "follow split", "inspect", "visualize" | |
-| not yet | "phones", "user color three" and "four", "tutorial list", "tutorial <n>", "slice past"; Talon's "split clear", "split flip", "split widen", "split narrow", "go tab <n>", "tab reopen", "tab duplicate", "before that", "<formatter> paste", file extensions, "dot com", "date insert", "padding", "is type", "funk <function>", "import", "anno", "self dot", "block comment", "dock comment", "step line", "back trace", "describe symbol <text>" | |
+| not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike", "follow split", "inspect", "visualize"; Talon's "step line", since "step in" and "step over" already step by line | |
+| not yet | Talon's "is type", "funk <function>", "import", "anno", "self dot", "block comment", "dock comment" | |
 | code insertion | Talon's tables for about thirty languages | Python, Emacs Lisp, JavaScript, TypeScript, Go, Rust, C, C++ and Java |
 | modifier chains | any length | up to three modifiers |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
-| hat shapes and colors | turned on and off in Cursorless's settings | `voxmacs-hat-colors` turns default colors off, `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` turn shapes, navy and apricot on |
+| hat shapes and colors | turned on and off in Cursorless's settings | `voxmacs-hat-colors` turns default colors off, `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` turn shapes, navy, apricot and user colors three and four on |
 | no hats | hats are always drawn | `voxmacs-hats` off draws none, and the hat words stop being commands |
 
 ## Actions and commands
@@ -99,6 +99,7 @@ any new commands have been chosen to limit mishearings and performance.
 | drag up, drag down | (Talon) move the line at the cursor | also take a target: "drag up air past bomb" |
 | snip | inserts the editor's snippet | a snippet of `voxmacs-snippet-functions', yasnippet's by default |
 | increment, decrement | a number target | every whole number in the target |
+| phones | the next homophone of a word, from a long list, or a picker | every word of the target that has one changes, from a short list in `voxmacs-homophones' |
 | arrange, shuffle, reverse | reorder several targets | also reorder the lines of a single target: "arrange air past bomb" |
 | collapse, unfold | the editor's code folding | hide the target's lines after its first, wherever it is; "unfold" shows the folds on the target's lines |
 | highlight |  | stays until the next "highlight"; highlighting the same targets again clears it |
@@ -106,7 +107,7 @@ any new commands have been chosen to limit mishearings and performance.
 | follow | opens the link | also buttons, Org links and file names, and otherwise goes to the definition |
 | hover | a popup | eldoc's documentation buffer |
 | type deaf, relabel, quick fix, extract | the editor's language server | need eglot |
-| break point | toggles a breakpoint | sets one, with gud or edebug; the debugger's own commands remove it |
+| break point | toggles a breakpoint | sets one, with gud or edebug; "clear break point" removes it |
 | git stage, git no stage, git restore | the editor's source control | git itself, on the hunks the target's lines touch, in a saved file; remap the commands for diff-hl or magit |
 | git accept | accepts the conflict's change | keeps the side of the conflict the target is in, with smerge |
 | force python | sets the language everywhere | sets it for the current buffer, and only for languages Emacs has a mode for |
@@ -115,14 +116,16 @@ any new commands have been chosen to limit mishearings and performance.
 | math | (Talon) op plus, heard where the language has the operator | heard everywhere, refusing where the language has none of that name; Emacs Lisp gets a form, (+ ) |
 | put | (Talon) one or more keywords | one keyword |
 | funky | (Talon) takes modifiers, as "pub funky" | no modifiers |
+| before that | (Talon) moves before the last phrase, in any mode | in dictation mode; "front that" while awake |
 | recent list | in a window | in the echo area, the last ten |
 | copy to vocab | teaches the recognizer the word | types the word when you say it, as a replacement, since the dictation model can't learn words |
-| split grow, split shrink | (Talon) | five lines or columns, or as many as you say |
+| split grow, split shrink, split widen, split narrow | (Talon) | five lines or columns, or as many as you say |
 | command history | (Talon) a list on screen | the *voxmacs heard* buffer, with how each command went |
-| help voxmacs | help cursorless, a cheat sheet in the browser | a help buffer of every action and command; "help alphabet", "help symbols", "help formatters" and "help scopes" list those words |
+| help voxmacs | help cursorless, a cheat sheet in the browser | a help buffer of every action and command; "help alphabet", "help symbols", "help formatters", "help scopes", "help keys", "help pairs", "help operators", "help reserved" and "help snip" list those words, code words as typed in the language at point |
 | debug start | (Talon) the editor's debugger | edebug on the function at point in Emacs Lisp, gdb elsewhere; remap voxmacs-debug-start for dape |
 | scroll up, scroll down | (Talon) scroll by the mouse wheel | half a window, or as many lines as you say; "page up" and "page down" are keys |
-| describe function, describe variable, manual | (Talon) types the name at the prompt | show it at once when the name is exact |
+| tutorial <number>, tutorial list | starts one of several tutorials, or lists them | goes to a step of the one tutorial, or lists the steps |
+| describe function, describe variable, describe symbol, customize face, manual | (Talon) types the name at the prompt | show it at once when the name is exact |
 | find, find back, find next, find last | (Talon) hunt this, hunt next | wrap around, as isearch does |
 | replace | (Talon) replace this | query-replace from the dictated text, asking for the replacement |
 <!-- End of generated rows. -->

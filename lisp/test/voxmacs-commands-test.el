@@ -241,6 +241,16 @@
     (voxmacs-test-from-timer "describe function save buffer")
     (should (string-match-p "save-buffer" (with-current-buffer (help-buffer) (buffer-string))))))
 
+(ert-deftest voxmacs-describe-symbol-and-customize-face-take-the-name ()
+  (voxmacs-test-with-buffer "" nil
+    (voxmacs-test-from-timer "describe symbol fill column")
+    (should (string-match-p "fill-column" (with-current-buffer (help-buffer) (buffer-string))))
+    (unwind-protect
+        (progn
+          (voxmacs-test-from-timer "customize face bold")
+          (should (get-buffer "*Customize Face: Bold*")))
+      (when (get-buffer "*Customize Face: Bold*") (kill-buffer "*Customize Face: Bold*")))))
+
 (ert-deftest voxmacs-search-finds-dictated-text-and-again ()
   (voxmacs-test-with-buffer "one two one two" nil
     (goto-char (point-min))

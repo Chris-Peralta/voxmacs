@@ -62,11 +62,15 @@ and :make takes text and starts a new snippet holding it."
 (defun voxmacs-snippets--call (key &rest args)
   (apply (plist-get voxmacs-snippet-functions key) args))
 
+(defun voxmacs-snippets-own-p (name)
+  "Whether NAME is a snippet of `voxmacs-snippet-functions', not the language's."
+  (member name (voxmacs-snippets--call :names)))
+
 (defun voxmacs-snippets-insert (name text)
   "Insert the snippet NAME at point, around TEXT when non-nil: the one
 `voxmacs-snippet-functions' has, else the language's."
   (let ((template (voxmacs-code-snippet name)))
-    (cond ((member name (voxmacs-snippets--call :names)) (voxmacs-snippets--call :insert name text))
+    (cond ((voxmacs-snippets-own-p name) (voxmacs-snippets--call :insert name text))
           ((not template) (user-error "no snippet %s here" name))
           ((bound-and-true-p yas-minor-mode)
            (let ((yas-indent-line 'fixed)

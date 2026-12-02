@@ -36,6 +36,49 @@ macro's, can record a keyboard macro.  A string is a phrase."
         (append (mapcar (lambda (e) (if (stringp e) (list 'voxmacs-say e) e)) events) '(voxmacs-test-exit)))
   (recursive-edit))
 
+(ert-deftest voxmacs-date-and-timestamp-insert ()
+  (voxmacs-test-with-buffer "at " nil
+    (goto-char (point-max))
+    (voxmacs-test-from-timer "date insert")
+    (should (equal (buffer-string) (concat "at " (format-time-string "%F"))))
+    (voxmacs-test-from-timer "scratch that" "timestamp insert")
+    (should (string-match-p "\\`at [0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]\\'"
+                            (buffer-string)))))
+
+(ert-deftest voxmacs-padding-and-pad ()
+  (voxmacs-test-with-buffer "x" nil
+    (goto-char (point-max))
+    (voxmacs-test-from-timer "padding")
+    (insert "y")
+    (should (equal (buffer-string) "x y "))
+    (voxmacs-test-from-timer "pad plus")
+    (should (equal (buffer-string) "x y +  "))))
+
+(ert-deftest voxmacs-formatter-paste-types-the-last-kill-formatted ()
+  (voxmacs-test-with-buffer "x = " nil
+    (goto-char (point-max))
+    (let ((kill-ring (list "helloWorld again")))
+      (voxmacs-test-from-timer "snake paste")
+      (should (equal (buffer-string) "x = hello_world_again"))))
+  (voxmacs-test-with-buffer "" nil
+    (let ((kill-ring (list "Don't call Bob, call Ann.")))
+      (voxmacs-test-from-timer "say paste")
+      (should (equal (buffer-string) "Don't call Bob, call Ann.")))))
+
+(ert-deftest voxmacs-phones-swaps-each-homophone ()
+  (voxmacs-test-at "Their dog went to the sea\n" "dog"
+    (voxmacs-test-from-timer "phones line")
+    (should (equal (buffer-string) "There dog went too the see\n"))
+    (voxmacs-test-from-timer "phones line")
+    (should (equal (buffer-string) "They're dog went two the sea\n")))
+  (voxmacs-test-at "dog\n" "dog"
+    (let (messages)
+      (cl-letf (((symbol-function 'message)
+                 (lambda (fmt &rest args) (when fmt (push (apply #'format fmt args) messages)))))
+        (voxmacs-test-from-timer "phones line"))
+      (should (member "voxmacs: No homophone in \"dog\"" messages))
+      (should (equal (buffer-string) "dog\n")))))
+
 (ert-deftest voxmacs-macros-record-keys-and-phrases ()
   (voxmacs-test-at "x\n" "\n"
     (let ((last-kbd-macro nil) (kmacro-ring nil))

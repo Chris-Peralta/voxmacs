@@ -110,6 +110,36 @@
         (with-current-buffer "*voxmacs help*"
           (should (string-match-p "^  snake +hello_world$" (buffer-string))))))))
 
+(ert-deftest voxmacs-help-names-the-language-only-for-code-words ()
+  (voxmacs-test-with-buffer "x = 1\n" nil
+    (python-mode)
+    (save-window-excursion
+      (voxmacs-test-from-timer "help alphabet")
+      (with-current-buffer "*voxmacs help*"
+        (should (string-match-p "^Alphabet$" (buffer-string))))
+      (voxmacs-test-from-timer "help operators")
+      (with-current-buffer "*voxmacs help*"
+        (help-xref-go-back (current-buffer))
+        (should (string-match-p "^Alphabet$" (buffer-string)))
+        (help-xref-go-forward (current-buffer))
+        (should (string-match-p "^Operators in python" (buffer-string)))
+        (should (string-match-p "^  plus +\\+ ?$" (buffer-string)))))))
+
+(ert-deftest voxmacs-help-lists-code-words-with-what-they-type-here ()
+  (voxmacs-test-with-buffer "x = 1\n" nil
+    (python-mode)
+    (save-window-excursion
+      (voxmacs-test-from-timer "help operators")
+      (with-current-buffer "*voxmacs help*"
+        (should (string-match-p "^Operators in python" (buffer-string)))
+        (should (string-match-p "^  plus +\\+ ?$" (buffer-string))))
+      (voxmacs-test-from-timer "help reserved")
+      (with-current-buffer "*voxmacs help*"
+        (should (string-match-p "^  return +return" (buffer-string))))
+      (voxmacs-test-from-timer "help pairs")
+      (with-current-buffer "*voxmacs help*"
+        (should (string-match-p "^  curly +{}$" (buffer-string)))))))
+
 (ert-deftest voxmacs-run-command-completion-shows-what-each-does ()
   (let* ((table (voxmacs--saying-table))
          (annotate (alist-get 'annotation-function (cdr (funcall table "" nil 'metadata)))))

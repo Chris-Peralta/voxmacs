@@ -13,6 +13,7 @@
 (require 'help-mode)
 (require 'voxmacs-actions)
 (require 'voxmacs-dictate)
+(require 'voxmacs-snippets)
 
 (defun voxmacs-help-summary (command)
   "The first sentence of COMMAND's documentation, on one line."
@@ -83,12 +84,20 @@ when an action or command calls it."
   (when-let* ((sayings (voxmacs-help-sayings function)))
     (insert "\n  Say: " (mapconcat (lambda (s) (format "\"%s\"" s)) sayings ", ") "\n")))
 
+(defun voxmacs-help--setup-xref (item interactive-p)
+  "`help-setup-xref' for *voxmacs help*, which it would leave for *Help*,
+so its back and forward buttons work."
+  (with-current-buffer (get-buffer-create "*voxmacs help*")
+    (unless (derived-mode-p 'help-mode) (help-mode))
+    (let ((help-xref-following t))
+      (help-setup-xref item interactive-p))))
+
 ;;;###autoload
 (defun voxmacs-help (&optional filter)
   "List what to say for every action and command, or with FILTER, a
 string, those whose sayings contain it."
   (interactive)
-  (help-setup-xref (list #'voxmacs-help filter) (called-interactively-p 'interactive))
+  (voxmacs-help--setup-xref (list #'voxmacs-help filter) (called-interactively-p 'interactive))
   (with-help-window "*voxmacs help*"
     (with-current-buffer standard-output
       (insert "Words in <angle brackets> name a list or a rule, such as <target>\n"
@@ -105,32 +114,54 @@ string, those whose sayings contain it."
   (interactive (list (read-string "Search what to say: ")))
   (voxmacs-help (voxmacs-grammar-normalize text)))
 
-(defun voxmacs-help--value (slot word)
-  "What WORD of SLOT stands for, for the lists, or nil."
+(defconst voxmacs-help--code-slots
+  '(("operator" . :operators) ("comparison" . :comparisons) ("keyword" . :keywords)
+    ("codetype" . :types) ("snippet" . :snippets))
+  "The slots whose words type code, and their language property.")
+
+(defun voxmacs-help--value (slot word language own)
+  "What WORD of SLOT stands for, for the lists, or nil.  Code words stand
+for what they type in LANGUAGE, (NAME . PROPERTIES), when non-nil, but
+the snippets named in OWN, which `voxmacs-snippet-functions' inserts."
   (pcase slot
     ((or "letter" "symbol")
      (let ((char (voxmacs-grammar-letter-char word))) (and char (string char))))
-    ("formatter" (voxmacs-dictate-format word "hello world"))))
+    ("formatter" (voxmacs-dictate-format word "hello world"))
+    ("pair" (let ((d (voxmacs-scopes-delimiters word))) (concat (car d) (cdr d))))
+    ((guard (and language (assoc slot voxmacs-help--code-slots)))
+     (let ((typed (cdr (assoc word (plist-get (cdr language)
+                                              (cdr (assoc slot voxmacs-help--code-slots)))))))
+       (cond ((equal slot "snippet")
+              (and typed (not (member word own)) (car (split-string typed "\n"))))
+             ((consp typed) (concat (car typed) "|" (cdr typed)))
+             (t typed))))))
 
 (defconst voxmacs-help--lists
   '(("alphabet" "letter") ("symbols" "symbol") ("formatters" "formatter")
-    ("scopes" "scope" "codescope" "customscope") ("modifiers" "modifier" "range" "relative" "every" "grand" "last")
+    ("scopes" "scope" "codescope" "customscope") ("modifiers" "modifier" "range" "slice" "relative" "every" "grand" "last")
     ("marks" "mark" "custommark" "register" "row" "longrow") ("colors" "color") ("shapes" "shape")
-    ("pairs" "pair") ("keys" "modkey" "arrow" "specialkey" "fkey"))
+    ("pairs" "pair") ("keys" "modkey" "arrow" "specialkey" "fkey")
+    ("operators" "operator" "comparison") ("keywords" "keyword" "codetype") ("snippets" "snippet"))
   "The lists `voxmacs-help-list' shows: (NAME SLOT...).")
 
-(defun voxmacs-help-list (name)
+(defun voxmacs-help-list (name &optional language)
   "List the words of the list NAME, a key of `voxmacs-help--lists', as said
-now, with what each stands for."
+now, with what each stands for; code words with what they type in
+LANGUAGE, (NAME . PROPERTIES), or the language at point."
   (interactive (list (completing-read "List: " (mapcar #'car voxmacs-help--lists) nil t)))
-  (help-setup-xref (list #'voxmacs-help-list name) (called-interactively-p 'interactive))
-  (with-help-window "*voxmacs help*"
-    (with-current-buffer standard-output
-      (insert (propertize (capitalize name) 'face 'help-for-help-header) "\n\n")
-      (dolist (slot (cdr (assoc name voxmacs-help--lists)))
-        (dolist (word (cdr (assoc slot (voxmacs-grammar-slots))))
-          (let ((value (voxmacs-help--value slot word)))
-            (insert (format "  %-20s%s\n" (voxmacs-grammar--spoken word) (or value "")))))))))
+  (let* ((slots (cdr (assoc name voxmacs-help--lists)))
+         (language (and (seq-some (lambda (slot) (assoc slot voxmacs-help--code-slots)) slots)
+                        (or language (ignore-errors (voxmacs-code-language)))))
+         (own (and (member "snippet" slots) (voxmacs-snippets--call :names))))
+    (voxmacs-help--setup-xref (list #'voxmacs-help-list name language) (called-interactively-p 'interactive))
+    (with-help-window "*voxmacs help*"
+      (with-current-buffer standard-output
+        (insert (propertize (capitalize name) 'face 'help-for-help-header)
+                (if language (format " in %s" (car language)) "") "\n\n")
+        (dolist (slot slots)
+          (dolist (word (cdr (assoc slot (voxmacs-grammar-slots))))
+            (let ((value (voxmacs-help--value slot word language own)))
+              (insert (format "  %-20s%s\n" (voxmacs-grammar--spoken word) (or value ""))))))))))
 
 (defun voxmacs-help-alphabet ()
   "List the letter words."
@@ -151,6 +182,31 @@ now, with what each stands for."
   "List the scope words."
   (interactive)
   (voxmacs-help-list "scopes"))
+
+(defun voxmacs-help-keys ()
+  "List the key words."
+  (interactive)
+  (voxmacs-help-list "keys"))
+
+(defun voxmacs-help-pairs ()
+  "List the paired delimiters."
+  (interactive)
+  (voxmacs-help-list "pairs"))
+
+(defun voxmacs-help-operators ()
+  "List the operators and comparisons, with what each types here."
+  (interactive)
+  (voxmacs-help-list "operators"))
+
+(defun voxmacs-help-keywords ()
+  "List the keywords and types, with what each types here."
+  (interactive)
+  (voxmacs-help-list "keywords"))
+
+(defun voxmacs-help-snippets ()
+  "List the snippets, with the first line of each the language here defines."
+  (interactive)
+  (voxmacs-help-list "snippets"))
 
 (provide 'voxmacs-help)
 ;;; voxmacs-help.el ends here

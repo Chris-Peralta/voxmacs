@@ -78,6 +78,13 @@
     (should (equal (voxmacs-test-taken "take last line") '("next line")))
     (should (equal (voxmacs-test-taken "take first char air") '("a")))))
 
+(ert-deftest voxmacs-ordinal-ranges ()
+  (voxmacs-test-at "alpha one two bravo\nnext line\n" "two"
+    (should (equal (voxmacs-test-taken "take first past third token") '("alpha one two")))
+    (should (equal (voxmacs-test-taken "take first between last token") '(" one two ")))
+    (should (equal (voxmacs-test-taken "take second until last token") '("one two ")))
+    (should (equal (voxmacs-test-taken "take second last past last line") '("alpha one two bravo\nnext line")))))
+
 (ert-deftest voxmacs-relative-scopes ()
   (voxmacs-test-at "alpha one two bravo\nnext line\n\nother\n" "two"
     (should (equal (voxmacs-test-taken "take next token") '("bravo")))
@@ -176,6 +183,12 @@
 (ert-deftest voxmacs-slice-takes-each-line-in-the-start-columns ()
   (voxmacs-test-at "alpha one\nxy\n\nbravo two\n" "one"
     (should (equal (voxmacs-test-taken "take air slice blue bomb") '("alpha" "xy" "bravo")))))
+
+(ert-deftest voxmacs-slice-takes-a-connective ()
+  (voxmacs-test-at "alpha one\nxy\n\nbravo two\n" "one"
+    (should (equal (voxmacs-test-taken "take air slice past blue bomb") '("alpha" "xy" "bravo")))
+    (should (equal (voxmacs-test-taken "take air slice until blue bomb") '("alpha" "xy")))
+    (should (equal (voxmacs-test-taken "take air slice between blue bomb") '("xy")))))
 
 (ert-deftest voxmacs-scopes-inside-a-list-command ()
   (voxmacs-test-at "alpha (x) bravo\n" "x"

@@ -13,7 +13,7 @@
   (cl-letf (((symbol-function 'voxmacs--stop) #'ignore))
     (let ((voxmacs-hat-shapes '(fox eye))
           (voxmacs-hat-colors '(blue red))
-          (voxmacs-hat-extra-colors '(navy))
+          (voxmacs-hat-extra-colors '(navy user-color-three))
           (shapes hatty-shapes))
       (voxmacs-mode 1)
       (unwind-protect
@@ -25,6 +25,8 @@
             (should (voxmacs-grammar-parse "chuck red air" 'awake))
             (should-not (voxmacs-grammar-parse "chuck green air" 'awake))
             (should (voxmacs-grammar-parse "chuck navy fox air" 'awake))
+            (should (voxmacs-grammar-parse "chuck user color three air" 'awake))
+            (should-not (voxmacs-grammar-parse "chuck user color four air" 'awake))
             (should (voxmacs-grammar-parse "chuck glim air" 'awake))
             (should-not (voxmacs-grammar-parse "chuck bolt air" 'awake))
             (should-not (voxmacs-grammar-parse "chuck apricot air" 'awake)))
@@ -100,5 +102,50 @@ point at its end, window two RIGHT with \"beta\" selected, if present."
       (should (= (length (funcall tab-bar-tabs-function)) (1+ tabs)))
       (voxmacs-test-from-timer "tab close")
       (should (= (length (funcall tab-bar-tabs-function)) tabs)))))
+
+(ert-deftest voxmacs-split-clear-and-flip ()
+  (voxmacs-test-with-split "one" "two"
+    (let ((first (selected-window)))
+      (voxmacs-test-from-timer "split flip")
+      (should (equal (buffer-name (window-buffer first)) "*voxmacs-other*"))
+      (voxmacs-test-from-timer "split clear")
+      (should (= (count-windows) 1)))))
+
+(ert-deftest voxmacs-split-widen-and-narrow-resize-columns ()
+  (voxmacs-test-with-split "one" "two"
+    (let ((width (window-width)))
+      (voxmacs-test-from-timer "split widen two")
+      (should (= (window-width) (+ width 2)))
+      (voxmacs-test-from-timer "split narrow")
+      (should (= (window-width) (- (+ width 2) voxmacs-split-resize-lines))))))
+
+(ert-deftest voxmacs-go-tab-selects-by-number ()
+  (voxmacs-test-with-buffer "text" nil
+    (let ((tabs (length (funcall tab-bar-tabs-function))))
+      (unwind-protect
+          (progn
+            (voxmacs-test-from-timer "tab open")
+            (voxmacs-test-from-timer "tab duplicate")
+            (should (= (length (funcall tab-bar-tabs-function)) (+ tabs 2)))
+            (voxmacs-test-from-timer "go tab one")
+            (should (= (tab-bar--current-tab-index) 0))
+            (voxmacs-test-from-timer "go tab final")
+            (should (= (tab-bar--current-tab-index) (1+ tabs)))
+            (let (messages)
+              (cl-letf (((symbol-function 'message)
+                         (lambda (fmt &rest args) (when fmt (push (apply #'format fmt args) messages)))))
+                (voxmacs-test-from-timer "go tab nine" "go tab zero"))
+              (should (member "voxmacs: No tab 9" messages))
+              (should (member "voxmacs: No tab 0" messages))
+              (should (= (tab-bar--current-tab-index) (1+ tabs))))
+            (voxmacs-test-from-timer "tab close")
+            (voxmacs-test-from-timer "tab restore")
+            (should (= (length (funcall tab-bar-tabs-function)) (+ tabs 2))))
+        (while (> (length (funcall tab-bar-tabs-function)) tabs) (tab-bar-close-tab))))))
+
+(ert-deftest voxmacs-user-colors-name-their-hats ()
+  (voxmacs-test-with-buffer "alpha apple" '(("user color three" ?a 1) ("navy" ?a 7))
+    (voxmacs-test-from-timer "chuck user color three air")
+    (should (equal (buffer-string) "apple"))))
 
 (provide 'voxmacs-windows-test)

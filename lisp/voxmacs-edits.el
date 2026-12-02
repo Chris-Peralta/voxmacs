@@ -321,6 +321,63 @@ after \"to\", or after or before them."
   "Take one from each number in the targets."
   (voxmacs--replace-each sources (lambda (s) (voxmacs--step s -1))))
 
+(defcustom voxmacs-homophones
+  '(("accept" "except") ("ad" "add") ("affect" "effect") ("aisle" "isle")
+    ("allowed" "aloud") ("ate" "eight") ("bare" "bear") ("be" "bee") ("beat" "beet")
+    ("berry" "bury") ("billed" "build") ("blew" "blue") ("board" "bored") ("brake" "break")
+    ("bread" "bred") ("buy" "by" "bye") ("cell" "sell") ("cent" "scent" "sent")
+    ("cereal" "serial") ("chews" "choose") ("cite" "sight" "site") ("coarse" "course")
+    ("complement" "compliment") ("council" "counsel") ("creak" "creek") ("dear" "deer")
+    ("die" "dye") ("dew" "do" "due") ("fair" "fare") ("feat" "feet") ("find" "fined")
+    ("flew" "flu" "flue") ("flour" "flower") ("for" "four" "fore") ("forth" "fourth")
+    ("great" "grate") ("groan" "grown") ("guessed" "guest") ("hair" "hare") ("hall" "haul")
+    ("heal" "heel") ("hear" "here") ("heard" "herd") ("higher" "hire") ("hole" "whole")
+    ("hour" "our") ("in" "inn") ("its" "it's") ("knew" "new") ("knight" "night")
+    ("knot" "not") ("know" "no") ("knows" "nose") ("lead" "led") ("lessen" "lesson")
+    ("loan" "lone") ("made" "maid") ("mail" "male") ("main" "mane") ("meat" "meet")
+    ("might" "mite") ("mind" "mined") ("miner" "minor") ("missed" "mist") ("one" "won")
+    ("pail" "pale") ("pain" "pane") ("pair" "pare" "pear") ("passed" "past")
+    ("peace" "piece") ("peak" "peek" "pique") ("plain" "plane") ("pole" "poll")
+    ("pray" "prey") ("principal" "principle") ("rain" "reign" "rein") ("raise" "rays")
+    ("rap" "wrap") ("read" "reed") ("real" "reel") ("right" "write" "rite") ("ring" "wring")
+    ("road" "rode" "rowed") ("role" "roll") ("root" "route") ("rose" "rows")
+    ("sail" "sale") ("scene" "seen") ("sea" "see") ("seam" "seem") ("sew" "so" "sow")
+    ("shone" "shown") ("sole" "soul") ("some" "sum") ("son" "sun") ("stair" "stare")
+    ("stake" "steak") ("stationary" "stationery") ("steal" "steel") ("suite" "sweet")
+    ("tail" "tale") ("taught" "taut") ("tea" "tee") ("their" "there" "they're")
+    ("threw" "through") ("throne" "thrown") ("tide" "tied") ("to" "too" "two")
+    ("toe" "tow") ("vain" "vane" "vein") ("wade" "weighed") ("waist" "waste")
+    ("wait" "weight") ("war" "wore") ("warn" "worn") ("way" "weigh" "whey")
+    ("weak" "week") ("wear" "where") ("weather" "whether") ("which" "witch")
+    ("whose" "who's") ("wood" "would") ("your" "you're"))
+  "Groups of words said alike, for \"phones\", which replaces a word with
+the next of its group."
+  :type '(repeat (repeat string))
+  :group 'voxmacs)
+
+(defun voxmacs--next-homophone (word)
+  "The word after WORD in its group of `voxmacs-homophones', cased as
+WORD is, or WORD."
+  (let* ((case-fold-search nil)
+         (group (seq-find (lambda (g) (member-ignore-case word g)) voxmacs-homophones))
+         (next (and group (nth (% (1+ (seq-position group (downcase word) #'string-equal-ignore-case))
+                                  (length group))
+                               group))))
+    (cond ((not next) word)
+          ((and (cdr (string-to-list word)) (equal word (upcase word)))
+           (upcase next))
+          ((string-match-p "\\`[[:upper:]]" word) (concat (upcase (substring next 0 1)) (substring next 1)))
+          (t next))))
+
+(voxmacs-define-action "phones" (sources)
+  "Replace each word of the targets that has a homophone with the next one."
+  :cursorless '("phones" "the next homophone of a word, from a long list, or a picker" "every word of the target that has one changes, from a short list in `voxmacs-homophones'")
+  (voxmacs--replace-each
+   sources
+   (lambda (s)
+     (let ((out (replace-regexp-in-string "[[:alpha:]']+" #'voxmacs--next-homophone s t t)))
+       (if (equal out s) (user-error "No homophone in \"%s\"" s) out)))))
+
 (voxmacs-define-action "arrange" (sources)
   "Sort the targets, or one target's lines (Cursorless \"sort\")."
   :cursorless '("arrange, shuffle, reverse" "reorder several targets" "also reorder the lines of a single target: \"arrange air past bomb\"")
@@ -757,7 +814,8 @@ unless another command is remapped in its place there, as lsp-mode's."
     ("tidy" voxmacs-tidy-region :edits t)
     ("fuse" voxmacs-fuse-region :edits t)
     ("break point" voxmacs-break-point
-     :cursorless (nil "toggles a breakpoint" "sets one, with gud or edebug; the debugger's own commands remove it")))
+     :cursorless (nil "toggles a breakpoint" "sets one, with gud or edebug; \"clear break point\" removes it"))
+    ("clear break point" voxmacs-clear-break-point))
   "The actions that call an Emacs command at the targets, as entries of
 `voxmacs-custom-actions'.")
 

@@ -62,7 +62,8 @@ and overriding those voxmacs ships."
                               (delete-dups (mapcar #'car (append voxmacs-abbreviations voxmacs--abbreviations)))))
 
 (defcustom voxmacs-split-resize-lines 5
-  "Lines or columns \"split grow\" and \"split shrink\" take without a number."
+  "Lines or columns \"split grow\", \"split shrink\", \"split widen\" and
+\"split narrow\" take without a number."
   :type 'natnum
   :group 'voxmacs)
 
@@ -224,6 +225,22 @@ argument it was typed with.")
   "Type the abbreviation spoken as NAME."
   (voxmacs--type-command (cdr (assoc name (append voxmacs-abbreviations voxmacs--abbreviations)))))
 
+(voxmacs-define-command "date insert" ()
+  "Type today's date, as 2026-01-31."
+  (voxmacs--type-command (format-time-string "%F")))
+
+(voxmacs-define-command "timestamp insert" ()
+  "Type the date and time, as 2026-01-31 13:45:00."
+  (voxmacs--type-command (format-time-string "%F %T")))
+
+(voxmacs-define-command "padding" ()
+  "Type two spaces, with point between them."
+  (voxmacs--edit (lambda () (prog1 (list (voxmacs--type "  ")) (backward-char)))))
+
+(voxmacs-define-command "pad" (&key keys)
+  "Type a symbol with a space on each side, as \" + \" for \"pad plus\"."
+  (voxmacs--type-command (format " %c " (voxmacs-grammar-letter-char (caar keys)))))
+
 (voxmacs-define-command "pair" (&key name)
   "Type the paired delimiters NAME names, with point between them."
   (let ((d (voxmacs-scopes-delimiters name)))
@@ -324,8 +341,12 @@ is typed as prose there."
       (voxmacs--prose text nil))))
 
 (voxmacs-define-command "dictate" (&key formatter text)
-  "Type TEXT as FORMATTER formats it."
-  (voxmacs--edit (lambda () (list (voxmacs-dictate-insert formatter text)))))
+  "Type TEXT as FORMATTER formats it, or without TEXT the last kill
+\(\"snake paste\"), its words unformatted unless FORMATTER is for prose."
+  (let ((text (or text
+                  (let ((kill (or (ignore-errors (current-kill 0 t)) (user-error "The kill ring is empty"))))
+                    (if (voxmacs-dictate--prose-p formatter) kill (voxmacs-dictate-unformat kill))))))
+    (voxmacs--edit (lambda () (list (voxmacs-dictate-insert formatter text))))))
 
 (voxmacs-define-command "spell that" (&key formatter text)
   "Type the letters spelled, formatted when FORMATTER says how."
@@ -347,6 +368,11 @@ is typed as prose there."
 (voxmacs-define-command "select that" ()
   "Select what the last command acted on."
   (voxmacs--run-action "take" '(:modifiers nil :mark "that")))
+
+(voxmacs-define-command "before that" ()
+  "Put the cursor before what the last command acted on."
+  :cursorless '(nil "(Talon) moves before the last phrase, in any mode" "in dictation mode; \"front that\" while awake")
+  (voxmacs--run-action "front" '(:modifiers nil :mark "that")))
 
 (voxmacs-define-command "capital" ()
   "Capitalize the next phrase."
@@ -512,14 +538,34 @@ height, by `voxmacs-split-resize-lines' without a prefix argument."
   (interactive (list (voxmacs--resize-lines)))
   (shrink-window lines (window-full-height-p)))
 
+(defun voxmacs-split-widen (columns)
+  "Make the selected window COLUMNS wider, by `voxmacs-split-resize-lines'
+without a prefix argument."
+  (interactive (list (voxmacs--resize-lines)))
+  (enlarge-window columns t))
+
+(defun voxmacs-split-narrow (columns)
+  "Make the selected window COLUMNS narrower, by
+`voxmacs-split-resize-lines' without a prefix argument."
+  (interactive (list (voxmacs--resize-lines)))
+  (shrink-window columns t))
+
+(defun voxmacs-tab-final ()
+  "Select the last tab."
+  (interactive)
+  (tab-bar-select-tab (length (funcall tab-bar-tabs-function))))
+
 (defconst voxmacs--command-rows
   '(("split right" voxmacs-split-right) ("split down" voxmacs-split-down)
     ("split next" other-window) ("split last" voxmacs-split-last) ("split solo" delete-other-windows)
     ("split max" maximize-window) ("split rebalance" balance-windows)
+    ("split clear" delete-window) ("split flip" window-swap-states)
     ("split grow" voxmacs-split-grow
-     :cursorless ("split grow, split shrink" "(Talon)" "five lines or columns, or as many as you say"))
+     :cursorless ("split grow, split shrink, split widen, split narrow" "(Talon)" "five lines or columns, or as many as you say"))
     ("split shrink" voxmacs-split-shrink)
+    ("split widen" voxmacs-split-widen) ("split narrow" voxmacs-split-narrow)
     ("tab next" tab-next) ("tab previous" tab-previous) ("tab close" tab-close) ("tab open" tab-new)
+    ("tab restore" tab-undo) ("tab duplicate" tab-duplicate) ("go tab final" voxmacs-tab-final)
     ("mark" set-mark-command) ("go back" pop-to-mark-command) ("global go back" pop-global-mark)
     ("rectangle kill" kill-rectangle) ("rectangle copy" copy-rectangle-as-kill) ("rectangle yank" yank-rectangle)
     ("rectangle open" open-rectangle) ("rectangle clear" clear-rectangle) ("rectangle type" string-rectangle)
@@ -529,13 +575,16 @@ height, by `voxmacs-split-resize-lines' without a prefix argument."
     ("transpose char" transpose-chars) ("transpose word" transpose-words) ("transpose line" transpose-lines)
     ("transpose term" transpose-sexps) ("transpose sentence" transpose-sentences)
     ("find next" voxmacs-search-next) ("find last" voxmacs-search-last) ("widen buffer" widen)
-    ("tutorial resume" voxmacs-tutorial-resume)
+    ("tutorial resume" voxmacs-tutorial-resume) ("tutorial list" voxmacs-tutorial-list)
     ("command history" voxmacs-heard
      :cursorless (nil "(Talon) a list on screen" "the *voxmacs heard* buffer, with how each command went"))
     ("help voxmacs" voxmacs-help
-     :cursorless (nil "help cursorless, a cheat sheet in the browser" "a help buffer of every action and command; \"help alphabet\", \"help symbols\", \"help formatters\" and \"help scopes\" list those words"))
+     :cursorless (nil "help cursorless, a cheat sheet in the browser" "a help buffer of every action and command; \"help alphabet\", \"help symbols\", \"help formatters\", \"help scopes\", \"help keys\", \"help pairs\", \"help operators\", \"help reserved\" and \"help snip\" list those words, code words as typed in the language at point"))
     ("help alphabet" voxmacs-help-alphabet) ("help symbols" voxmacs-help-symbols)
     ("help formatters" voxmacs-help-formatters) ("help scopes" voxmacs-help-scopes)
+    ("help keys" voxmacs-help-keys) ("help pairs" voxmacs-help-pairs)
+    ("help operators" voxmacs-help-operators) ("help reserved" voxmacs-help-keywords)
+    ("help snip" voxmacs-help-snippets)
     ("debug start" voxmacs-debug-start
      :cursorless (nil "(Talon) the editor's debugger" "edebug on the function at point in Emacs Lisp, gdb elsewhere; remap voxmacs-debug-start for dape")))
   "The commands that call an Emacs command, as entries of
@@ -561,6 +610,19 @@ height, by `voxmacs-split-resize-lines' without a prefix argument."
 (voxmacs-define-command "go split" (&key count)
   "Select window number COUNT."
   (select-window (voxmacs-window count)))
+
+(declare-function voxmacs-tutorial-step "voxmacs-tutorial" (n))
+
+(voxmacs-define-command "tutorial" (&key count)
+  "Go to the tutorial's step COUNT, opening the tutorial."
+  :cursorless '("tutorial <number>, tutorial list" "starts one of several tutorials, or lists them" "goes to a step of the one tutorial, or lists the steps")
+  (voxmacs-tutorial-step count))
+
+(voxmacs-define-command "go tab" (&key count)
+  "Select tab number COUNT."
+  (unless (<= 1 count (length (funcall tab-bar-tabs-function)))
+    (user-error "No tab %d" count))
+  (tab-bar-select-tab count))
 
 ;;;; Lookups and search
 
@@ -605,9 +667,11 @@ wrapping around, and leave point after it, or before it backward."
 
 (defconst voxmacs--lookup-rows
   '(("describe function" describe-function :text voxmacs--lisp-name
-     :cursorless ("describe function, describe variable, manual" "(Talon) types the name at the prompt"
-                  "show it at once when the name is exact"))
+     :cursorless ("describe function, describe variable, describe symbol, customize face, manual"
+                  "(Talon) types the name at the prompt" "show it at once when the name is exact"))
     ("describe variable" describe-variable :text voxmacs--lisp-name)
+    ("describe symbol" describe-symbol :text voxmacs--lisp-name)
+    ("customize face" customize-face :text voxmacs--lisp-name)
     ("apropos" apropos :text identity)
     ("manual" info-display-manual :text voxmacs--lisp-name)
     ("find" voxmacs-search-forward :text identity

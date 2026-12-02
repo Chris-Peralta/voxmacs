@@ -450,7 +450,7 @@ func writeScopesScript(name string, words []string, perWord int) error {
 				text = "place " + target(scopeWord(code), code)
 			case w == "its":
 				text = pick(g.Slots["transfer"]) + " " + mark(false) + " " + pick(g.Slots["position"]) + " its " + scopeWord(code)
-			case slices.Contains(g.Slots["range"], w):
+			case slices.Contains(g.Slots["range"], w), slices.Contains(g.Slots["slice"], w):
 				text = pick(g.Slots["action"]) + " " + mark(false) + " " + w + " " + target(scopeWord(code), code)
 			case r.Intn(5) == 0:
 				text = pick(g.Slots["transfer"]) + " " + target(w, code) + " " + pick(g.Slots["position"]) + " " + mark(false)

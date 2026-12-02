@@ -51,6 +51,7 @@ action on the selection or the cursor.
 | `format <formatter> at <target>`, `format <reformatter> at <target>` | Rewrite the targets as formatter says. |
 | `increment <target>` | Add one to each number in the targets. |
 | `decrement <target>` | Take one from each number in the targets. |
+| `phones <target>` | Replace each word of the targets that has a homophone with the next one. |
 | `arrange <target>` | Sort the targets, or one target's lines (Cursorless "sort"). |
 | `shuffle <target>` | Shuffle the targets, or one target's lines. |
 | `reverse <target>` | Reverse the targets, or one target's lines. |
@@ -75,6 +76,7 @@ action on the selection or the cursor.
 | `tidy <target>` | Call `voxmacs-tidy-region` at the targets. |
 | `fuse <target>` | Call `voxmacs-fuse-region` at the targets. |
 | `break point <target>` | Call `voxmacs-break-point` at the targets. |
+| `clear break point <target>` | Call `voxmacs-clear-break-point` at the targets. |
 | `git stage` | Call `voxmacs-git-stage` at the targets. |
 | `git no stage` | Call `voxmacs-git-unstage` at the targets. |
 | `git restore` | Call `voxmacs-git-revert` at the targets. |
@@ -107,7 +109,11 @@ action on the selection or the cursor.
 | `spell <letters>` | Type the letters spelled. |
 | `ship <letters>` | Type the letters spelled, in capitals. |
 | `brief <abbreviation>` | Type the abbreviation spoken as name. |
-| `<pair> <wrap> <target>`, `<pair>` | Type the paired delimiters name names, with point between them. |
+| `date insert` | Type today's date, as 2026-01-31. |
+| `timestamp insert` | Type the date and time, as 2026-01-31 13:45:00. |
+| `padding` | Type two spaces, with point between them. |
+| `pad <symbol>` | Type a symbol with a space on each side, as " + " for "pad plus". |
+| `<pair>` | Type the paired delimiters name names, with point between them. |
 | `math <operator>` | Type an operator in the language at point, such as " + " for "math plus" in Python. |
 | `is <comparison>` | Type a comparison in the language at point, such as " == " for "is equal" in Python. |
 | `put <keyword>` | Type a keyword in the language at point. |
@@ -119,11 +125,12 @@ action on the selection or the cursor.
 | `go ahead` | Confirm the current prompt. |
 | `cancel` | Cancel the current prompt. |
 | `prose` | Type text as prose. |
-| `<reformat> <formatter> at <target>`, `<formatter> <text>`, `spell that [<formatter>] <letters>`, `format selection <formatter>`, `formatted <formatter> <text>` | Type text as formatter formats it. |
+| `<formatter> paste`, `<formatter> <text>`, `formatted <formatter> <text>` | Type text as formatter formats it, or without text the last kill ("snake paste"), its words unformatted unless formatter is for prose. |
 | `spell that [<formatter>] <letters>` | Type the letters spelled, formatted when formatter says how. |
 | `format selection <formatter>` | Reformat the selection as formatter says. |
 | `scratch selection` | Delete the selection. |
 | `select that` | Select what the last command acted on. |
+| `before that` | Put the cursor before what the last command acted on. |
 | `capital` | Capitalize the next phrase. |
 | `no cap` | Take the capital off the next phrase. |
 | `no space` | Join the next phrase to the text before it. |
@@ -147,12 +154,19 @@ action on the selection or the cursor.
 | `split solo` | Call `delete-other-windows`. |
 | `split max` | Call `maximize-window`. |
 | `split rebalance` | Call `balance-windows`. |
+| `split clear` | Call `delete-window`. |
+| `split flip` | Call `window-swap-states`. |
 | `split grow [<small>]` | Call `voxmacs-split-grow`. |
 | `split shrink [<small>]` | Call `voxmacs-split-shrink`. |
+| `split widen [<small>]` | Call `voxmacs-split-widen`. |
+| `split narrow [<small>]` | Call `voxmacs-split-narrow`. |
 | `tab next` | Call `tab-next`. |
 | `tab previous` | Call `tab-previous`. |
 | `tab close` | Call `tab-close`. |
 | `tab open` | Call `tab-new`. |
+| `tab restore` | Call `tab-undo`. |
+| `tab duplicate` | Call `tab-duplicate`. |
+| `go tab final` | Call `voxmacs-tab-final`. |
 | `mark` | Call `set-mark-command`. |
 | `go back` | Call `pop-to-mark-command`. |
 | `global go back` | Call `pop-global-mark`. |
@@ -178,19 +192,29 @@ action on the selection or the cursor.
 | `find last` | Call `voxmacs-search-last`. |
 | `widen buffer` | Call `widen`. |
 | `tutorial resume` | Call `voxmacs-tutorial-resume`. |
+| `tutorial list` | Call `voxmacs-tutorial-list`. |
 | `command history` | Call `voxmacs-heard`. |
 | `help voxmacs` | Call `voxmacs-help`. |
 | `help alphabet` | Call `voxmacs-help-alphabet`. |
 | `help symbols` | Call `voxmacs-help-symbols`. |
 | `help formatters` | Call `voxmacs-help-formatters`. |
 | `help scopes` | Call `voxmacs-help-scopes`. |
+| `help keys` | Call `voxmacs-help-keys`. |
+| `help pairs` | Call `voxmacs-help-pairs`. |
+| `help operators` | Call `voxmacs-help-operators`. |
+| `help reserved` | Call `voxmacs-help-keywords`. |
+| `help snip` | Call `voxmacs-help-snippets`. |
 | `debug start` | Call `voxmacs-debug-start`. |
 | `scroll up [<small>]` | Scroll the window back count lines, or half a window. |
 | `scroll down [<small>]` | Scroll the window forward count lines, or half a window. |
 | `prefix [<small>]` | Give the next command count as its prefix argument, or C-u without one. |
 | `go split <small>` | Select window number count. |
+| `tutorial <small>` | Go to the tutorial's step count, opening the tutorial. |
+| `go tab <small>` | Select tab number count. |
 | `describe function <text>` | Call `describe-function`. |
 | `describe variable <text>` | Call `describe-variable`. |
+| `describe symbol <text>` | Call `describe-symbol`. |
+| `customize face <text>` | Call `customize-face`. |
 | `apropos <text>` | Call `apropos`. |
 | `manual <text>` | Call `info-display-manual`. |
 | `find <text>` | Call `voxmacs-search-forward`. |

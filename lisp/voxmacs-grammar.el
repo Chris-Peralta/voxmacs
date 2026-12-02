@@ -175,8 +175,14 @@ in.  Commands, or a chain of them, may end with the drop phrase
 (defcustom voxmacs-typed
   '(("new line" . "\n") ("double dash" . "--") ("triple quote" . "'''") ("triple grave" . "```")
     ("dot dot" . "..") ("ellipsis" . "...") ("comma and" . ", ") ("arrow" . "->")
-    ("dub arrow" . "=>"))
-  "Words said alone that type text."
+    ("dub arrow" . "=>")
+    ("dot pie" . ".py") ("dot see" . ".c") ("dot see sharp" . ".cs")
+    ("dot c s s" . ".css") ("dot c s v" . ".csv") ("dot h t m l" . ".html")
+    ("dot jason" . ".json") ("dot java" . ".java") ("dot java script" . ".js")
+    ("dot type script" . ".ts") ("dot go lang" . ".go") ("dot mark down" . ".md")
+    ("dot shell" . ".sh") ("dot text" . ".txt") ("dot toml" . ".toml")
+    ("dot log" . ".log") ("dot s v g" . ".svg") ("dot tar" . ".tar"))
+  "Words said alone that type text, and Talon's file extensions."
   :type '(alist :key-type string :value-type string)
   :group 'voxmacs)
 
@@ -525,7 +531,8 @@ with the fewest commands."
 (defun voxmacs-grammar--modifier (bindings)
   "Modifier plist from a mod rule's BINDINGS: (:type TYPE :scope SCOPE),
 with :index for an ordinal (negative from the end), :offset for a
-relative scope (negative for \"previous\"), :count for how many a
+relative scope (negative for \"previous\"), :index, :to and :range
+for an ordinal range (\"first past third\"), :count for how many a
 spoken number takes (type \"count\" from the target's own, negative
 backward) and :every t to make them separate targets; or (:type WORD)
 for a modifier such as \"inside\"."
@@ -541,12 +548,18 @@ for a modifier such as \"inside\"."
                         (pcase (car (funcall get "pkind"))
                           (`("customplural" . ,word) (funcall voxmacs-grammar-custom-plural-function word))
                           (`(,_ . ,word) (cdr (assoc word voxmacs-grammar-plurals))))))
-             (n (alist-get (intern (or (funcall get "ordinal") "")) (voxmacs-grammar--get 'ordinals)))
+             (ordinal (lambda (b) (alist-get (intern (or (cdr (assoc "ordinal" b)) "")) (voxmacs-grammar--get 'ordinals))))
+             (n (funcall ordinal bindings))
+             (nth (lambda (b) (if (assoc "last" b) (- (or (funcall ordinal b) 1)) (funcall ordinal b))))
              (count (or (when-let* ((small (assoc "small" bindings))) (voxmacs-grammar--number small))
                         (when (funcall get "direction") 1)))
              (counted (when count (list :count count)))
              (every (and count (funcall get "every") '(:every t))))
         (cond
+         ((funcall get "range")
+          (let ((ends (seq-filter (lambda (b) (equal (car b) "nth")) bindings)))
+            (list :type "range" :scope scope :index (funcall nth (cdar ends))
+                  :to (funcall nth (cdadr ends)) :range (funcall get "range"))))
          ((funcall get "relative")
           (append (list :type "relative" :scope scope
                         :offset (* (or n 1) (if (equal (funcall get "relative") "previous") -1 1)))
@@ -586,16 +599,17 @@ spoken, and a numbered window (\"this split two\") adds :window."
 
 (defun voxmacs-grammar--span (bindings)
   "Target plist from a span rule's BINDINGS: a primitive, with :range
-and :end the primitive after the range word."
+the connective's words (\"past\", \"slice until\") and :end the
+primitive after them."
   (let* ((line (assoc "line" bindings))
          (ends (if line
-                   (let ((start (voxmacs-grammar--primitive (seq-take-while (lambda (b) (not (equal (car b) "range")))
+                   (let ((start (voxmacs-grammar--primitive (seq-take-while (lambda (b) (not (equal (car b) "connective")))
                                                                             bindings))))
                      (list start (list :modifiers nil :mark (plist-get start :mark)
                                        :number (voxmacs-grammar--number (assoc "number" bindings)))))
                  (mapcar (lambda (b) (voxmacs-grammar--primitive (cdr b)))
                          (seq-filter (lambda (b) (equal (car b) "primitive")) bindings))))
-         (range (cdr (assoc "range" bindings))))
+         (range (when-let* ((words (cdr (assoc "connective" bindings)))) (mapconcat #'cdr words " "))))
     (cond
      ((not range) (car ends))
      ((cdr ends) (append (car ends) (list :range range :end (cadr ends))))
@@ -724,12 +738,27 @@ after `voxmacs-spoken-forms'."
                           (voxmacs-grammar--spoken name)))))
         (dolist (template (and said templates))
           (when (and (string-search (format "<%s>" slot) template)
+                     (voxmacs-grammar--names-p template slot meanings)
                      (not (seq-some (lambda (r) (string-search (format "<%s>" r) template)) searches)))
-            (push (voxmacs-grammar--said (string-replace (format "<%s>" slot) said template)) sayings)))))
+            (push (voxmacs-grammar--saying (string-replace (format "<%s>" slot) said template)) sayings)))))
     (dolist (template templates)
       (when (string-search (format "{%s}" name) template)
-        (push (voxmacs-grammar--said template) sayings)))
+        (push (voxmacs-grammar--saying template) sayings)))
     (nreverse (delete-dups sayings))))
+
+(defun voxmacs-grammar--names-p (template slot meanings)
+  "Whether SLOT names the action or command in TEMPLATE, as the parser
+reads it: the first action slot, or without one the first {literal} or
+command slot.  \"{spell that} [<formatter>] <letters>\" is not named by
+<formatter>, nor \"<pair> <wrap> <target>\" by <pair>."
+  (let* ((actions (alist-get 'actions meanings))
+         (in (lambda (slots text) (seq-some (lambda (s) (string-search (format "<%s>" s) text)) slots)))
+         (before (substring template 0 (string-search (format "<%s>" slot) template))))
+    (if (member slot actions)
+        (not (funcall in actions before))
+      (not (or (funcall in actions template)
+               (string-search "{" before)
+               (funcall in (mapcar (lambda (c) (symbol-name (car c))) (alist-get 'commands meanings)) before))))))
 
 (defun voxmacs-grammar--said (template &optional braces)
   "TEMPLATE with each {literal} said as `voxmacs-spoken-forms' has it, in
@@ -739,6 +768,23 @@ BRACES when non-nil."
                               (let ((spoken (voxmacs-grammar--spoken (substring m 1 -1))))
                                 (if braces (concat "{" spoken "}") spoken)))
                             template t t))
+
+(defun voxmacs-grammar--saying (template)
+  "TEMPLATE as said, with each one-word slot that only joins, as
+<pasted>, said as its word."
+  (let ((meanings (voxmacs-grammar--get 'meanings)))
+    (replace-regexp-in-string
+     "<\\([^>]*\\)>"
+     (lambda (m)
+       (let* ((slot (substring m 1 -1))
+              (words (cdr (assoc slot (voxmacs-grammar-slots)))))
+         (if (and words (null (cdr words))
+                  (not (assq (intern slot) (alist-get 'commands meanings)))
+                  (not (member slot (alist-get 'actions meanings)))
+                  (not (assq (intern slot) (alist-get 'fields meanings))))
+             (voxmacs-grammar--spoken (car words))
+           m)))
+     (voxmacs-grammar--said template) t t)))
 
 (defun voxmacs-grammar-protocol-vocabulary (vocabulary)
   "Grammar object for a `set_vocabulary' message for VOCABULARY."

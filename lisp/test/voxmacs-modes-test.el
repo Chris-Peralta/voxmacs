@@ -53,6 +53,12 @@
     (voxmacs-test-from-timer "go down one line" "select right two characters" "scratch selection")
     (should (equal (buffer-string) "one \nfo five six"))))
 
+(ert-deftest voxmacs-dictation-moves-before-the-last-phrase ()
+  (voxmacs-test-with-buffer "say " nil
+    (goto-char (point-max))
+    (voxmacs-test-from-timer "dictation mode" "hello there" "before that")
+    (should (equal (buffer-substring (point) (point-max)) "hello there"))))
+
 (ert-deftest voxmacs-dictation-formats-and-spells ()
   (voxmacs-test-with-buffer "x = getUserName" nil
     (transient-mark-mode 1)

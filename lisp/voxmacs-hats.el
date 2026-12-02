@@ -18,6 +18,10 @@
 
 (defface voxmacs-hat-navy '((t :foreground "#3a3fa8")) "Navy hat color.")
 (defface voxmacs-hat-apricot '((t :foreground "#f2a66b")) "Apricot hat color.")
+(defface voxmacs-hat-user-color-three '((t :foreground "#6b8e23")) "Hat color \"user color three\".")
+(defface voxmacs-hat-user-color-four
+  '((((background dark)) :foreground "#e0e0e0") (t :foreground "#8a6d3b"))
+  "Hat color \"user color four\".")
 
 (defun voxmacs-hats--set-style (symbol value)
   (set-default symbol value)
@@ -48,11 +52,15 @@ them on fewer tokens.  Uncolored hats are always drawn."
 
 (defcustom voxmacs-hat-extra-colors nil
   "Hat colors drawn besides the default five, as Cursorless's user colors."
-  :type '(set (const navy) (const apricot))
+  :type '(set (const navy) (const apricot) (const user-color-three) (const user-color-four))
   :set #'voxmacs-hats--set-style)
 
 (defconst voxmacs-hats--spoken-shapes '(("glim" . eye))
   "Spoken shape words that are not hatty's name for the shape.")
+
+(defun voxmacs-hats--color (word)
+  "hatty's color symbol for spoken color WORD."
+  (intern (string-replace " " "-" word)))
 
 (defun voxmacs-hats--shape (word)
   "hatty's shape symbol for spoken shape WORD."
@@ -78,7 +86,7 @@ none when `voxmacs-hats' is nil."
    "shape" (and voxmacs-hats (seq-filter (lambda (w) (assq (voxmacs-hats--shape w) hatty-shapes))
                                          (voxmacs-grammar--get 'slots 'shape))))
   (voxmacs-grammar-set-runtime-slot
-   "color" (and voxmacs-hats (seq-filter (lambda (w) (assq (intern w) hatty-colors))
+   "color" (and voxmacs-hats (seq-filter (lambda (w) (assq (voxmacs-hats--color w) hatty-colors))
                                          (voxmacs-grammar--get 'slots 'color))))
   (let ((copies (mapcar (lambda (c) (symbol-name (car c))) (voxmacs-grammar--get 'copies))))
     (if voxmacs-hats
@@ -175,8 +183,8 @@ there is none."
                                  (voxmacs-hats--pinned))))
         (voxmacs-hats--token-at (nth 2 hat)))
     (when-let* ((shape (if shape (voxmacs-hats--shape shape) 'default))
-                (region (if char (hatty-locate-token char (intern color) shape)
-                          (voxmacs-hats--special (intern color) shape))))
+                (region (if char (hatty-locate-token char (voxmacs-hats--color color) shape)
+                          (voxmacs-hats--special (voxmacs-hats--color color) shape))))
       (cons (copy-marker (car region)) (copy-marker (cdr region))))))
 
 (defun voxmacs-hats--special (color shape)

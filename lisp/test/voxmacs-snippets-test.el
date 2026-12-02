@@ -36,3 +36,13 @@ name around any wrapped text, and with what \"snip make\" got in `made'."
     (let ((voxmacs-snippet-functions (list :names #'ignore)))
       (voxmacs-test-from-timer "snip loop")
       (should (equal (buffer-string) "one\n")))))
+
+(ert-deftest voxmacs-help-snip-shows-the-language-snippets-it-would-insert ()
+  (voxmacs-test-with-buffer "x = 1\n" nil
+    (python-mode)
+    (let ((voxmacs-snippet-functions (list :names (lambda () (and (derived-mode-p 'python-mode) '("while"))))))
+      (save-window-excursion
+        (voxmacs-test-from-timer "help snip")
+        (with-current-buffer "*voxmacs help*"
+          (should (string-match-p "^  for +for \\${1:item} in" (buffer-string)))
+          (should (string-match-p "^  while *$" (buffer-string))))))))

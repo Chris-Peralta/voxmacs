@@ -126,39 +126,6 @@ modifiers takes the start's scopes, as in Cursorless."
                               starts)))
           (if every (voxmacs-modifiers-apply (list every) ranges) ranges))))))
 
-(defun voxmacs--range (kind start end)
-  "Targets from START to END: one through both for \"past\", up to END
-for \"until\", and between them for \"between\"; for \"slice\", one on
-each line from START's to END's, in START's columns."
-  (unless (eq (cursorfree-buffer start) (cursorfree-buffer end))
-    (user-error "a range stays in one buffer"))
-  (with-current-buffer (cursorfree-buffer start)
-    (let ((a (voxmacs-scopes-region start)) (b (voxmacs-scopes-region end)))
-      (when (> (car a) (car b)) (cl-rotatef a b))
-      (pcase kind
-        ("past" (let ((target (cursorfree-past start end)))
-                  (setf (cursorfree-region-properties target) (list :explicit t))
-                  (list target)))
-        ("until" (list (voxmacs-scopes-target (cons (car a) (car b)) :explicit t)))
-        ("between" (list (voxmacs-scopes-target (cons (cdr a) (max (cdr a) (car b))) :explicit t)))
-        ("slice" (voxmacs--slice (voxmacs-scopes-region start) (voxmacs-scopes-region end)))))))
-
-(defun voxmacs--slice (from to)
-  "Targets in FROM's columns on each line from FROM's to TO's, skipping
-lines with nothing there."
-  (save-excursion
-    (let* ((cols (progn (goto-char (car from)) (cons (current-column) (progn (goto-char (cdr from)) (current-column)))))
-           (lines (sort (list (line-number-at-pos (car from)) (line-number-at-pos (car to))) #'<))
-           out)
-      (goto-char (point-min))
-      (forward-line (1- (car lines)))
-      (dotimes (_ (1+ (- (cadr lines) (car lines))))
-        (let* ((beg (progn (move-to-column (car cols)) (point)))
-               (end (progn (move-to-column (cdr cols)) (point))))
-          (when (< beg end) (push (voxmacs-scopes-target (cons beg end) :explicit t) out)))
-        (forward-line 1))
-      (nreverse out))))
-
 (declare-function winum-get-window-by-number "winum")
 (declare-function flymake-diagnostics "flymake")
 (declare-function flymake-diagnostic-beg "flymake")

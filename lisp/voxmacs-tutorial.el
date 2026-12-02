@@ -76,6 +76,40 @@ refuses when `voxmacs-hats' is off."
         (forward-line -1)
         (voxmacs-tutorial--show-step)))))
 
+(defun voxmacs-tutorial--headings ()
+  "The tutorial's step headings, from its buffer or its file."
+  (with-current-buffer (or (get-buffer voxmacs-tutorial--buffer)
+                           (let ((b (generate-new-buffer " *voxmacs tutorial steps*" t)))
+                             (with-current-buffer b
+                               (insert-file-contents (expand-file-name "voxmacs-tutorial.txt" voxmacs-tutorial--dir)))
+                             b))
+    (prog1 (save-excursion
+             (goto-char (point-min))
+             (let (headings)
+               (while (re-search-forward "^\\* \\(.*\\)" nil t)
+                 (push (match-string-no-properties 1) headings))
+               (nreverse headings)))
+      (unless (equal (buffer-name) voxmacs-tutorial--buffer) (kill-buffer)))))
+
+(defun voxmacs-tutorial-list ()
+  "List the tutorial's steps, each with the number \"tutorial <n>\" takes."
+  (interactive)
+  (with-help-window "*voxmacs tutorial steps*"
+    (seq-do-indexed (lambda (heading i) (princ (format "%3d  %s\n" (1+ i) (capitalize heading))))
+                    (voxmacs-tutorial--headings))))
+
+(defun voxmacs-tutorial-step (n)
+  "Go to the tutorial's step N, opening the tutorial if it is not open."
+  (interactive "p")
+  (unless (<= 1 n (length (voxmacs-tutorial--headings)))
+    (user-error "The tutorial has no step %d" n))
+  (if-let* ((buffer (get-buffer voxmacs-tutorial--buffer)))
+      (switch-to-buffer buffer)
+    (voxmacs-tutorial))
+  (goto-char (point-min))
+  (re-search-forward "^\\* " nil t n)
+  (voxmacs-tutorial--show-step))
+
 (defun voxmacs-tutorial--shown-p ()
   (equal (buffer-name) voxmacs-tutorial--buffer))
 
