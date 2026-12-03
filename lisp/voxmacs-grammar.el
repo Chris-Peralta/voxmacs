@@ -191,7 +191,8 @@ in.  Commands, or a chain of them, may end with the drop phrase
     ("go lang" . "go") ("c plus plus" . "cpp") ("c sharp" . "csharp") ("c lang" . "c")
     ("java" . "java") ("ruby" . "ruby") ("lua" . "lua") ("bash" . "sh") ("c s s" . "css")
     ("h t m l" . "html") ("json" . "json") ("yaml" . "yaml") ("markdown" . "markdown")
-    ("emacs lisp" . "elisp"))
+    ("emacs lisp" . "elisp") ("kotlin" . "kotlin") ("p h p" . "php") ("scala" . "scala")
+    ("elixir" . "elixir") ("r lang" . "r") ("s q l" . "sql"))
   "Language words, for \"force\" and code blocks, and the language names
 Org source blocks use for them."
   :type '(alist :key-type string :value-type string)

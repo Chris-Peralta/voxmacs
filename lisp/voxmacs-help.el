@@ -116,7 +116,9 @@ string, those whose sayings contain it."
 
 (defconst voxmacs-help--code-slots
   '(("operator" . :operators) ("comparison" . :comparisons) ("keyword" . :keywords)
-    ("codetype" . :types) ("snippet" . :snippets))
+    ("codetype" . :types) ("snippet" . :snippets) ("phrase" . :phrases) ("annotation" . :annotations)
+    ("exception" . :exceptions) ("codefunction" . :functions) ("codemethod" . :methods)
+    ("library" . :libraries))
   "The slots whose words type code, and their language property.")
 
 (defun voxmacs-help--value (slot word language own)
@@ -141,7 +143,8 @@ the snippets named in OWN, which `voxmacs-snippet-functions' inserts."
     ("scopes" "scope" "codescope" "customscope") ("modifiers" "modifier" "range" "slice" "relative" "every" "grand" "last")
     ("marks" "mark" "custommark" "register" "row" "longrow") ("colors" "color") ("shapes" "shape")
     ("pairs" "pair") ("keys" "modkey" "arrow" "specialkey" "fkey")
-    ("operators" "operator" "comparison") ("keywords" "keyword" "codetype") ("snippets" "snippet"))
+    ("operators" "operator" "comparison") ("keywords" "keyword" "codetype" "phrase" "annotation" "exception")
+    ("functions" "codefunction" "codemethod" "library") ("snippets" "snippet"))
   "The lists `voxmacs-help-list' shows: (NAME SLOT...).")
 
 (defun voxmacs-help-list (name &optional language)
@@ -199,9 +202,16 @@ LANGUAGE, (NAME . PROPERTIES), or the language at point."
   (voxmacs-help-list "operators"))
 
 (defun voxmacs-help-keywords ()
-  "List the keywords and types, with what each types here."
+  "List the keywords, types, phrases, annotations and exceptions, with what
+each types here."
   (interactive)
   (voxmacs-help-list "keywords"))
+
+(defun voxmacs-help-functions ()
+  "List the common functions, methods and libraries, with what each
+names here."
+  (interactive)
+  (voxmacs-help-list "functions"))
 
 (defun voxmacs-help-snippets ()
   "List the snippets, with the first line of each the language here defines."

@@ -62,10 +62,13 @@ practice text.
   a scope that a regexp matches with `voxmacs-custom-scopes`.
   [docs/example-config.el](docs/example-config.el) shows them and the
   hat settings.
-- In Python, Emacs Lisp, JavaScript, TypeScript, Go, Rust, C, C++ and
-  Java, and in their Org and Markdown code blocks,
+- In Python, Emacs Lisp, JavaScript, TypeScript, Go, Rust, C, C++,
+  Java, Ruby, Lua, C#, CSS, HTML, Markdown, Kotlin, PHP, Scala, Elixir,
+  R and SQL, and in their Org and Markdown code blocks,
   "math plus", "is equal", "put return", "type integer", "returns string",
-  "funky get user" and snippets such as "snip if" type code.
+  "is type integer", "funky get user", "funk print", "dot append",
+  "import jason", "anno property", "raise value error", "self dot",
+  "block comment" and snippets such as "snip if" type code.
   `voxmacs-define-language` adds a language, and
   `voxmacs-define-formatter` a formatter.
 - `voxmacs-run-command`: type a command instead of speaking it.

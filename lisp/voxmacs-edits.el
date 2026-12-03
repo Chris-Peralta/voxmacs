@@ -267,6 +267,27 @@ wrap them in the snippet SNIPPET."
     (let ((d (if (equal name "void") '(" " . " ") (voxmacs-scopes-delimiters name))))
       (voxmacs-that (voxmacs--each sources (lambda (r) (voxmacs--wrap r d)))))))
 
+(defun voxmacs--code-wrap (sources name typed)
+  "Wrap each of SOURCES in the (BEFORE . AFTER) TYPED gives at its start,
+or refuse when it gives a string, as the code NAME types alone."
+  (voxmacs-that (voxmacs--each sources
+                               (lambda (r)
+                                 (let ((d (save-excursion (goto-char (car r)) (funcall typed))))
+                                   (unless (consp d) (user-error "\"%s\" wraps nothing" name))
+                                   (voxmacs--wrap r d))))))
+
+(voxmacs-define-action "funk wrap" (sources &key name)
+  "Wrap the targets in a call of the common function NAME in their
+language, as \"print(x)\"."
+  :cursorless '(nil "(Talon) wraps the selection" "wraps a target")
+  (voxmacs--code-wrap sources name (lambda () (voxmacs-code-formatted :call :functions name))))
+
+(voxmacs-define-action "anno wrap" (sources &key name)
+  "Wrap the targets in the macro or annotation NAME of their language, as
+\"vec![x]\" in Rust."
+  :cursorless '(nil "(Talon) wraps the selection" "wraps a target")
+  (voxmacs--code-wrap sources name (lambda () (voxmacs-code-value :annotations name))))
+
 (voxmacs-define-action "snip" (sources &key snippet position here)
   "Insert the snippet SNIPPET at the cursor, or in place of the targets
 after \"to\", or after or before them."

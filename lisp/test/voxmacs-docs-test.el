@@ -135,7 +135,13 @@
         (should (string-match-p "^  plus +\\+ ?$" (buffer-string))))
       (voxmacs-test-from-timer "help reserved")
       (with-current-buffer "*voxmacs help*"
-        (should (string-match-p "^  return +return" (buffer-string))))
+        (should (string-match-p "^  return +return" (buffer-string)))
+        (should (string-match-p "^  self dot +self\\.$" (buffer-string)))
+        (should (string-match-p "^  value error +ValueError$" (buffer-string))))
+      (voxmacs-help-functions)
+      (with-current-buffer "*voxmacs help*"
+        (should (string-match-p "^  length +len$" (buffer-string)))
+        (should (string-match-p "^  jason +json$" (buffer-string))))
       (voxmacs-test-from-timer "help pairs")
       (with-current-buffer "*voxmacs help*"
         (should (string-match-p "^  curly +{}$" (buffer-string)))))))

@@ -145,6 +145,10 @@
       (erase-buffer)
       (text-mode)
       (voxmacs-test-from-timer "get user name")
+      (should (equal (buffer-string) "Get user name"))
+      (erase-buffer)
+      (setq voxmacs-language "markdown")
+      (voxmacs-test-from-timer "get user name")
       (should (equal (buffer-string) "Get user name")))))
 
 (provide 'voxmacs-modes-test)

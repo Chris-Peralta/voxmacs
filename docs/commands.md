@@ -44,6 +44,8 @@ action on the selection or the cursor.
 | `drag up [<target>]` | Move the targets' lines up one line (Talon). |
 | `drag down [<target>]` | Move the targets' lines down one line (Talon). |
 | `<pair> wrap <target>`, `<void> wrap <target>`, `<snippet> wrap <target>` | Put the delimiters name, or spaces for "void", around the targets, or wrap them in the snippet SNIPPET. |
+| `funk wrap <codefunction> <target>` | Wrap the targets in a call of the common function name in their language, as "print(x)". |
+| `anno wrap <annotation> <target>` | Wrap the targets in the macro or annotation name of their language, as "vec![x]" in Rust. |
 | `snip <snippet> [<position> <target>]` | Insert the snippet SNIPPET at the cursor, or in place of the targets after "to", or after or before them. |
 | `snip make <target>` | Start a new snippet holding the targets' text. |
 | `<pair> repack <target>`, `<void> repack <target>` | Replace the delimiters around the targets with name's. |
@@ -119,6 +121,16 @@ action on the selection or the cursor.
 | `put <keyword>` | Type a keyword in the language at point. |
 | `type <codetype>` | Type a type in the language at point. |
 | `returns <codetype>` | Type a function's return type in the language at point, such as " -> int" in Python. |
+| `is type <codetype>` | Type a type after a name in the language at point, such as ": int" in Python. |
+| `cast to <codetype>` | Type a conversion to a type in the language at point, such as "(int)" in C. |
+| `<phrase>` | Type what the words said alone type in the language at point, such as "self." for "self dot" in Python. |
+| `funk <codefunction>` | Type a call of a common function in the language at point, with point in its arguments. |
+| `dot <codemethod>` | Type a call of a common method in the language at point, such as ".append()" in Python, with point in its arguments. |
+| `import <library>` | Type an import of a common library in the language at point. |
+| `include <library>` | Type an import of a common library in the language at point, as "import" does. |
+| `anno <annotation>` | Type a decorator, annotation or macro in the language at point, such as "@property" in Python. |
+| `raise <exception>` | Type the raising of an exception in the language at point, with point in its arguments. |
+| `except <exception>` | Type the catching of an exception in the language at point. |
 | `funky <text>` | Start a function in the language at point, named by the dictated text in the language's naming convention, with point in its parameters. |
 | `<letter>`, `<symbol>`, `<arrow>`, `<specialkey>`, `<fkey>`, `<press> <keys>`, `<press> <mods>` | Press keys, each a list of modifier words and a key word. |
 | `run <emacs>` | Run the Emacs command spoken as name, prompting as M-x does. |

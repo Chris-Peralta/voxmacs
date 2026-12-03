@@ -81,9 +81,10 @@ any new commands have been chosen to limit mishearings and performance.
 | trot, proud, leap | take one word | take any words |
 | abbreviations | a long list | a short one; add yours in `voxmacs-abbreviations` |
 | macros | also macro copy and macro list; voice commands only | record, stop, play and save as; Emacs keyboard macros, so they mix keys and voice and C-x e plays them |
-| not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike", "follow split", "inspect", "visualize"; Talon's "step line", since "step in" and "step over" already step by line | |
-| not yet | Talon's "is type", "funk <function>", "import", "anno", "self dot", "block comment", "dock comment" | |
-| code insertion | Talon's tables for about thirty languages | Python, Emacs Lisp, JavaScript, TypeScript, Go, Rust, C, C++ and Java |
+| not added | the formatters "list" and "word", "pad" and "percentages" pairs, "spike", "follow split", "inspect", "visualize"; Talon's "step line", since "step in" and "step over" already step by line; Talon's "funk cell <n>", "block comment <text>", "block comment line", "open block comment", Go's "if not err", Rust's traits, CSS's units and Markdown's "list one" | |
+| code insertion | Talon's tables for about thirty languages | Python, Emacs Lisp, JavaScript, TypeScript, Go, Rust, C, C++, Java, Ruby, Lua, C#, CSS, HTML, Markdown, Kotlin, PHP, Scala, Elixir, R and SQL, with shorter lists of functions, methods, libraries and exceptions |
+| a language's own commands | (Talon) said alone, as SQL's "select" and Markdown's "heading one" at the line start | keywords after "put" ("put select"); the phrases, as "heading one", type at the cursor |
+| include, use | (Talon) C's "include", Rust's "use <library>" | "import" or "include" in every language |
 | modifier chains | any length | up to three modifiers |
 | outside the editor | apps, mouse, media keys | nothing outside Emacs |
 | code cell | a notebook cell | the code from one "# %%" line to the next |
@@ -97,6 +98,8 @@ any new commands have been chosen to limit mishearings and performance.
 |---|---|---|
 | indent, dedent | the editor's indent size | `standard-indent` columns (four unless your mode sets it) |
 | drag up, drag down | (Talon) move the line at the cursor | also take a target: "drag up air past bomb" |
+| funk wrap | (Talon) wraps the selection | wraps a target |
+| anno wrap | (Talon) wraps the selection | wraps a target |
 | snip | inserts the editor's snippet | a snippet of `voxmacs-snippet-functions', yasnippet's by default |
 | increment, decrement | a number target | every whole number in the target |
 | phones | the next homophone of a word, from a long list, or a picker | every word of the target that has one changes, from a short list in `voxmacs-homophones' |
@@ -115,13 +118,17 @@ any new commands have been chosen to limit mishearings and performance.
 | redo that | (Talon) redoes the last undo | redoes the last "scratch that" in every buffer it changed, until you say another command |
 | math | (Talon) op plus, heard where the language has the operator | heard everywhere, refusing where the language has none of that name; Emacs Lisp gets a form, (+ ) |
 | put | (Talon) one or more keywords | one keyword |
+| phrase | (Talon) each language's own commands, as "self taught" and "state if let some" | words of every language's table, said alone: "self dot", "if let some" |
+| anno | (Talon) Rust's macros | also Python's decorators and Java's annotations |
+| raise | (Talon) Python's | every language with exceptions |
+| except | (Talon) Python's | every language with exceptions |
 | funky | (Talon) takes modifiers, as "pub funky" | no modifiers |
 | before that | (Talon) moves before the last phrase, in any mode | in dictation mode; "front that" while awake |
 | recent list | in a window | in the echo area, the last ten |
 | copy to vocab | teaches the recognizer the word | types the word when you say it, as a replacement, since the dictation model can't learn words |
 | split grow, split shrink, split widen, split narrow | (Talon) | five lines or columns, or as many as you say |
 | command history | (Talon) a list on screen | the *voxmacs heard* buffer, with how each command went |
-| help voxmacs | help cursorless, a cheat sheet in the browser | a help buffer of every action and command; "help alphabet", "help symbols", "help formatters", "help scopes", "help keys", "help pairs", "help operators", "help reserved" and "help snip" list those words, code words as typed in the language at point |
+| help voxmacs | help cursorless, a cheat sheet in the browser | a help buffer of every action and command; "help alphabet", "help symbols", "help formatters", "help scopes", "help keys", "help pairs", "help operators", "help reserved" and "help snip" list those words, code words as typed in the language at point; M-x voxmacs-help-functions lists the common functions, methods and libraries |
 | debug start | (Talon) the editor's debugger | edebug on the function at point in Emacs Lisp, gdb elsewhere; remap voxmacs-debug-start for dape |
 | scroll up, scroll down | (Talon) scroll by the mouse wheel | half a window, or as many lines as you say; "page up" and "page down" are keys |
 | tutorial <number>, tutorial list | starts one of several tutorials, or lists them | goes to a step of the one tutorial, or lists the steps |

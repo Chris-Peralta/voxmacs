@@ -8,7 +8,7 @@
 (ert-deftest voxmacs-example-config-loads-and-its-words-parse ()
   (let* ((said '("take path drum" "remove two paths" "take email drum" "remove line top"
                  "push down drum" "save all" "brief okay" "take alpha" "undo that"
-                 "shout hello" "math spaceship" "put end"))
+                 "shout hello" "math spaceship" "put end" "import open struct"))
          (check `(with-temp-buffer
                    (voxmacs--update-slots)
                    (prin1 (seq-remove (lambda (s) (voxmacs-grammar-parse s 'awake)) ',said))))

@@ -10,7 +10,6 @@
 import html
 import json
 import os
-import re
 import subprocess
 import sys
 
@@ -28,14 +27,16 @@ MODEL = genanki.Model(
     fields=[{"name": "Prompt"}, {"name": "Say"}, {"name": "Kind"}],
     templates=[{
         "name": "Recall",
-        "qfmt": '<div class="kind">{{Kind}}</div><div class="prompt">{{Prompt}}</div>',
-        "afmt": '{{FrontSide}}<hr id="answer"><div class="say">{{Say}}</div>',
+        "qfmt": '<div class="kind">{{Kind}}</div><div class="prompt {{Kind}}">{{Prompt}}</div>',
+        "afmt": '{{FrontSide}}<hr id="answer"><div class="say {{Kind}}">{{Say}}</div>',
     }],
+    # Kind names a class, so the fields stay plain text.
     css="""
 .card { font-family: sans-serif; font-size: 22px; text-align: center; }
 .kind { font-size: 14px; color: #888; }
 .say { font-weight: bold; }
-code { font-family: monospace; }
+.prompt.Letter, .prompt.Symbol, .prompt.Typed, .prompt.Formatter,
+.say.Action, .say.Command { font-family: monospace; }
 """,
 )
 
@@ -59,14 +60,13 @@ def elisp_tables():
     return json.loads(out.stdout)
 
 
-def markdown(text):
-    """TEXT from docs/commands.md as HTML, backticks as code."""
-    return re.sub(r"`([^`]*)`", r"<code>\1</code>", html.escape(text, quote=False))
+def field(text):
+    """TEXT as Anki stores a field's plain text."""
+    return html.escape(text, quote=False)
 
 
 def literal(text):
-    shown = text.replace("\n", "↵").replace(" ", "␣")
-    return f"<code>{html.escape(shown)}</code>"
+    return field(text.replace("\n", "↵").replace(" ", "␣"))
 
 
 def command_rows():
@@ -87,20 +87,20 @@ def notes():
     with open(os.path.join(ROOT, "grammar", "vocabulary.json"), encoding="utf-8") as f:
         letters = json.load(f)["letters"]
     for word, letter in letters.items():
-        yield "Letter", literal(letter), html.escape(word), word
+        yield "Letter", literal(letter), field(word), word
     tables = elisp_tables()
     for word, char in tables["symbols"].items():
-        yield "Symbol", literal(char), html.escape(word), word
+        yield "Symbol", literal(char), field(word), word
     for word, text in tables["typed"].items():
-        yield "Typed", literal(text), html.escape(word), word
+        yield "Typed", literal(text), field(word), word
     words = {}
     for word, text in tables["formatters"].items():
         words.setdefault(text, []).append(word)
     # Formatters that write the same text share a card, keyed by the text.
     for text, same in words.items():
-        yield "Formatter", literal(text), " or ".join(html.escape(f"{w} {EXAMPLE}") for w in same), text
+        yield "Formatter", literal(text), field(" or ".join(f"{w} {EXAMPLE}" for w in same)), text
     for section, say, does in command_rows():
-        yield KINDS[section], markdown(does), markdown(say), say
+        yield KINDS[section], field(does), field(say.strip("`")), say
 
 
 def main():

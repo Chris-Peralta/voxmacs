@@ -277,7 +277,59 @@ equal\" in Python."
 (voxmacs-define-command "returns" (&key name)
   "Type a function's return type in the language at point, such as
 \" -> int\" in Python."
-  (voxmacs--code-command (voxmacs-code-returns name)))
+  (voxmacs--code-command (voxmacs-code-formatted :returns :types name)))
+
+(voxmacs-define-command "is type" (&key name)
+  "Type a type after a name in the language at point, such as \": int\"
+in Python."
+  (voxmacs--code-command (voxmacs-code-formatted :hint :types name)))
+
+(voxmacs-define-command "cast to" (&key name)
+  "Type a conversion to a type in the language at point, such as
+\"(int)\" in C."
+  (voxmacs--code-command (voxmacs-code-formatted :cast :types name)))
+
+(voxmacs-define-command "phrase" (&key name)
+  "Type what the words said alone type in the language at point, such
+as \"self.\" for \"self dot\" in Python."
+  :cursorless '(nil "(Talon) each language's own commands, as \"self taught\" and \"state if let some\"" "words of every language's table, said alone: \"self dot\", \"if let some\"")
+  (voxmacs--code-command (voxmacs-code-value :phrases name)))
+
+(voxmacs-define-command "funk" (&key name)
+  "Type a call of a common function in the language at point, with point
+in its arguments."
+  (voxmacs--code-command (voxmacs-code-formatted :call :functions name)))
+
+(voxmacs-define-command "dot" (&key name)
+  "Type a call of a common method in the language at point, such as
+\".append()\" in Python, with point in its arguments."
+  (voxmacs--code-command (voxmacs-code-formatted :method :methods name)))
+
+(voxmacs-define-command "import" (&key name)
+  "Type an import of a common library in the language at point."
+  (voxmacs--code-command (voxmacs-code-formatted :import :libraries name)))
+
+(voxmacs-define-command "include" (&key name)
+  "Type an import of a common library in the language at point, as
+\"import\" does."
+  (voxmacs--code-command (voxmacs-code-formatted :import :libraries name)))
+
+(voxmacs-define-command "anno" (&key name)
+  "Type a decorator, annotation or macro in the language at point, such
+as \"@property\" in Python."
+  :cursorless '(nil "(Talon) Rust's macros" "also Python's decorators and Java's annotations")
+  (voxmacs--code-command (voxmacs-code-value :annotations name)))
+
+(voxmacs-define-command "raise" (&key name)
+  "Type the raising of an exception in the language at point, with point
+in its arguments."
+  :cursorless '(nil "(Talon) Python's" "every language with exceptions")
+  (voxmacs--code-command (voxmacs-code-formatted :raise :exceptions name)))
+
+(voxmacs-define-command "except" (&key name)
+  "Type the catching of an exception in the language at point."
+  :cursorless '(nil "(Talon) Python's" "every language with exceptions")
+  (voxmacs--code-command (voxmacs-code-formatted :except :exceptions name)))
 
 (voxmacs-define-command "funky" (&key text)
   "Start a function in the language at point, named by the dictated
@@ -325,10 +377,12 @@ or as FORMATTER formats them."
 
 (defun voxmacs--naming ()
   "The formatter names take at point in mixed mode, or nil when speech
-is typed as prose there."
+is typed as prose there, as in languages whose :naming is a prose
+formatter (Markdown)."
   (when (and voxmacs-mixed-code-names (eq voxmacs-speech-mode 'mixed) (not (nth 8 (syntax-ppss))))
-    (when-let* ((language (ignore-error user-error (voxmacs-code-language))))
-      (or (plist-get (cdr language) :naming) "snake"))))
+    (when-let* ((language (ignore-error user-error (voxmacs-code-language)))
+                (naming (or (plist-get (cdr language) :naming) "snake")))
+      (unless (voxmacs-dictate--prose-p naming) naming))))
 
 (voxmacs-define-command "prose" (&key text)
   "Type TEXT as prose.  In code in mixed mode, type it as a name when
@@ -579,7 +633,7 @@ without a prefix argument."
     ("command history" voxmacs-heard
      :cursorless (nil "(Talon) a list on screen" "the *voxmacs heard* buffer, with how each command went"))
     ("help voxmacs" voxmacs-help
-     :cursorless (nil "help cursorless, a cheat sheet in the browser" "a help buffer of every action and command; \"help alphabet\", \"help symbols\", \"help formatters\", \"help scopes\", \"help keys\", \"help pairs\", \"help operators\", \"help reserved\" and \"help snip\" list those words, code words as typed in the language at point"))
+     :cursorless (nil "help cursorless, a cheat sheet in the browser" "a help buffer of every action and command; \"help alphabet\", \"help symbols\", \"help formatters\", \"help scopes\", \"help keys\", \"help pairs\", \"help operators\", \"help reserved\" and \"help snip\" list those words, code words as typed in the language at point; M-x voxmacs-help-functions lists the common functions, methods and libraries"))
     ("help alphabet" voxmacs-help-alphabet) ("help symbols" voxmacs-help-symbols)
     ("help formatters" voxmacs-help-formatters) ("help scopes" voxmacs-help-scopes)
     ("help keys" voxmacs-help-keys) ("help pairs" voxmacs-help-pairs)
