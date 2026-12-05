@@ -1,0 +1,795 @@
+{
+ "seed": 20261107,
+ "commands": [
+  {
+   "id": 1,
+   "text": "call start of escaped round say hello world over join long row thirty slice sixty",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 2,
+   "text": "say the meeting moved to friday afternoon over brief initialize",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 3,
+   "text": "say please review this change before lunch over bring previous escaped round register trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 4,
+   "text": "bring first past last short paint say we should fix the parser first over go tab thirteen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 5,
+   "text": "say thanks for the quick reply over repeat that seventy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 6,
+   "text": "say this function returns the user name over funk wrap mem set match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 7,
+   "text": "press page down say the build is failing again over anno wrap class method every nine short blocks backward one and visible that slice nothing",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 8,
+   "text": "say let me know when you are ready over is type frozen set",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 9,
+   "text": "say i think the cache is stale over go tab two",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 10,
+   "text": "four times say remember to update the documentation over go split seventeen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 11,
+   "text": "sentence the tests pass on my machine over math minus equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 12,
+   "text": "sentence we can ship it next week over import float",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 13,
+   "text": "again then sentence call the server and wait for an answer over timestamp insert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 14,
+   "text": "sentence open the file and read every line over void wrap this split zero until up fifteen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 15,
+   "text": "title the old man and the sea over f three",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 16,
+   "text": "brief initialize title getting started with emacs over swap this until number two with match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 17,
+   "text": "snake get user name over change this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 18,
+   "text": "snake max retry count over scroll up nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 19,
+   "text": "macro stop snake parse config file over sleep now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 20,
+   "text": "snake is valid email over go tab twenty",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 21,
+   "text": "camel fetch account details over shift bomb",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 22,
+   "text": "press zero camel on button click over format proud at user color three nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 23,
+   "text": "camel total price over timestamp insert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 24,
+   "text": "pascal http request handler over go split zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 25,
+   "text": "raise runtime error pascal user profile over number fifty nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 26,
+   "text": "dash main menu item over escaped round repack token register imp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 27,
+   "text": "dash side bar width over quad wrap comma",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 28,
+   "text": "import set constant default timeout over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 29,
+   "text": "constant max buffer size over funk url",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 30,
+   "text": "snake read lines over brief buffer",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 31,
+   "text": "scratch that say hello world over dictation mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 32,
+   "text": "say the meeting moved to friday afternoon over cast to iterable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 33,
+   "text": "say please review this change before lunch over is greater",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 34,
+   "text": "call this on tags between number one hundred nine say we should fix the parser first over ship mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 35,
+   "text": "say thanks for the quick reply over funk first non null",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 36,
+   "text": "say this function returns the user name over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 37,
+   "text": "constant paste say the build is failing again over call cross special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 38,
+   "text": "say let me know when you are ready over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 39,
+   "text": "say i think the cache is stale over box wrap match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 40,
+   "text": "rectangle yank then say remember to update the documentation over go ahead",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 41,
+   "text": "sentence the tests pass on my machine over is greater or equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 42,
+   "text": "sentence we can ship it next week over f one",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 43,
+   "text": "split narrow twenty sentence call the server and wait for an answer over swap apricot imp until curve zero with split sixteen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 44,
+   "text": "sentence open the file and read every line over go split zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 45,
+   "text": "title the old man and the sea over raise range error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 46,
+   "text": "f four title getting started with emacs over put inherit",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 47,
+   "text": "snake get user name over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 48,
+   "text": "snake max retry count over drink until this and long row zero slice ten and web",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 49,
+   "text": "press shift snake parse config file over date insert",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 50,
+   "text": "snake is valid email over scroll down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 51,
+   "text": "camel fetch account details over raise assertion error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 52,
+   "text": "right then camel on button click over format unformat at register air",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 53,
+   "text": "camel total price over anno override",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 54,
+   "text": "pascal http request handler over go tab five",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 55,
+   "text": "math left shift pascal user profile over repeat that one",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 56,
+   "text": "dash main menu item over go tab zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 57,
+   "text": "dash side bar width over funk wrap try parse zero and leading",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 58,
+   "text": "type var char constant default timeout over term kill",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 59,
+   "text": "constant max buffer size over force h t m l",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 60,
+   "text": "snake read lines over dictation mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 61,
+   "text": "air then say hello world over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 62,
+   "text": "say the meeting moved to friday afternoon over bring car special until special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 63,
+   "text": "say please review this change before lunch over swap content with special until leading primary",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 64,
+   "text": "repeat that say we should fix the parser first over math plus equals",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 65,
+   "text": "say thanks for the quick reply over drag up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 66,
+   "text": "say this function returns the user name over dot copy",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 67,
+   "text": "funk wrap min and max zero say the build is failing again over is less or equal",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 68,
+   "text": "say let me know when you are ready over clear language mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 69,
+   "text": "say i think the cache is stale over anno wrap panic head seven",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 70,
+   "text": "anno wrap maybe unused north slice clip and row fourteen past six hundred and string say remember to update the documentation over raise stop iteration",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 71,
+   "text": "sentence the tests pass on my machine over void repack row eleven until ten",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 72,
+   "text": "sentence we can ship it next week over clear language mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 73,
+   "text": "again then sentence call the server and wait for an answer over macro record",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 74,
+   "text": "sentence open the file and read every line over repeat that zero times",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 75,
+   "text": "title the old man and the sea over number fifteen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 76,
+   "text": "macro record title getting started with emacs over drag down until left paint number six six",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 77,
+   "text": "snake get user name over go split zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 78,
+   "text": "snake max retry count over macro stop",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 79,
+   "text": "split narrow snake parse config file over mixed mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 80,
+   "text": "snake is valid email over put id",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 81,
+   "text": "camel fetch account details over ship north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 82,
+   "text": "include bit camel on button click over clear language mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 83,
+   "text": "camel total price over press control shift",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 84,
+   "text": "pascal http request handler over go ahead",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 85,
+   "text": "term up pascal user profile over spell trap",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 86,
+   "text": "dash main menu item over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 87,
+   "text": "dash side bar width over center this split eighty slice just",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 88,
+   "text": "format unformat at end of nothing constant default timeout over scroll down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 89,
+   "text": "constant max buffer size over anno wrap assert equal content register bomb and slice primary and this",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 90,
+   "text": "snake read lines over pad left square",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 91,
+   "text": "anno info say hello world over redo that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 92,
+   "text": "say the meeting moved to friday afternoon over format unformat at red special",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 93,
+   "text": "say please review this change before lunch over force yaml",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 94,
+   "text": "paste after visible row zero say we should fix the parser first over format dash at tail",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 95,
+   "text": "say thanks for the quick reply over title paste",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 96,
+   "text": "say this function returns the user name over void wrap clip",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 97,
+   "text": "anno wrap error glyph dot and just tail say the build is failing again over is type callable",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 98,
+   "text": "say let me know when you are ready over anno info",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 99,
+   "text": "say i think the cache is stale over paste before mark and register north",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 100,
+   "text": "scroll up say remember to update the documentation over type no return",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 101,
+   "text": "sentence the tests pass on my machine over raise lookup error",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 102,
+   "text": "sentence we can ship it next week over go ahead",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 103,
+   "text": "raise lookup error sentence call the server and wait for an answer over cast to float",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 104,
+   "text": "sentence open the file and read every line over conga paste",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 105,
+   "text": "title the old man and the sea over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 106,
+   "text": "cancel then title getting started with emacs over format string at dollar",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 107,
+   "text": "snake get user name over anno wrap error print line match and match and link sub section",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 108,
+   "text": "snake max retry count over dictation mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 109,
+   "text": "f seven snake parse config file over call full line file down zero on slice between primary",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 110,
+   "text": "snake is valid email over redo that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 111,
+   "text": "camel fetch account details over scroll down",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 112,
+   "text": "macro play camel on button click over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 113,
+   "text": "camel total price over press shift",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 114,
+   "text": "pascal http request handler over swap trailing with tail start of slice row eighteen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 115,
+   "text": "force lua pascal user profile over anno wrap assert equal end of slice zero",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 116,
+   "text": "dash main menu item over packed paste",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 117,
+   "text": "dash side bar width over void wrap slice match",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 118,
+   "text": "tab then constant default timeout over dictation mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 119,
+   "text": "constant max buffer size over all cap paste",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 120,
+   "text": "snake read lines over void wrap this split sixty nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 121,
+   "text": "tutorial nine say hello world over call primary",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 122,
+   "text": "say the meeting moved to friday afternoon over scratch that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 123,
+   "text": "say please review this change before lunch over raise invalid argument",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 124,
+   "text": "tutorial seventy say we should fix the parser first over macro play",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 125,
+   "text": "say thanks for the quick reply over redo that",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 126,
+   "text": "say this function returns the user name over number seven hundred two",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 127,
+   "text": "repeat that say the build is failing again over scroll up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 128,
+   "text": "say let me know when you are ready over press right",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 129,
+   "text": "say i think the cache is stale over phones register mike",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 130,
+   "text": "clear language mode say remember to update the documentation over force c lang",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 131,
+   "text": "sentence the tests pass on my machine over dot values",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 132,
+   "text": "sentence we can ship it next week over funk size of",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 133,
+   "text": "swap glim left brace slice trailing with primary between trim apricot special sentence call the server and wait for an answer over drag up",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 134,
+   "text": "sentence open the file and read every line over tutorial fourteen",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 135,
+   "text": "title the old man and the sea over call tail link primary",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 136,
+   "text": "returns union title getting started with emacs over meta lamp",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 137,
+   "text": "snake get user name over is like",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 138,
+   "text": "snake max retry count over trot paste",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 139,
+   "text": "prefix then snake parse config file over include time",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 140,
+   "text": "snake is valid email over go split nine",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 141,
+   "text": "camel fetch account details over format capital at hole yard",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 142,
+   "text": "redo that camel on button click over move slice that and head eight before air past user color three glim ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 143,
+   "text": "camel total price over dot clear",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 144,
+   "text": "pascal http request handler over pad colon",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 145,
+   "text": "escaped quad then pascal user profile over press percent",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 146,
+   "text": "dash main menu item over put static",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 147,
+   "text": "dash side bar width over mixed mode",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 148,
+   "text": "macro play constant default timeout over go tab ninety",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 149,
+   "text": "constant max buffer size over put descending",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 150,
+   "text": "snake read lines over press ram",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 151,
+   "text": "say turn it over to them",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 152,
+   "text": "say the game is over",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 153,
+   "text": "say we went over the plan again",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 154,
+   "text": "say hand it over when you are done",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 155,
+   "text": "sentence the rain is over now",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 156,
+   "text": "sentence read it over before lunch",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 157,
+   "text": "say look it over and tell me",
+   "vocabulary": "awake"
+  },
+  {
+   "id": 158,
+   "text": "say think it over tonight",
+   "vocabulary": "awake"
+  }
+ ]
+}

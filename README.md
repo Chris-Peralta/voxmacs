@@ -41,7 +41,9 @@ practice text.
 - `voxmacs-sleep` / `voxmacs-wake`, or say "sleep now" and the wake phrase.
 - Say several commands at once: "chuck air take bomb". Put "then" before
   and after a command that can be one word, such as a key or a letter
-  ("chuck air then bomb"). Each runs as its own command, so "scratch
+  ("chuck air then bomb"). Dictated text runs to the end of the
+  utterance unless "over" ends it before a command that can't be one
+  word ("snake user name over take air"). Each runs as its own command, so "scratch
   that" undoes the last; if one is refused the rest are dropped, and
   "cancel cancel" at the end drops them all.
 - Say "dictation mode" to type everything you say, "mixed mode" to run

@@ -344,6 +344,7 @@ spoken word to its entries, each (SPOKEN-WORDS . ENTRY)."
                             (voxmacs-grammar-templates vocabulary))))
     (list :templates (mapcar #'cdr templates)
           :chain (voxmacs-grammar--chain-roles vocabulary templates rules slots)
+          :ender (and (voxmacs-grammar-chained-p vocabulary) (voxmacs-grammar--get 'chain 'ender))
           :rules (mapcar (lambda (r)
                            (cons (car r) (mapcar (lambda (alt) (cons (voxmacs-grammar--starter alt rules slots) alt))
                                                  (cdr r))))
@@ -412,7 +413,9 @@ that can be one word and so joins only through the separator, or
 
 (defun voxmacs-grammar--match (g nodes words bindings k)
   "Call K with (REST BINDINGS) for every way NODES match a prefix of WORDS.
-BINDINGS are newest first; a rule binds (NAME . SUB-BINDINGS) in order."
+BINDINGS are newest first; a rule binds (NAME . SUB-BINDINGS) in order.
+Free words take the rest of WORDS, or stop before G's ender when words
+follow it."
   (if (null nodes)
       (funcall k words bindings)
     (let ((next (lambda (rest bs) (voxmacs-grammar--match g (cdr nodes) rest bs k))))
@@ -422,7 +425,11 @@ BINDINGS are newest first; a rule binds (NAME . SUB-BINDINGS) in order."
          (funcall next words bindings))
         ('(:slot "text")
          (when words
-           (funcall k nil (cons (cons "text" (string-join words " ")) bindings))))
+           (funcall k nil (cons (cons "text" (string-join words " ")) bindings))
+           (when-let* ((ender (plist-get g :ender)))
+             (cl-loop for tail on (cdr words) for i from 1
+                      when (and (equal (car tail) ender) (cdr tail))
+                      do (funcall k tail (cons (cons "text" (string-join (take i words) " ")) bindings))))))
         (`(:slot ,name)
          (if-let* ((alts (cdr (assoc name (plist-get g :rules)))))
              (pcase-dolist (`(,starter . ,alt) alts)
@@ -456,7 +463,8 @@ parse is (FREE . COMMANDS), COMMANDS each (BINDINGS . WORDS), or nil."
 
 (defun voxmacs-grammar--chained (g words joined memo)
   "The best parse of WORDS as one or more commands of G, the first not
-short when JOINED (it follows a command without the separator)."
+short when JOINED (it follows a command without the separator).  The
+ender after a command's free words starts the next, as if JOINED."
   (let ((key (cons (length words) joined)))
     (if-let* ((hit (assoc key (car memo))))
         (cdr hit)
@@ -470,14 +478,18 @@ short when JOINED (it follows a command without the separator)."
                (unless (eq rest words)
                  (let ((this (cons (reverse bs) (take (- (length words) (length rest)) words)))
                        candidates)
-                   (cond ((null rest) (push (cons (voxmacs-grammar--free bs) nil) candidates))
+                   (cond ((null rest) (push (list 0) candidates))
+                         ((equal (car (last tm)) '(:slot "text"))
+                          (when (equal (car rest) (plist-get g :ender))
+                            (push (voxmacs-grammar--chained g (cdr rest) t memo) candidates)))
                          ((memq role '(end short-end)))
                          (t (when (eq role 'link)
                               (push (voxmacs-grammar--chained g rest t memo) candidates))
                             (when (and (equal (car rest) sep) (cdr rest))
                               (push (voxmacs-grammar--chained g (cdr rest) nil memo) candidates))))
                    (dolist (after candidates)
-                     (when-let* ((p (and after (cons (car after) (cons this (cdr after))))))
+                     (when-let* ((p (and after (cons (+ (car after) (voxmacs-grammar--free bs))
+                                                     (cons this (cdr after))))))
                        (when (voxmacs-grammar--better p best) (setq best p)))))))))
         (push (cons key best) (car memo))
         best))))
@@ -508,7 +520,9 @@ with the fewest commands."
         (when (voxmacs-grammar--better p best) (setq best p)))
       (when (and drop (> (length words) (length drop)) (equal (last words (length drop)) drop))
         (let ((p (voxmacs-grammar--chained g (butlast words (length drop)) nil (list nil))))
-          (when (and p (= (car p) 0) (voxmacs-grammar--better p best)) (setq best p)))))
+          (when (and p (= (voxmacs-grammar--free (reverse (caar (last (cdr p))))) 0)
+                     (voxmacs-grammar--better p best))
+            (setq best p)))))
     (cdr best)))
 
 ;;;; Parsing
@@ -802,8 +816,12 @@ BRACES when non-nil."
                                                 (vconcat (mapcar (lambda (a) (voxmacs-grammar--said a t)) (cdr r)))))
                               rules))))
       (templates . ,(vconcat (mapcar (lambda (tm) (voxmacs-grammar--said tm t)) templates)))
+      ,@(when used
+          `((numbers . ,(vconcat (mapcar (lambda (n) (voxmacs-grammar--spoken (symbol-name (car n))))
+                                         (voxmacs-grammar--get 'numbers))))))
       ,@(when (voxmacs-grammar-chained-p vocabulary)
           `((chain (separator . ,(voxmacs-grammar--get 'chain 'separator))
+                   (ender . ,(voxmacs-grammar--get 'chain 'ender))
                    (ends . ,(vconcat (mapcar (lambda (tm) (voxmacs-grammar--said tm t))
                                              (voxmacs-grammar--get 'chain 'ends))))
                    (drop . ,(voxmacs-grammar--get 'drop))))))))

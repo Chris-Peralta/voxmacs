@@ -24,6 +24,12 @@
     (voxmacs-test-from-timer "chuck air chuck blue bomb")
     (should (equal (buffer-string) "charlie\n"))))
 
+(ert-deftest voxmacs-chain-goes-on-after-dictation-ended-by-over ()
+  (voxmacs-test-at "alpha bravo charlie\n" "charlie"
+    (should (equal (voxmacs-test--chain-results "snake hello world over chuck air")
+                   '(("snake hello world" executed) ("chuck air" executed))))
+    (should (equal (buffer-string) "bravo hello_world charlie\n"))))
+
 (ert-deftest voxmacs-chain-names-the-hats-as-they-were-when-heard ()
   (voxmacs-test-at "alpha bravo charlie\n" "charlie"
     (let ((move (lambda (_text _result)

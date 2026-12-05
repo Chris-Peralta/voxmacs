@@ -108,8 +108,10 @@
     (should (member "[<chain>] <mark>" (alist-get 'primitive (alist-get 'rules awake))))
     (should (alist-get 'position (alist-get 'slots awake)))
     (should (= 26 (length (alist-get 'letter (alist-get 'slots awake)))))
+    (should (member "thirty" (alist-get 'numbers awake)))
     (should (equal (alist-get 'templates asleep) '("wake up")))
     (should (null (alist-get 'slots asleep)))
+    (should (null (alist-get 'numbers asleep)))
     (should (null (alist-get 'rules asleep)))
     (should (null (alist-get 'chain asleep)))))
 

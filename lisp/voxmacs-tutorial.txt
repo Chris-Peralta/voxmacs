@@ -218,6 +218,13 @@ The formatters, shown for the words "user name":
   title     User Name        camel     userName
   constant  USER_NAME        pascal    UserName
 
+Dictation takes everything after the formatter, unless "over" ends it
+and a command that can't be one word follows.
+
+>> Say "say all done over take that".
+
+   Expect: "all done" is typed, then selected.
+
 "scratch that" removes a whole dictation, like any voice command.
 
 

@@ -55,6 +55,7 @@
   {"name": "ranges", "covers": "ordinal ranges (\"take first past third line air\") and slice before a connective (\"take air slice until bomb\")"},
   {"name": "edits8", "covers": "the parity audit's text words: phones <target>, padding, pad <symbol> and <formatter> paste"},
   {"name": "chains", "covers": "two and three commands in one utterance, sampled from the awake grammar, \"then\" between them one time in two and next to every one-word command; measured at snr40 and snr10"},
+  {"name": "enders", "covers": "dictation ended by \"over\" and followed by a command, a third after another command, and \"over\" inside dictation with no command after it"},
   {"name": "code13", "covers": "the parity audit's code words: phrases said alone, funk, funk wrap, dot, import and include, anno and anno wrap, raise, except, is type and cast to, sampled; run with -slots testdata/mode-words.json",
    "sample": {"entries": {"phrase": [], "codefunction": [], "codemethod": [], "library": [], "annotation": [], "exception": [], "{is type}": ["is type", "is type", "is type", "is type"], "{cast to}": ["cast to", "cast to", "cast to", "cast to"], "{include}": ["include", "include", "include", "include"], "funkwrap": ["funk wrap", "funk wrap", "funk wrap", "funk wrap"], "annowrap": ["anno wrap", "anno wrap", "anno wrap", "anno wrap"]},
               "per_entry": 1, "fill": "mode-words.json"}},

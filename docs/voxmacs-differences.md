@@ -77,7 +77,7 @@ any new commands have been chosen to limit mishearings and performance.
 | file extensions | about fifty, some for misheard words ("tot csv") | eighteen, letters spelled out ("dot c s s") |
 | keys | also command, option, keypad keys, f thirteen to f twenty, menu key, print screen | control, shift, meta, super, f one to f twelve |
 | repeat | a bare ordinal repeats ("third" runs it twice more) | ordinals are only Cursorless's scopes |
-| several commands in one utterance | any commands, one after the other; "over" ends dictated text so another command can follow | "then" before and after any that can be a single word (a key, letter, symbol, "twice", "again"...); dictated text ends the utterance |
+| several commands in one utterance | any commands, one after the other; "over" ends dictated text so another command can follow | "then" before and after any that can be a single word (a key, letter, symbol, "twice", "again"...); "over" ends dictated text only when a command that can't be one word follows, so a final "over" is typed, and never ends prose in dictation or mixed mode |
 | trot, proud, leap | take one word | take any words |
 | abbreviations | a long list | a short one; add yours in `voxmacs-abbreviations` |
 | macros | also macro copy and macro list; voice commands only | record, stop, play and save as; Emacs keyboard macros, so they mix keys and voice and C-x e plays them |

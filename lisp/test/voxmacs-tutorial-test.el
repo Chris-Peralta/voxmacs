@@ -147,7 +147,10 @@ With CONTEXT, use the WORD inside the first occurrence of that text."
     (should (equal (buffer-string) "        Dear team, thanks for the quick reply"))
     (voxmacs-run-command "take that")
     (voxmacs-run-command "sentence see you soon")
-    (should (equal (buffer-string) "        Dear team, See you soon"))))
+    (should (equal (buffer-string) "        Dear team, See you soon"))
+    (voxmacs-run-command "say all done over take that")
+    (should (equal (buffer-string) "        Dear team, See you soon all done"))
+    (should (equal (buffer-substring (region-beginning) (region-end)) "all done"))))
 
 (ert-deftest voxmacs-tutorial-dictation-mode-exercise ()
   (voxmacs-test-tutorial voxmacs-tutorial "Notes:" "Notes:"
