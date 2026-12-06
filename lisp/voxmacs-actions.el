@@ -645,8 +645,11 @@ not a command."
           (plist-get props :command))))))
 
 (cl-defun voxmacs--run-phony (&key ast grammar &allow-other-keys)
-  "Run the user's phony rule matched by AST, as phony evaluates it."
-  (phony-evaluate-ast ast grammar)
+  "Run the user's phony rule matched by AST, as phony evaluates it, as one
+voice command.  An error in it refuses the command."
+  (condition-case err
+      (voxmacs--record-changes (lambda () (phony-evaluate-ast ast grammar)))
+    (error (user-error "%s" (error-message-string err))))
   nil)
 
 (defvar voxmacs--phony-evaluation-function #'phony-generate-event

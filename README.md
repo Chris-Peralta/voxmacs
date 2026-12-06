@@ -86,8 +86,10 @@ practice text.
   engine.
 
   If you already use phony with Talon, turning on `voxmacs-mode` takes
-  phony away from Talon, and Talon stops hearing your phony commands.
-  To keep Talon, set this before `voxmacs-mode` turns on:
+  phony away from Talon: phony stops updating Talon's files, but Talon
+  keeps the commands it already has and still runs them while it is
+  open, so quit Talon too. To keep Talon instead, set this before
+  `voxmacs-mode` turns on:
 
   ```elisp
   (setopt voxmacs-phony-engine nil)
@@ -142,12 +144,29 @@ See [docs/voxmacs-differences.md](docs/voxmacs-differences.md).
 ## Installing
 
 Everything happens in Emacs (30+): no clone, build or shell commands.
-hatty, cursorfree, multiple-cursors and phony come from
+hatty, cursorfree and multiple-cursors come from
 [MELPA](https://melpa.org/#/getting-started), so add it to your archives
-first. voxmacs needs phony changes that MELPA doesn't have yet (see
-Dependencies).
+first.
 
-1. Install the package with your package manager:
+1. Install phony from [its fork](https://github.com/Chris-Peralta/phony.el),
+   before voxmacs: MELPA's phony lacks what voxmacs needs, and voxmacs
+   says so when it loads.
+
+   ```elisp
+   ;; straight.el
+   (straight-use-package '(phony :host github :repo "Chris-Peralta/phony.el"))
+
+   ;; elpaca
+   (elpaca (phony :host github :repo "Chris-Peralta/phony.el"))
+
+   ;; use-package with :vc (Emacs 30+)
+   (use-package phony :vc (:url "https://github.com/Chris-Peralta/phony.el"))
+
+   ;; package-vc
+   (package-vc-install "https://github.com/Chris-Peralta/phony.el")
+   ```
+
+2. Install voxmacs with the same package manager:
 
    ```elisp
    ;; straight.el, with or without use-package
@@ -166,7 +185,7 @@ Dependencies).
    (package-vc-install '(voxmacs :url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
    ```
 
-2. `M-x voxmacs-install-helper` downloads the helper with its libraries and
+3. `M-x voxmacs-install-helper` downloads the helper with its libraries and
    models for your platform (about 440 MB; Linux x86_64, macOS Apple
    Silicon or Intel), checks it against the release's `SHA256SUMS` and
    unpacks it into `~/.emacs.d/voxmacs-helper/`. It asks whether to add
@@ -175,7 +194,7 @@ Dependencies).
    voxmacs to get the latest helper; voxmacs stops a helper that speaks
    another protocol version.
 
-3. `M-x voxmacs-tutorial`.
+4. `M-x voxmacs-tutorial`.
 
 ### Linux
 

@@ -37,6 +37,28 @@ twice, which voxmacs cannot say, given to the voxmacs engine."
       (voxmacs-test-from-timer "greet sue ellen")
       (should (equal (buffer-string) "alpha hello Sue Ellenbravo\n")))))
 
+(ert-deftest voxmacs-user-phony-rule-is-scratched ()
+  (voxmacs-test-with-user-rules
+    (voxmacs-test-at "alpha bravo\n" "bravo"
+      (voxmacs-test-from-timer "greet bob")
+      (should (equal (buffer-string) "alpha hello Bobbravo\n"))
+      (voxmacs-test-from-timer "scratch that")
+      (should (equal (buffer-string) "alpha bravo\n")))))
+
+(ert-deftest voxmacs-user-phony-rule-error-stops-the-chain ()
+  (voxmacs-test-with-user-rules
+    (phony-defun voxmacs-test-fail "fail now" :interactive t (error "Boom"))
+    (phony-engine-export 'voxmacs (phony-current-grammar))
+    (unwind-protect
+        (voxmacs-test-at "alpha bravo\n" "bravo"
+          (let (messages)
+            (cl-letf (((symbol-function 'message)
+                       (lambda (fmt &rest args) (when fmt (push (apply #'format fmt args) messages)))))
+              (voxmacs-test-from-timer "fail now then chuck air"))
+            (should (seq-some (lambda (m) (string-match-p "\\`voxmacs: Boom" m)) messages)))
+          (should (equal (buffer-string) "alpha bravo\n")))
+      (phony-remove-rule 'voxmacs-test-fail))))
+
 (ert-deftest voxmacs-user-phony-rules-chain ()
   (voxmacs-test-with-user-rules
     (voxmacs-test-at "alpha bravo\n" "bravo"
@@ -86,6 +108,31 @@ twice, which voxmacs cannot say, given to the voxmacs engine."
         (should (seq-some (lambda (d) (string-search "voxmacs-test-call" (phony-diagnostic-message d)))
                           (phony-engine-diagnostics 'voxmacs (phony-current-grammar)))))
     (phony-remove-rule 'voxmacs-test-call)
+    (voxmacs-grammar-set-user-commands nil)))
+
+(ert-deftest voxmacs-user-phony-rule-with-too-many-alternatives-is-left-out ()
+  (unwind-protect
+      (progn
+        (eval `(phony-defun voxmacs-test-many ,(make-list 12 '(| "a" "b" "c" "d" "e" "f" "g" "h"))
+                 :interactive t t)
+              t)
+        (let ((start (float-time)))
+          (should (seq-some (lambda (d) (string-search "more than 64" (phony-diagnostic-message d)))
+                            (phony-engine-diagnostics 'voxmacs (phony-current-grammar))))
+          (should (< (- (float-time) start) 5))))
+    (phony-remove-rule 'voxmacs-test-many)))
+
+(ert-deftest voxmacs-user-rules-with-voxmacs-properties-are-the-users ()
+  (unwind-protect
+      (progn
+        (phony-defun voxmacs-test-odd "odd one" :interactive t
+          :properties (:literal "odd" :part awake :chain separator)
+          (insert "odd"))
+        (phony-engine-export 'voxmacs (phony-current-grammar))
+        (voxmacs-test-at "alpha bravo\n" "bravo"
+          (voxmacs-test-from-timer "chuck air then odd one")
+          (should (equal (buffer-string) "oddbravo\n"))))
+    (phony-remove-rule 'voxmacs-test-odd)
     (voxmacs-grammar-set-user-commands nil)))
 
 (ert-deftest voxmacs-mode-gives-phony-back-its-engine ()
