@@ -37,20 +37,29 @@ twice, which voxmacs cannot say, given to the voxmacs engine."
       (voxmacs-test-from-timer "greet sue ellen")
       (should (equal (buffer-string) "alpha hello Sue Ellenbravo\n")))))
 
-(ert-deftest voxmacs-user-phony-rule-ends-a-chain ()
+(ert-deftest voxmacs-user-phony-rules-chain ()
   (voxmacs-test-with-user-rules
     (voxmacs-test-at "alpha bravo\n" "bravo"
       (voxmacs-test-from-timer "chuck air then greet bob")
-      (should (equal (buffer-string) "hello Bobbravo\n"))
-      (voxmacs-test-from-timer "greet bob then chuck blue bomb")
-      (should (equal (buffer-string) "hello Bobbravo\n")))))
+      (should (equal (buffer-string) "hello Bobbravo\n")))
+    (voxmacs-test-at "alpha bravo\n" "bravo"
+      (voxmacs-test-from-timer "greet sue ellen then chuck air")
+      (should (equal (buffer-string) "hello Sue Ellenbravo\n")))))
+
+(ert-deftest voxmacs-user-phony-rules-chain-together ()
+  (voxmacs-test-with-user-rules
+    (should (equal (mapcar #'car (voxmacs-grammar-parse-chain "greet bob then greet sue ellen" 'awake))
+                   '("greet bob" "greet sue ellen")))
+    (voxmacs-test-at "alpha bravo\n" "bravo"
+      (voxmacs-test-from-timer "greet bob greet sue ellen")
+      (should (equal (buffer-string) "alpha hello Bobhello Sue Ellenbravo\n")))))
 
 (ert-deftest voxmacs-user-phony-rule-is-sent-to-the-helper ()
   (voxmacs-test-with-user-rules
     (let ((vocabulary (voxmacs-grammar-protocol-vocabulary 'awake)))
       (should (seq-contains-p (alist-get 'templates vocabulary) "greet <user-voxmacs-test-friend>"))
       (should (equal (alist-get 'user-voxmacs-test-friend (alist-get 'slots vocabulary)) ["bob" "sue ellen"]))
-      (should (seq-contains-p (alist-get 'ends (alist-get 'chain vocabulary)) "greet <user-voxmacs-test-friend>"))
+      (should-not (seq-contains-p (alist-get 'ends (alist-get 'chain vocabulary)) "greet <user-voxmacs-test-friend>"))
       (should-not (seq-some (lambda (tm) (string-prefix-p "twice" tm)) (alist-get 'templates vocabulary))))
     (should (seq-some (lambda (d) (string-search "voxmacs-test-twice" (phony-diagnostic-message d)))
                       (phony-engine-diagnostics 'voxmacs (phony-current-grammar))))

@@ -191,10 +191,8 @@ in.  Commands, or a chain of them, may end with the drop phrase
                                    (mapcan (lambda (c) (copy-sequence (cdr c))) voxmacs-grammar--user-commands)))))))
 
 (defun voxmacs-grammar-chain-ends ()
-  "The templates that end a chain: the vocabulary's, and the user's
-commands."
-  (append (voxmacs-grammar--get 'chain 'ends)
-          (mapcan (lambda (c) (copy-sequence (cdr c))) voxmacs-grammar--user-commands)))
+  "The templates that end a chain."
+  (voxmacs-grammar--get 'chain 'ends))
 
 ;;;; Word values
 
@@ -414,23 +412,24 @@ what they were made from."
              dictionary
              (mapcar (lambda (entry)
                        (let ((spoken (voxmacs-grammar-normalize (voxmacs-grammar--spoken entry))))
-                         (cons spoken (cons entry spoken))))
+                         (cons spoken entry)))
                      entries)))))
       (let ((wake (voxmacs-grammar-wake-phrase)))
-        (phony-set-dictionary-alist (voxmacs-phony-symbol "wake") (list (cons wake (cons wake wake)))))
+        (phony-set-dictionary-alist (voxmacs-phony-symbol "wake") (list (cons wake wake))))
       (dolist (name (phony-grammar-rule-names (phony-current-grammar '(voxmacs))))
         (when-let* ((literal (phony-rule-property name :literal)))
           (let ((spoken (voxmacs-grammar-normalize (voxmacs-grammar--spoken literal))))
-            (phony-set-dictionary-alist name (list (cons spoken (cons literal spoken)))))))
+            (phony-set-dictionary-alist name (list (cons spoken literal))))))
       (setq voxmacs-grammar--synced key))
     key))
 
 (defun voxmacs-grammar--roles (vocabulary grammar)
   "A table from the rules of VOCABULARY's commands in GRAMMAR to plists:
 :role, as `voxmacs-grammar--chain-roles' has it in a chained vocabulary
-or `separator' and `ender' for those words, with :words how many they
-are, :text when it ends with free words, :wake when it says the wake
-phrase and :user for the user's rules."
+or `separator' and `ender' for those words, :text when it ends with free
+words, :wake when it says the wake phrase and :user for the user's
+rules.  A user's rule with several templates takes the role that allows
+the least after any of them."
   (let ((parts (voxmacs-grammar--parts vocabulary))
         (roles (voxmacs-grammar--template-roles vocabulary))
         (wake (voxmacs-grammar-wake-phrase))
@@ -439,14 +438,17 @@ phrase and :user for the user's rules."
       (let ((props (phony-rule-properties name grammar)))
         (cond
          ((plist-get props :chain)
-          (puthash name (list :role (plist-get props :chain)
-                              :words (length (split-string (voxmacs-grammar--get 'chain (plist-get props :chain)))))
-                   table))
+          (puthash name (list :role (plist-get props :chain)) table))
          ((and (memq 'awake parts) (assq name voxmacs-grammar--user-commands))
-          (let ((templates (cdr (assq name voxmacs-grammar--user-commands))))
-            (puthash name (list :role (if (seq-some (lambda (tm) (eq (cdr (assoc tm roles)) 'short-end)) templates)
-                                          'short-end
-                                        (cdr (assoc (car templates) roles)))
+          (let* ((templates (cdr (assq name voxmacs-grammar--user-commands)))
+                 (of (mapcar (lambda (tm) (cdr (assoc tm roles))) templates))
+                 (short (seq-some (lambda (r) (memq r '(short short-end))) of))
+                 (end (seq-some (lambda (r) (memq r '(end short-end))) of)))
+            (puthash name (list :role (cond ((memq 'alone of) 'alone)
+                                            ((and short end) 'short-end)
+                                            (short 'short)
+                                            (end 'end)
+                                            ((seq-some #'identity of) 'link))
                                 :text (seq-some (lambda (tm) (string-suffix-p "<text>" tm)) templates)
                                 :user t)
                      table)))
@@ -546,35 +548,20 @@ earlier word, and longer free words."
                 (cl-mapcar #'cons a b))
       0))
 
-(defun voxmacs-grammar--free (command)
-  "How many free words COMMAND, as (BINDINGS . WORDS), takes."
-  (if-let* ((text (cdr (assoc "text" (car command)))))
-      (length (split-string text))
-    0))
-
-(defun voxmacs-grammar--evaluate (parse rules words grammar roles)
-  "The commands of PARSE, whose commands are matches of RULES, for WORDS,
-each (BINDINGS . WORDS), or nil when it has more than one of the user's
-or a rule ROLES lacks.  A user's rule is not evaluated, since that runs
-it: it binds \"phony\" to \(RULE AST GRAMMAR) and has the words the
-others leave."
-  (unless (or (> (seq-count (lambda (rule) (plist-get (gethash rule roles) :user)) rules) 1)
-              (seq-some (lambda (rule) (not (gethash rule roles))) rules))
-    (let* ((items (cl-loop for ast in parse for rule in rules
-                           for info = (gethash rule roles)
-                           collect (cond ((plist-get info :words))
-                                         ((plist-get info :user)
-                                          (cons (list (cons "phony" (list rule ast grammar))) 'rest))
-                                         (t (phony-evaluate-ast ast grammar)))))
-           (size (lambda (item)
-                   (cond ((numberp item) item) ((eq (cdr item) 'rest) 0) (t (length (cdr item))))))
-           (rest (- (length words) (apply #'+ (mapcar size items))))
-           commands)
-      (dolist (item items (nreverse commands))
-        (let ((n (if (eq (cdr-safe item) 'rest) rest (funcall size item))))
-          (unless (numberp item)
-            (push (if (eq (cdr item) 'rest) (cons (car item) (take n words)) item) commands))
-          (setq words (nthcdr n words)))))))
+(defun voxmacs-grammar--evaluate (parse grammar roles)
+  "The commands of PARSE, from `phony-parse-detailed', each (BINDINGS
+. WORDS), leaving out the separator and ender, or nil when it has a rule
+ROLES lacks.  A user's rule is not evaluated, since that runs it: it
+binds \"phony\" to \(RULE AST GRAMMAR)."
+  (catch 'none
+    (cl-loop for (ast words) in parse
+             for rule = (phony-ast-rule ast grammar)
+             for info = (or (gethash rule roles) (throw 'none nil))
+             unless (memq (plist-get info :role) '(separator ender))
+             collect (cons (if (plist-get info :user)
+                               (list (cons "phony" (list rule ast grammar)))
+                             (phony-evaluate-ast ast grammar))
+                           words))))
 
 (defun voxmacs-grammar--best (text grammar setup dropped)
   "The best parse of TEXT in GRAMMAR, as SETUP has it, as a list of
@@ -584,24 +571,21 @@ then may not end with free words or the wake phrase."
         (phony-parse-follows-function (plist-get setup :follows))
         (phony-parse-normalize-function #'downcase)
         (roles (plist-get setup :roles))
-        (words (split-string text))
         best best-rank best-parse)
-    (pcase-dolist (`(,parse . ,cost) (phony-parse-with-costs text grammar))
-      (when-let* ((rules (mapcar (lambda (ast) (phony-ast-rule ast grammar)) parse))
-                  (commands (voxmacs-grammar--evaluate parse rules words grammar roles))
-                  (rank (cons cost (length commands))))
+    (pcase-dolist (`(,parse . ,cost) (phony-parse-detailed text grammar))
+      (when-let* ((commands (voxmacs-grammar--evaluate parse grammar roles))
+                  (rank (cons cost (length commands)))
+                  (asts (mapcar #'car parse)))
         (when (and (or (null best-rank) (< (car rank) (car best-rank))
                        (and (= (car rank) (car best-rank))
                             (or (< (cdr rank) (cdr best-rank))
                                 (and (= (cdr rank) (cdr best-rank))
-                                     (< (voxmacs-grammar--parse-order parse best-parse grammar) 0)))))
+                                     (< (voxmacs-grammar--parse-order asts best-parse grammar) 0)))))
                    (or (not dropped)
-                       ;; The user's command takes the free words the others do not.
-                       (and (zerop (if (plist-get (gethash (car (last rules)) roles) :user)
-                                       (- cost (apply #'+ (mapcar #'voxmacs-grammar--free (butlast commands))))
-                                     (voxmacs-grammar--free (car (last commands)))))
-                            (not (plist-get (gethash (car (last rules)) roles) :wake)))))
-          (setq best commands best-rank rank best-parse parse))))
+                       (pcase-let ((`(,ast ,_ ,last-cost) (car (last parse))))
+                         (and (zerop last-cost)
+                              (not (plist-get (gethash (phony-ast-rule ast grammar) roles) :wake))))))
+          (setq best commands best-rank rank best-parse asts))))
     best))
 
 (defun voxmacs-grammar--commands (text vocabulary)

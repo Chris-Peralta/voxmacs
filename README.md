@@ -6,7 +6,7 @@ Emacs native voice editing and dictation based on [Cursorless](https://www.curso
 Hats come from [hatty.el](https://github.com/ErikPrantare/hatty.el);
 actions from [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el);
 several cursors from [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el);
-the grammar is [phony.el](https://github.com/ErikPrantare/phony.el) rules.
+the grammar is [phony.el](https://github.com/Chris-Peralta/phony.el) rules.
 `M-x voxmacs-tutorial` to get started.
 
 Status: prototype. Runs on Linux and macOS (macOS not yet tried on a real Mac).
@@ -76,8 +76,9 @@ practice text.
     (insert my-greeting))
   ```
 
-  "salute morning" then types "Good morning", alone or at the end of a
-  chain ("chuck air then salute morning"). Words, dictionaries, `(| ...)`
+  "salute morning" then types "Good morning", alone or in a chain like
+  any other command ("chuck air then salute morning then salute
+  evening"). Words, dictionaries, `(| ...)`
   and `(? ...)` work, and free words (`phony--builtin-phrase`) at the
   end. A rule built on other rules is left out with a warning. voxmacs
   hasn't measured your words, so the recognizer may confuse them with
@@ -224,11 +225,11 @@ clip on its own.
 - [hatty.el](https://github.com/ErikPrantare/hatty.el): allocates and draws the hats.
 - [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el) (cursorfree-core only): the editing actions, such as take, chuck, bring, move and swap.
 - [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el): a cursor per target for lists and "every", as in "take air and bomb".
-- [phony.el](https://github.com/ErikPrantare/phony.el): the grammar, its
-  parser and user commands. voxmacs needs changes not yet in a phony
-  release: recognition engines, faster parsing and ranked parses.
-  `tools/deps.sh` applies them (`tools/phony.patch`) to the pinned
-  commit.
+- [phony.el](https://github.com/Chris-Peralta/phony.el), a fork of
+  [phony.el](https://github.com/ErikPrantare/phony.el): the grammar, its
+  parser and user commands. voxmacs needs the fork's changes, which are
+  in no phony release: recognition engines, faster parsing and ranked
+  parses. `tools/deps.sh` fetches it at a pinned commit.
 - [Sherpa-ONNX Go bindings](https://github.com/k2-fsa/sherpa-onnx-go) (Apache-2.0):
   the recognizer, keyword spotter, VAD and the TTS used to make test audio.
 - [malgo](https://github.com/gen2brain/malgo): microphone capture through

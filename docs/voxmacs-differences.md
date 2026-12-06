@@ -90,7 +90,7 @@ any new commands have been chosen to limit mishearings and performance.
 | code cell | a notebook cell | the code from one "# %%" line to the next |
 | hat shapes and colors | turned on and off in Cursorless's settings | `voxmacs-hat-colors` turns default colors off, `voxmacs-hat-shapes` and `voxmacs-hat-extra-colors` turn shapes, navy, apricot and user colors three and four on |
 | no hats | hats are always drawn | `voxmacs-hats` off draws none, and the hat words stop being commands |
-| your own commands | (Talon) `.talon` files, said anywhere in a chain | `phony-defun` rules of words, dictionaries, alternatives, optional words and final free words; said alone or ending a chain, one per utterance |
+| your own commands | (Talon) `.talon` files, said anywhere in a chain | `phony-defun` rules of words, dictionaries, alternatives, optional words and final free words; said alone or anywhere in a chain |
 
 ## Actions and commands
 

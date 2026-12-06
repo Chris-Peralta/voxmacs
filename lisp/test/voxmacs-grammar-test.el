@@ -140,6 +140,15 @@
       (should (seq-contains-p (alist-get 'templates awake) "{undo that}"))
       (should (seq-contains-p (alist-get 'ends (alist-get 'chain awake)) "{nap time}")))))
 
+(ert-deftest voxmacs-grammar-chain-words-are-as-said ()
+  (let ((voxmacs-spoken-forms '(("air" . "alpha") ("chuck" . "remove") ("scratch that" . "undo that"))))
+    (should (equal (mapcar #'car (voxmacs-grammar-parse-chain "remove alpha then undo that" 'awake))
+                   '("remove alpha" "undo that")))))
+
+(ert-deftest voxmacs-grammar-drop-phrase-drops-the-chain ()
+  (dolist (text '("say hello cancel cancel" "chuck air cancel cancel" "say hello over chuck air cancel cancel"))
+    (should (equal (voxmacs-grammar-parse-chain text 'awake) (list (list text :command "cancel cancel"))))))
+
 (ert-deftest voxmacs-sayings-list-only-templates-that-name-the-command ()
   (should (member "<formatter> paste" (voxmacs-grammar-sayings "dictate")))
   (let ((voxmacs-spoken-forms '(("paste" . "yank"))))

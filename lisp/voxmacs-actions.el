@@ -656,7 +656,7 @@ not a command."
   "Run AST, from phony's own parse: a voxmacs command as if heard, any
 other as `voxmacs--phony-evaluation-function' does."
   (if (phony-rule-property (phony-ast-rule ast) :part)
-      (voxmacs--run (string-join (cdr (phony-evaluate-ast ast)) " "))
+      (voxmacs--run (string-join (seq-filter #'stringp (flatten-tree ast)) " "))
     (funcall voxmacs--phony-evaluation-function ast)))
 
 (defun voxmacs--run-next-of (chain)
