@@ -5,7 +5,8 @@ Emacs native voice editing and dictation based on [Cursorless](https://www.curso
 
 Hats come from [hatty.el](https://github.com/ErikPrantare/hatty.el);
 actions from [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el);
-several cursors from [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el).
+several cursors from [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el);
+the grammar is [phony.el](https://github.com/ErikPrantare/phony.el) rules.
 `M-x voxmacs-tutorial` to get started.
 
 Status: prototype. Runs on Linux and macOS (macOS not yet tried on a real Mac).
@@ -28,8 +29,10 @@ Emacs native.
    `query-replace` does, a key sequence is half typed or a transient
    menu is open, the phrase runs right away instead.
 
-The grammar lives in `grammar/vocabulary.json`, read by both the Elisp
-parser and the Go helper. `grammar/conformance.json` keeps them in step.
+The grammar is phony.el rules in `lisp/voxmacs-vocabulary.el`. Emacs
+parses with them; `tools/phony-export.sh` writes them to
+`grammar/vocabulary.json` for the Go helper. `grammar/conformance.json`
+keeps the two in step.
 
 ## Commands
 
@@ -64,6 +67,32 @@ practice text.
   a scope that a regexp matches with `voxmacs-custom-scopes`.
   [docs/example-config.el](docs/example-config.el) shows them and the
   hat settings.
+- Add your own commands with `phony-defun`:
+
+  ```elisp
+  (phony-define-dictionary my-greeting
+    '(("morning" . "Good morning") ("evening" . "Good evening")))
+  (phony-defun my-salute ("salute" my-greeting) :interactive t
+    (insert my-greeting))
+  ```
+
+  "salute morning" then types "Good morning", alone or at the end of a
+  chain ("chuck air then salute morning"). Words, dictionaries, `(| ...)`
+  and `(? ...)` work, and free words (`phony--builtin-phrase`) at the
+  end. A rule built on other rules is left out with a warning. voxmacs
+  hasn't measured your words, so the recognizer may confuse them with
+  its own. While `voxmacs-mode` is on, voxmacs is phony's recognition
+  engine.
+
+  If you already use phony with Talon, turning on `voxmacs-mode` takes
+  phony away from Talon, and Talon stops hearing your phony commands.
+  To keep Talon, set this before `voxmacs-mode` turns on:
+
+  ```elisp
+  (setopt voxmacs-phony-engine nil)
+  ```
+
+  Talon then keeps your phony commands, and voxmacs hears only its own.
 - In Python, Emacs Lisp, JavaScript, TypeScript, Go, Rust, C, C++,
   Java, Ruby, Lua, C#, CSS, HTML, Markdown, Kotlin, PHP, Scala, Elixir,
   R and SQL, and in their Org and Markdown code blocks,
@@ -112,9 +141,10 @@ See [docs/voxmacs-differences.md](docs/voxmacs-differences.md).
 ## Installing
 
 Everything happens in Emacs (30+): no clone, build or shell commands.
-hatty, cursorfree and multiple-cursors come from
+hatty, cursorfree, multiple-cursors and phony come from
 [MELPA](https://melpa.org/#/getting-started), so add it to your archives
-first.
+first. voxmacs needs phony changes that MELPA doesn't have yet (see
+Dependencies).
 
 1. Install the package with your package manager:
 
@@ -194,6 +224,11 @@ clip on its own.
 - [hatty.el](https://github.com/ErikPrantare/hatty.el): allocates and draws the hats.
 - [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el) (cursorfree-core only): the editing actions, such as take, chuck, bring, move and swap.
 - [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el): a cursor per target for lists and "every", as in "take air and bomb".
+- [phony.el](https://github.com/ErikPrantare/phony.el): the grammar, its
+  parser and user commands. voxmacs needs changes not yet in a phony
+  release: recognition engines, faster parsing and ranked parses.
+  `tools/deps.sh` applies them (`tools/phony.patch`) to the pinned
+  commit.
 - [Sherpa-ONNX Go bindings](https://github.com/k2-fsa/sherpa-onnx-go) (Apache-2.0):
   the recognizer, keyword spotter, VAD and the TTS used to make test audio.
 - [malgo](https://github.com/gen2brain/malgo): microphone capture through
@@ -219,6 +254,7 @@ synthesize command audio.
 
 ## License
 
-AGPL-3.0-or-later (`LICENSE`), as hatty.el and cursorfree.el require.
+AGPL-3.0-or-later (`LICENSE`), as hatty.el, cursorfree.el and phony.el
+require.
 Release archives also carry the licenses of the bundled libraries and
 models (`THIRD_PARTY_NOTICES.md`).

@@ -1,0 +1,19 @@
+{
+  "description": "A command the user defines with phony-defun, said alone and at the end of a chain.",
+  "voice": "kokoro:3",
+  "point": "end",
+  "hats": [["blue", "q", [1, 4]], ["default", "f", [1, 16]], ["green", "l", [2, 15]],
+           ["red", "j", [2, 0]], ["pink", "o", [2, 6]], ["yellow", "d", [2, 20]]],
+  "setup": "(phony-define-dictionary e2e-greeting '((\"morning\" . \"good morning \") (\"evening\" . \"good evening \"))) (phony-defun e2e-salute (\"salute\" e2e-greeting) :interactive t (insert e2e-greeting))",
+  "steps": [
+    {"pause": 1.0},
+    {"say": "salute morning"},
+    {"pause": 1.5},
+    {"say": "chuck blue queen then salute evening"},
+    {"pause": 2.0}
+  ],
+  "expect": {
+    "text": "the brown fox\njumps over the lazy dog\ngood morning good evening ",
+    "states": ["awake"]
+  }
+}

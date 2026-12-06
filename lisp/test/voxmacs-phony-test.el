@@ -1,0 +1,97 @@
+;;; voxmacs-phony-test.el --- Tests of the phony grammar -*- lexical-binding: t -*-
+
+(require 'ert)
+(require 'voxmacs-test-helpers)
+(require 'voxmacs-vocabulary)
+
+(ert-deftest voxmacs-vocabulary-file-is-current ()
+  "grammar/vocabulary.json is what tools/phony-export.sh writes now."
+  (let ((file (make-temp-file "voxmacs-vocabulary" nil ".json")))
+    (unwind-protect
+        (let ((inhibit-message t))
+          (phony-export-to 'voxmacs file)
+          (should (equal (with-temp-buffer (insert-file-contents file) (buffer-string))
+                         (with-temp-buffer (insert-file-contents voxmacs-vocabulary-file) (buffer-string)))))
+      (delete-file file))))
+
+(defmacro voxmacs-test-with-user-rules (&rest body)
+  "Run BODY with the user's phony rules greet, which takes a friend, and
+twice, which voxmacs cannot say, given to the voxmacs engine."
+  (declare (indent 0))
+  `(unwind-protect
+       (progn
+         (phony-define-dictionary voxmacs-test-friend '(("Bob" . "Bob") ("sue ellen" . "Sue Ellen")))
+         (phony-defun voxmacs-test-greet ("greet" voxmacs-test-friend) :interactive t
+           (insert "hello " voxmacs-test-friend))
+         (phony-defun voxmacs-test-twice ("twice" voxmacs-test-greet) :interactive t
+           (ignore voxmacs-test-greet))
+         (phony-engine-export 'voxmacs (phony-current-grammar))
+         ,@body)
+     (dolist (rule '(voxmacs-test-twice voxmacs-test-greet voxmacs-test-friend))
+       (phony-remove-rule rule))
+     (voxmacs-grammar-set-user-commands nil)))
+
+(ert-deftest voxmacs-user-phony-rule-runs ()
+  (voxmacs-test-with-user-rules
+    (voxmacs-test-at "alpha bravo\n" "bravo"
+      (voxmacs-test-from-timer "greet sue ellen")
+      (should (equal (buffer-string) "alpha hello Sue Ellenbravo\n")))))
+
+(ert-deftest voxmacs-user-phony-rule-ends-a-chain ()
+  (voxmacs-test-with-user-rules
+    (voxmacs-test-at "alpha bravo\n" "bravo"
+      (voxmacs-test-from-timer "chuck air then greet bob")
+      (should (equal (buffer-string) "hello Bobbravo\n"))
+      (voxmacs-test-from-timer "greet bob then chuck blue bomb")
+      (should (equal (buffer-string) "hello Bobbravo\n")))))
+
+(ert-deftest voxmacs-user-phony-rule-is-sent-to-the-helper ()
+  (voxmacs-test-with-user-rules
+    (let ((vocabulary (voxmacs-grammar-protocol-vocabulary 'awake)))
+      (should (seq-contains-p (alist-get 'templates vocabulary) "greet <user-voxmacs-test-friend>"))
+      (should (equal (alist-get 'user-voxmacs-test-friend (alist-get 'slots vocabulary)) ["bob" "sue ellen"]))
+      (should (seq-contains-p (alist-get 'ends (alist-get 'chain vocabulary)) "greet <user-voxmacs-test-friend>"))
+      (should-not (seq-some (lambda (tm) (string-prefix-p "twice" tm)) (alist-get 'templates vocabulary))))
+    (should (seq-some (lambda (d) (string-search "voxmacs-test-twice" (phony-diagnostic-message d)))
+                      (phony-engine-diagnostics 'voxmacs (phony-current-grammar))))
+    (phony-dictionary-put "al" 'voxmacs-test-friend "Al")
+    (phony-engine-update-dictionaries 'voxmacs (phony-current-grammar) nil)
+    (should (member "al" (cdr (assoc "user-voxmacs-test-friend" (voxmacs-grammar-slots)))))))
+
+(ert-deftest voxmacs-user-phony-rule-only-runs-awake ()
+  (voxmacs-test-with-user-rules
+    (with-temp-buffer
+      (should-not (voxmacs-grammar-parse "greet sue ellen" 'asleep))
+      (should (equal (voxmacs-grammar-parse "greet sue ellen" 'dictation)
+                     '(:command "prose" :text "greet sue ellen")))
+      (should (equal (buffer-string) "")))))
+
+(ert-deftest voxmacs-user-phony-rule-with-one-free-word-is-left-out ()
+  (unwind-protect
+      (progn
+        (phony-defun voxmacs-test-call ("call" phony--builtin-word) :interactive t
+          (ignore phony--builtin-word))
+        (phony-engine-export 'voxmacs (phony-current-grammar))
+        (should-not (seq-some (lambda (tm) (string-prefix-p "call" tm))
+                              (alist-get 'templates (voxmacs-grammar-protocol-vocabulary 'awake))))
+        (should (seq-some (lambda (d) (string-search "voxmacs-test-call" (phony-diagnostic-message d)))
+                          (phony-engine-diagnostics 'voxmacs (phony-current-grammar)))))
+    (phony-remove-rule 'voxmacs-test-call)
+    (voxmacs-grammar-set-user-commands nil)))
+
+(ert-deftest voxmacs-mode-gives-phony-back-its-engine ()
+  (let ((engine phony-recognition-engine)
+        (evaluate phony-ast-evaluation-function)
+        (mode phony-mode))
+    (cl-letf (((symbol-function 'voxmacs--stop) #'ignore))
+      (unwind-protect
+          (progn
+            (voxmacs-mode 1)
+            (voxmacs-mode 1)
+            (should (eq phony-recognition-engine 'voxmacs)))
+        (voxmacs-mode -1)))
+    (should (eq phony-recognition-engine engine))
+    (should (eq phony-ast-evaluation-function evaluate))
+    (should (eq phony-mode mode))))
+
+(provide 'voxmacs-phony-test)

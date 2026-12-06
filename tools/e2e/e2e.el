@@ -31,6 +31,8 @@ an idle interactive Emacs would."
        (states (list "awake"))
        (finished nil)
        (buf (get-buffer-create "session")))
+  (when-let* ((setup (alist-get 'setup session)))
+    (eval (car (read-from-string (concat "(progn " setup ")"))) t))
   (switch-to-buffer buf)
   (text-mode)
   (buffer-disable-undo)

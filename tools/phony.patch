@@ -1,0 +1,1627 @@
+diff --git a/CHANGELOG.org b/CHANGELOG.org
+index 3de377f..6ad0178 100644
+--- a/CHANGELOG.org
++++ b/CHANGELOG.org
+@@ -1,3 +1,28 @@
++* Unreleased
++- Recognition engines register with ~phony-register-engine~ and
++  implement the ~phony-engine-~ generic functions, reading the grammar
++  through ~phony-engine.el~.  Talon is one; nothing changes for its
++  users.
++- ~phony-export-to~ exports for an engine without ~phony-mode~, so it
++  works under ~emacs -batch~.
++- Engines hear about active rules and dictionaries only when they
++  change.
++- Engine diagnostics can be warnings, which do not stop the export.
++- Rules take ~:properties~, read with ~phony-rule-property~.
++- Rules are returned in definition order.
++- Parsing is faster: alternatives skip parsers that cannot take the
++  next word, and parses are cached until the grammar, modes or
++  dictionaries change.
++- ~phony-parse~ returns every parse; ties in cost go to the rules
++  defined first.  ~phony-parse-with-costs~ gives their costs too.
++- ~phony-ast-rule~ names the rule of an AST.
++- ~phony-current-grammar~ returns a grammar to parse against without
++  ~phony-mode~; ~phony-evaluate-ast~ evaluates a parse against it.
++- ~phony-parse-follows-function~ says which command may follow which
++  in one utterance.
++- ~phony-parse-normalize-function~ normalizes words before parsing
++  compares them, for example to ignore case.
++
+ * 4.1.0 [2026-12-01 Tue]
+ - Added ~ordinal~ to phony-stdlib for ordinal numbers like "first",
+   "fifth", "two hundred and fifth", and "thousand quadrillionth".
+diff --git a/README.org b/README.org
+index 84def15..e3b5664 100644
+--- a/README.org
++++ b/README.org
+@@ -37,6 +37,7 @@ With such a function defined, uttering "hello emacs" will display
+   - [[#modules][Modules]]
+   - [[#interface-rules][Interface rules]]
+ - [[#evaluating-utterances][Evaluating utterances]]
++- [[#recognition-engines][Recognition engines]]
+ - [[#experimental-features][Experimental features]]
+   - [[#customizing-literal-and-token-normalization][Customizing literal and token normalization]]
+ - [[#pre-defined-rulesets][Pre-defined rulesets]]
+@@ -265,6 +266,29 @@ If the utterance comes from live speech recognition, use
+ ~phony-evaluate-as-event~ instead.  That will ensure that undo history
+ and keyboard macros work the same way they do as for other input.
+ 
++Rules take ~:properties~, a plist that a custom
++~phony-ast-evaluation-function~ or an engine reads with
++~phony-rule-property~.
++
++Use ~phony-parse~ to get every parse of an utterance, lowest cost
++first, and ~phony-ast-rule~ with ~phony-rule-property~ to read the
++rule behind a parse in a custom ~phony-ast-evaluation-function~.
++~phony-current-grammar~ gives a grammar to parse against without
++~phony-mode~, and ~phony-evaluate-ast~ evaluates a parse against it.
++~phony-parse-follows-function~ limits which commands may follow which
++in one utterance, and ~phony-parse-normalize-function~ normalizes words
++before they are compared.
++
++* Recognition engines
++:PROPERTIES:
++:CUSTOM_ID: recognition-engines
++:END:
++An engine is a symbol registered with ~phony-register-engine~ that
++specializes the ~phony-engine-~ generic functions on itself, reading
++the grammar with the functions in ~phony-engine.el~.  ~phony-export-to~
++writes the grammar for an engine without enabling ~phony-mode~, for
++example from ~emacs -batch~.
++
+ * Experimental features
+ :PROPERTIES:
+ :CUSTOM_ID: experimental-features
+diff --git a/phony-core.el b/phony-core.el
+index f3254ae..63e1dc4 100644
+--- a/phony-core.el
++++ b/phony-core.el
+@@ -129,6 +129,7 @@ PROVIDER-MODULE.
+ See `phony-define-interface' for information on interfaces and
+ providers."
+   `(progn
++     (cl-incf phony--definitions-tick)
+      (puthash ',interface-module ',provider-module
+               (phony--grammar-module-provision phony--default-grammar))))
+ 
+@@ -159,6 +160,7 @@ than one hardlink."
+ UTTERANCE is a string specifying how this module is referred to as an
+ utterance.  FILE, if specified, declares that this module should be the
+ default for all rules defined in FILE."
++  (cl-incf phony--definitions-tick)
+   (let ((enabled (memq name (multisession-value phony--enabled-modules))))
+     (puthash name
+              (phony--make-module
+@@ -254,6 +256,7 @@ non-interactive and don't contribute to open rules."
+   (cl-assert (phony--get-module name phony--default-grammar) nil
+              "No module named %s" name)
+   (setf (phony--module-enabled-p (phony--get-module name phony--default-grammar)) t)
++  (cl-incf phony--definitions-tick)
+   (when persist
+     (cl-pushnew name (multisession-value phony--enabled-modules)))
+   (phony-request-export)
+@@ -279,6 +282,7 @@ contribute to open rules."
+   (setf (phony--module-enabled-p
+          (phony--get-module name phony--default-grammar))
+         nil)
++  (cl-incf phony--definitions-tick)
+   (when persist
+     (setf (multisession-value phony--enabled-modules)
+           (delq name (multisession-value phony--enabled-modules))))
+@@ -602,7 +606,10 @@ This returns the immediate resolution, not the transitive one."
+     :documentation "The diagnostic message.")
+   ( type nil
+     :type symbol
+-    :documentation "The diagnostic type."))
++    :documentation "The diagnostic type.")
++  ( severity 'error
++    :type symbol
++    :documentation "`error', which stops the export, or `warning'."))
+ 
+ (phony-ag--define-synthesized phony--grammar-diagnostics (grammar)
+   "Return diagnostics for GRAMMAR."
+@@ -654,8 +661,15 @@ This function must be invoked every time a rule is declared."
+                          "Remove rule: "
+                          (hash-table-keys
+                           (phony--grammar-rules phony--default-grammar))))))
+-  (let ((grammar phony--default-grammar))
+-    (remhash rule-name (phony--grammar-rules grammar))
++  (cl-incf phony--definitions-tick)
++  (let ((grammar phony--default-grammar)
++        (rules (make-hash-table)))
++    ;; Not `remhash': the next rule would take the freed slot, out of
++    ;; definition order.
++    (maphash (lambda (name rule)
++               (unless (eq name rule-name) (puthash name rule rules)))
++             (phony--grammar-rules grammar))
++    (setf (phony--grammar-rules grammar) rules)
+     (seq-doseq (open-rule (seq-filter
+                            #'phony--open-rule-p
+                            (phony--get-rules grammar)))
+@@ -702,12 +716,19 @@ interface sugar to the form used internally."
+     (unless (symbolp provides)
+       (error ":provides keyword argument must be a symbol")))
+ 
++  (when-let* ((properties (map-elt parameters :properties)))
++    (when (eq (car-safe properties) 'quote)
++      (error ":properties keyword argument must be unquoted"))
++    (unless (and (proper-list-p properties) (cl-evenp (length properties)))
++      (error ":properties keyword argument must be a plist")))
++
+   (when-let* ((module (map-elt parameters :module)))
+     (when (and (listp module) (eq (car module) 'quote))
+       (error ":module keyword argument must be unquoted"))
+     (unless (symbolp module)
+       (error ":module keyword argument must be a symbol")))
+ 
++  (cl-incf phony--definitions-tick)
+   (phony--add-rule (apply constructor parameters)
+                    phony--default-grammar))
+ 
+@@ -786,6 +807,13 @@ the utterances."
+          #'vector
+          (mapcar #'car (phony--dictionary-mapping dictionary)))))
+ 
++(defun phony--reachable-dictionaries (grammar)
++  "Return the dictionaries of GRAMMAR that can be part of a match."
++  (thread-last
++    (phony--get-rules grammar)
++    (seq-filter #'phony--dictionary-p)
++    (seq-filter #'phony--rule-reachable-p)))
++
+ ;; TODO: Handle IO errors
+ (defun phony--write-dictionaries-to-file (grammar)
+   "Write dictionaries in GRAMMAR to dictionaries.json.
+@@ -796,13 +824,30 @@ dictionaries."
+   (with-temp-file (phony--output-directory "dictionaries.json")
+     (json-insert
+      (mapcar #'phony--prepare-dictionary-for-serialization
+-             (thread-last
+-               (phony--get-rules grammar)
+-               (seq-filter #'phony--dictionary-p)
+-               (seq-filter #'phony--rule-reachable-p))))))
+-
+-(defvar phony--dictionary-export-function #'phony--write-dictionaries-to-file
+-  "Function called to export dictionaries.")
++             (phony--reachable-dictionaries grammar)))))
++
++(defvar phony--dictionary-export-function #'phony--engine-export-dictionaries
++  "Function called with a grammar to export its dictionaries.")
++
++(defvar phony--sent-dictionary-generations (make-hash-table :test 'eq)
++  "Hash table from dictionary storage to the generation last sent.")
++
++(defun phony--engine-export-dictionaries (grammar)
++  "Send the engine GRAMMAR's reachable dictionaries changed since last sent."
++  (let ((changed
++         (seq-filter
++          (lambda (dictionary)
++            (not (eql (gethash (phony--dictionary-storage dictionary)
++                               phony--sent-dictionary-generations)
++                      (phony--dictionary-generation dictionary))))
++          (phony--reachable-dictionaries grammar))))
++    ;; After an export, send even an empty list.
++    (when (or changed (hash-table-empty-p phony--sent-dictionary-generations))
++      (phony--call-engine #'phony-engine-update-dictionaries grammar changed))
++    (dolist (dictionary changed)
++      (puthash (phony--dictionary-storage dictionary)
++               (phony--dictionary-generation dictionary)
++               phony--sent-dictionary-generations))))
+ 
+ (defun phony--export-dictionaries (grammar)
+   "Export dictionaries in GRAMMAR.
+@@ -1089,13 +1134,155 @@ The error signalled is `phony--dependency-cycle'."
+ 
+ This is a symbol.  Allowed values are
+ 
+-- The symbol `talon' for Talon, or
++- The symbol `talon' for Talon,
++- another engine registered with `phony-register-engine', or
+ - nil for no engine."
+-  :type '(radio (const :tag "None" nil)
+-                (const :tag "Talon" talon))
++  :type '(choice (const :tag "None" nil)
++                 (const :tag "Talon" talon)
++                 (symbol :tag "Other registered engine"))
+   :risky t
+   :group 'phony)
+ 
++;;;; Engines
++
++(defvar phony-engine-features '((talon . phony-talon))
++  "Alist mapping engine symbols to the features defining their methods.")
++
++(defun phony-register-engine (engine &optional feature)
++  "Register ENGINE, a symbol, as a value of `phony-recognition-engine'.
++
++An engine implements some of the generic functions
++`phony-engine-export', `phony-engine-write',
++`phony-engine-update-dictionaries', `phony-engine-sync-active-rules'
++and `phony-engine-diagnostics', specialized with (eql ENGINE).
++FEATURE, if non-nil, is required before any of them is called."
++  (setf (alist-get engine phony-engine-features) feature))
++
++(cl-defgeneric phony-engine-export (engine grammar)
++  "Export the finalized GRAMMAR to ENGINE.
++This is called whenever the rules change while `phony-mode' is enabled,
++after `phony-engine-diagnostics' found no errors."
++  (ignore engine grammar))
++
++(cl-defgeneric phony-engine-write (engine grammar path)
++  "Write the finalized GRAMMAR for ENGINE to PATH.
++Used by `phony-export-to'.  This must not prompt, start timers or
++change anything outside PATH.")
++
++(cl-defgeneric phony-engine-update-dictionaries (engine grammar dictionaries)
++  "Send DICTIONARIES of the finalized GRAMMAR to ENGINE.
++DICTIONARIES are the reachable dictionaries whose entries changed since
++they were last sent: all of them after an export.  Use
++`phony-dictionary-entries' on their names for the entries."
++  (ignore engine grammar dictionaries))
++
++(defun phony--obsolete-export-p ()
++  "Return non-nil if the obsolete `phony-export-function' is set."
++  (not (eq phony-export-function #'ignore)))
++
++(cl-defmethod phony-engine-update-dictionaries ((_engine (eql nil)) grammar _dictionaries)
++  "Write GRAMMAR's dictionaries to file for the obsolete `phony-export-function'."
++  (when (phony--obsolete-export-p)
++    (phony--write-dictionaries-to-file grammar)))
++
++(cl-defgeneric phony-engine-sync-active-rules (engine grammar rules)
++  "Tell ENGINE that RULES are the active rules of the finalized GRAMMAR.
++RULES are the reachable rules that are active now and are not always
++active.  This is called after an export and whenever that set changes."
++  (ignore engine grammar rules))
++
++(cl-defmethod phony-engine-sync-active-rules ((_engine (eql nil)) _grammar rules)
++  "Write RULES to file for the obsolete `phony-export-function'."
++  (when (phony--obsolete-export-p)
++    (phony--write-active-rules-to-file rules)))
++
++(defun phony--write-active-rules-to-file (rules)
++  "Write the external names of RULES to the active-rules file."
++  (mkdir (phony--output-directory) t)
++  (with-temp-file (phony--output-directory "active-rules")
++    (insert (mapconcat #'phony--rule-external-name rules "\n")
++            "\n")))
++
++(cl-defgeneric phony-engine-diagnostics (engine grammar)
++  "Return a list of diagnostics ENGINE has for the finalized GRAMMAR.
++Use `phony-make-diagnostic' to make them.  A diagnostic of severity
++`error' stops the export; one of severity `warning' is only displayed,
++and the engine should then leave out what it refers to."
++  (ignore engine grammar)
++  nil)
++
++(defun phony-diagnostic-message (diagnostic)
++  "Return the message of DIAGNOSTIC."
++  (phony--diagnostic-message diagnostic))
++
++(defun phony-make-diagnostic (message &optional severity type)
++  "Return a diagnostic with MESSAGE, for `phony-engine-diagnostics'.
++SEVERITY is `error' (the default) or `warning'.  TYPE is a symbol
++naming the kind of problem, by default `phony-engine-diagnostic'."
++  (phony--make-diagnostic :message message
++                          :severity (or severity 'error)
++                          :type (or type 'phony-engine-diagnostic)))
++
++(defun phony--require-engine (engine)
++  "Load the methods of ENGINE and return non-nil if it is known."
++  (or (null engine)
++      (and-let* ((entry (assq engine phony-engine-features)))
++        (when (cdr entry) (require (cdr entry)))
++        t)))
++
++(defun phony--call-engine (function &rest arguments)
++  "Call engine generic FUNCTION for `phony-recognition-engine' with ARGUMENTS.
++Do nothing for an unknown engine: `phony--export-all' warns about it."
++  (let ((engine phony-recognition-engine))
++    (when (phony--require-engine engine)
++      (apply function engine arguments))))
++
++(defun phony--diagnostics (grammar engine)
++  "Return the diagnostics of the finalized GRAMMAR, including ENGINE's."
++  (or (phony--grammar-diagnostics grammar)
++      (and (phony--require-engine engine)
++           (phony-engine-diagnostics engine grammar))))
++
++(defun phony--report-diagnostics (diagnostics)
++  "Display DIAGNOSTICS and return non-nil if any of them is an error."
++  (dolist (diagnostic diagnostics)
++    (display-warning 'phony (phony--diagnostic-message diagnostic)
++                     (if (eq (phony--diagnostic-severity diagnostic) 'warning)
++                         :warning :error)))
++  (seq-some (lambda (diagnostic) (eq (phony--diagnostic-severity diagnostic) 'error))
++            diagnostics))
++
++(defun phony-export-to (engine path)
++  "Export the current grammar for ENGINE to PATH and return it finalized.
++
++This needs no `phony-mode', starts no timers and asks nothing, so it
++can run under `emacs -batch'.  ENGINE decides whether PATH is a file
++or a directory.  Warnings are displayed; errors in the grammar signal
++`phony--grammar-error' and nothing is written."
++  (unless (and engine (phony--require-engine engine))
++    (error "Invalid speech engine `%s'" engine))
++  (let ((grammar (phony--finalize-grammar)))
++    (when (phony--report-diagnostics (phony--diagnostics grammar engine))
++      (signal 'phony--grammar-error
++              (list (format "Grammar contains errors, not exporting to %s" path))))
++    (phony-engine-write engine grammar path)
++    grammar))
++
++(defconst phony--interactive-wrapper-format "phony-internal-generated--%s"
++  "Format of the names of the rules `phony--wrap-interactive-rules' adds.")
++
++(defun phony--interactive-wrapper (name grammar)
++  "Return the interactive rule forwarding to rule NAME in GRAMMAR, or nil."
++  (and-let* ((symbol (intern-soft (format phony--interactive-wrapper-format name)))
++             (wrapper (phony--get-rule symbol grammar))
++             ((phony--interactive-p wrapper)))
++    wrapper))
++
++(defun phony--command-name (rule)
++  "Return the name of RULE, or of the rule it forwards to if a wrapper."
++  (or (plist-get (phony--rule-properties rule) :phony-wraps)
++      (phony--rule-name rule)))
++
+ (defun phony--wrap-interactive-rules (grammar)
+   "Modify GRAMMAR to wrap interactive rules in forwarding rules.
+ 
+@@ -1115,8 +1302,9 @@ The new rules inherit anchors and modules from the original rules."
+ 
+       (phony--add-rule
+        (phony--make-procedure-rule
+-        :name (make-symbol (format "phony-internal-generated--%s"
+-                                   (phony--name rule)))
++        :name (intern (format phony--interactive-wrapper-format
++                              (phony--name rule)))
++        :properties (list :phony-wraps (phony--name rule))
+         :pattern (phony-pattern--parse
+                   `(x ,(phony--name rule))
+                   '(x))
+@@ -1135,22 +1323,47 @@ The new rules inherit anchors and modules from the original rules."
+        grammar)
+       (setf (phony--procedure-rule-interactive-p rule) nil))))
+ 
+-(defun phony--finalize-grammar ()
+-  "Return copy of `phony--default-grammar'.
+-
+-The returned grammar should not be mutated.  The attribute grammar has
+-been initialized on it."
++(defvar phony--current-grammars nil
++  "Alist from (TICK . MODULES) to the grammar `phony-current-grammar' made.")
++
++(defun phony-current-grammar (&optional modules)
++  "Return the finalized grammar of the current definitions.
++The modules in the list MODULES are taken as enabled.  Unlike the
++exported grammar this does not need `phony-mode'.  It shares the
++definitions' dictionaries, so it sees their updates.  The result must
++not be mutated."
++  (let ((key (cons phony--definitions-tick (copy-sequence modules))))
++    (or (cdr (assoc key phony--current-grammars))
++        (let ((copy (phony--copy-grammar phony--default-grammar)))
++          (dolist (name modules)
++            (let ((module (phony--get-module name copy)))
++              (cl-assert module nil "No module named %s" name)
++              (setf (phony--module-enabled-p module) t)))
++          (let ((grammar (phony--finalize-grammar copy)))
++            (setq phony--current-grammars
++                  (cons (cons key grammar)
++                        (seq-filter (lambda (entry)
++                                      (eql (caar entry) (car key)))
++                                    phony--current-grammars)))
++            grammar)))))
++
++(defun phony--finalize-grammar (&optional grammar)
++  "Return GRAMMAR finalized, by default a copy of `phony--default-grammar'.
++
++GRAMMAR is changed.  The returned grammar should not be mutated.  The
++attribute grammar has been initialized on it."
+   (let ((grammar
+-         (phony--copy-grammar phony--default-grammar)))
++         (or grammar (phony--copy-grammar phony--default-grammar))))
+     (phony--wrap-interactive-rules grammar)
+     (phony-ag--initialize grammar)
+     grammar))
+ 
+-(declare-function phony-talon-export "phony-talon")
+-
+ (defvar phony--warned-about-deprecated-backend nil
+   "Non-nil if we've displayed a warning about `phony-export-function'.")
+ 
++(defvar phony--synced-active-rules 'unsynced
++  "Names of the active rules last sent to the engine.")
++
+ (defun phony--export-all ()
+   "Export all rules to the speech recognition engine.
+ 
+@@ -1159,29 +1372,26 @@ If any errors are detected in the grammar, the rules are not exported.
+ If no rules are defined, this function does nothing."
+   (when (phony--get-rules phony--default-grammar)
+     (let* ((grammar (phony--finalize-grammar)))
+-      (if-let* ((diagnostics (phony--grammar-diagnostics grammar)))
+-          (progn (dolist (diagnostic diagnostics)
+-                   (display-warning
+-                    'phony (phony--diagnostic-message diagnostic)))
+-                 (display-warning
+-                  'phony "Grammar contains errors, not exporting"))
++      (if (phony--report-diagnostics
++           (phony--diagnostics grammar phony-recognition-engine))
++          (display-warning 'phony "Grammar contains errors, not exporting")
+         (cancel-function-timers #'phony--sync-state)
+         (run-with-idle-timer 0.1 t #'phony--sync-state)
+-        (cond
+-         ((not (eq phony-export-function #'ignore))
+-          (unless phony--warned-about-deprecated-backend
++        (if (phony--obsolete-export-p)
++            (progn
++              (unless phony--warned-about-deprecated-backend
++                (display-warning
++                 'phony
++                 "phony-export-function is obsolete, use `phony-recognition-engine' instead"))
++              (setq phony--warned-about-deprecated-backend t)
++              (funcall phony-export-function grammar))
++          (if (phony--require-engine phony-recognition-engine)
++              (phony-engine-export phony-recognition-engine grammar)
+             (display-warning
+-             'phony
+-             "phony-export-function is obsolete, use `phony-recognition-engine' instead"))
+-          (setq phony--warned-about-deprecated-backend t)
+-          (funcall phony-export-function grammar))
+-         ((eq phony-recognition-engine 'talon)
+-          (phony-talon-export grammar))
+-         ((eq phony-recognition-engine nil)
+-          (ignore))
+-         (t (display-warning
+              'phony
+              (format "Invalid speech engine `%s'" phony-recognition-engine))))
++        (clrhash phony--sent-dictionary-generations)
++        (setq phony--synced-active-rules 'unsynced)
+         (phony--export-dictionaries grammar)
+         (setq phony--exported-grammar grammar)))))
+ 
+@@ -1328,6 +1538,9 @@ Optional keywords common to all rule types are:
+                      is part of.  See `phony-define-module' and
+                      `phony-module' for information on modules.  Default
+                      is nil.
++  :properties        An unquoted plist of properties, for evaluation
++                     functions and engines to read with
++                     `phony-rule-property'.  Default is nil.
+ 
+ \(fn NAME PATTERN [DOCSTRING] [KEY VALUE]... BODY...)"
+   (declare (indent 2)
+@@ -1469,43 +1682,73 @@ Whenever a module is defined with `phony-module', it is added to this
+ dictionary."
+   '())
+ 
++(phony-ag--define-synthesized phony--switchable-rules (grammar)
++  "Return the reachable rules of GRAMMAR that are not always active."
++  (thread-last
++    (phony--get-rules grammar)
++    (seq-filter #'phony--rule-reachable-p)
++    (seq-remove #'phony--rule-always-active-p)))
++
++(defun phony--active-rules (grammar)
++  "Return the reachable rules of GRAMMAR that are active and not global."
++  (seq-filter #'phony--rule-active-p (phony--switchable-rules grammar)))
++
+ (defun phony--sync-state ()
+-  "Export information about which rules are currently active."
+-  ;; We must filter the enabled rules /before/ doing with-temp-file,
+-  ;; as the temporary buffer may influence which rules are enabled.
+-  (let ((active-rules
+-         (thread-last
+-           (phony--get-rules phony--exported-grammar)
+-           (seq-filter #'phony--rule-active-p)
+-           (seq-filter #'phony--rule-reachable-p)
+-           (seq-remove #'phony--rule-always-active-p))))
+-    (with-temp-file (phony--output-directory "active-rules")
+-      (insert (mapconcat #'phony--rule-external-name active-rules "\n")
+-              "\n"))))
+-
+-(defun phony--evaluate-ast (ast)
++  "Tell the engine which rules are active, if that changed."
++  (let* ((grammar phony--exported-grammar)
++         (active-rules (phony--active-rules grammar))
++         (names (mapcar #'phony--rule-name active-rules)))
++    (unless (equal names phony--synced-active-rules)
++      (setq phony--synced-active-rules names)
++      (phony--call-engine #'phony-engine-sync-active-rules grammar active-rules))))
++
++(defun phony--evaluate-ast (ast &optional grammar)
+   "Evaluate AST constructed from an utterance.
+ 
+-Evaluation is done with reference to `phony--exported-grammar'."
++Evaluation is done with reference to GRAMMAR, or
++`phony--exported-grammar' if it is nil."
+   (if (atom ast)
+       ast
+     (let* ((type (car ast))
+            (arguments (cdr ast))
+-           (rule (phony--get-rule type phony--exported-grammar)))
++           (rule (phony--get-rule type (or grammar phony--exported-grammar)))
++           (evaluate (lambda (ast) (phony--evaluate-ast ast grammar))))
+       (cond
+        ((eq type 'list)
+-        (seq-map #'phony--evaluate-ast
+-                 arguments))
++        (seq-map evaluate arguments))
+        ((phony--dictionary-p rule)
+         (phony-dictionary-get (car arguments) type))
+        ((phony--procedure-rule-p rule)
+         (apply (phony--procedure-rule-function rule)
+-               (seq-map #'phony--evaluate-ast
+-                        arguments)))
++               (seq-map evaluate arguments)))
+        ((phony--open-rule-p rule)
+-        (phony--evaluate-ast (cadr ast)))
++        (funcall evaluate (cadr ast)))
+        (t (error "Failed to evaluate AST: %S" ast))))))
+ 
++(defun phony-parse-with-costs (utterance &optional grammar)
++  "Return every parse of UTTERANCE with its cost, as `phony-parse' orders them.
++Each is (PARSE . COST), COST the number of words PARSE takes as free text."
++  (phony-parser--parse-utterance utterance grammar))
++
++(defalias 'phony-evaluate-ast #'phony--evaluate-ast
++  "Evaluate AST, one command of a parse from `phony-parse'.
++Return the value of its rule's body.  Rules are looked up in GRAMMAR, a
++finalized grammar, or the most recently exported one.
++
++\(fn AST &optional GRAMMAR)")
++
++(defun phony-parse (utterance &optional grammar)
++  "Return every parse of UTTERANCE, lowest cost first.
++
++A parse is a list of ASTs, one for each command in UTTERANCE, as
++`phony-ast-evaluation-function' receives them.  Its cost is the number
++of words it takes as free text.  Ties go to the parse whose commands'
++rules were defined first, compared command by command.
++
++Rules are taken from GRAMMAR, a finalized grammar, or the most recently
++exported one."
++  (mapcar #'car (phony-parse-with-costs utterance grammar)))
++
+ (defun phony-evaluate (utterance &optional default)
+   "Evaluate UTTERANCE against the current grammar.
+ 
+@@ -1514,17 +1757,15 @@ The parser interprets UTTERANCE as a sequence of expressions of
+ is evaluated in turn.  The return value of this function is a list
+ containing the return values from evaluating the expressions.
+ 
+-If the parsing of UTTERANCE is ambiguous, this function picks the parse
+-containing the fewest number of free-text words.  If there are multiple
+-parses with the same number of free-text words, an arbitrary parse is
+-picked.
++If the parsing of UTTERANCE is ambiguous, this function picks the first
++parse of `phony-parse'.
+ 
+ If there is no possible parse of UTTERANCE then nil is returned, or
+ DEFAULT if it is provided.
+ 
+ If you're controlling this interactively through voice, you should
+ probably use `phony-evaluate-as-event' instead."
+-  (let ((parses (phony-parser--parse-utterance utterance)))
++  (let ((parses (phony-parse utterance)))
+     (if parses
+         (mapcar #'phony--evaluate-ast (car parses))
+       default)))
+@@ -1548,11 +1789,29 @@ signaled."
+   ;; window differ.
+   (with-selected-window (selected-window)
+     (with-current-buffer (current-buffer)
+-      (let ((parses (phony-parser--parse-utterance utterance)))
++      (let ((parses (phony-parse utterance)))
+         (if parses
+             (dolist (command (car parses))
+               (phony--evaluate command))
+           (user-error "No parse for utterance: %s" utterance))))))
+ 
++(defun phony-ast-rule (ast &optional grammar)
++  "Return the name of the rule AST is a match of, or nil.
++
++AST is as `phony-ast-evaluation-function' receives it.  An interactive
++rule's match names that rule, not its generated wrapper.  Rules are
++looked up in GRAMMAR, or the most recently exported one."
++  (when-let* ((rule (and (consp ast)
++                         (phony--get-rule (car ast) (or grammar phony--exported-grammar)))))
++    (phony--command-name rule)))
++
++(defun phony-rule-property (name property)
++  "Return PROPERTY of the rule named NAME, given with :properties.
++NAME is looked up in the current definitions, then the exported
++grammar.  For a given grammar, use `phony-rule-properties'."
++  (when-let* ((rule (or (phony--get-rule name phony--default-grammar)
++                        (phony--get-rule name phony--exported-grammar))))
++    (plist-get (phony--rule-properties rule) property)))
++
+ (provide 'phony-core)
+ ;;; phony-core.el ends here
+diff --git a/phony-experimental.el b/phony-experimental.el
+index 100b58c..975bb2f 100644
+--- a/phony-experimental.el
++++ b/phony-experimental.el
+@@ -265,8 +265,7 @@ This includes `completion-at-point', `xref', and font-locking."
+ 
+ Literals are compared with tokens by first normalizing both with
+ NORMALIZER."
+-  (setq phony-parser--literal-normalizer normalizer)
+-  (cl-incf phony-parser--literal-normalizer-generation))
++  (setq phony-parser--literal-normalizer normalizer))
+ 
+ (define-obsolete-function-alias
+   'phony-experimental-evaluate
+diff --git a/phony-model.el b/phony-model.el
+index 536b0a7..21660e6 100644
+--- a/phony-model.el
++++ b/phony-model.el
+@@ -52,6 +52,9 @@ to."))
+ (defvar phony--default-grammar (phony--make-grammar)
+   "The current user specification of the grammar.")
+ 
++(defvar phony--definitions-tick 0
++  "Counter incremented whenever rules or modules are defined or changed.")
++
+ (defvar phony--exported-grammar (phony--make-grammar)
+   "The most recently exported grammar.
+ 
+@@ -79,8 +82,12 @@ grammar object should never be mutated.")
+       (phony--grammar-module-provision grammar)))))
+ 
+ (defun phony--get-rules (grammar)
+-  "Return a list containing the rules of GRAMMAR."
+-  (hash-table-values (phony--grammar-rules grammar)))
++  "Return the rules of GRAMMAR in definition order.
++A redefined rule keeps the place of its first definition."
++  (let ((rules '()))
++    (maphash (lambda (_name rule) (push rule rules))
++             (phony--grammar-rules grammar))
++    (nreverse rules)))
+ 
+ (defun phony--get-rule (name grammar)
+   "Return the rule named NAME in GRAMMAR.
+@@ -148,7 +155,11 @@ See documentation for `phony-define-open-rule'.")
+ See documentation for `phony-define-interface'.")
+   ( generated-p nil
+     :type boolean
+-    :documentation "Whether this rule was generated by a compilation pass."))
++    :documentation "Whether this rule was generated by a compilation pass.")
++  ( properties nil
++    :type list
++    :documentation "A plist of properties for engines and evaluation functions.
++See `phony-rule-property'."))
+ 
+ (cl-defstruct (phony--procedure-rule
+                (:include phony--rule)
+@@ -298,6 +309,8 @@ If this is nil, there is no default provider."))
+         (copy-sequence (phony--rule-contributes-to source)))
+   (setf (phony--rule-generated-p target) (phony--rule-generated-p source))
+   (setf (phony--rule-provides target) (phony--rule-provides source))
++  (setf (phony--rule-properties target)
++        (copy-sequence (phony--rule-properties source)))
+   target)
+ 
+ (cl-defgeneric phony--copy-rule (rule)
+diff --git a/phony-parser.el b/phony-parser.el
+index 0e58d95..5f3038e 100644
+--- a/phony-parser.el
++++ b/phony-parser.el
+@@ -51,7 +51,14 @@
+   (wants-generation (cons nil nil)))
+ 
+ (defvar phony-parser--current-generation -1
+-  "The current generation of parsing.  This is incremented each parse.")
++  "The current generation of parsing.
++Incremented when `phony-parser--environment' changes.")
++
++(defvar phony-parser--steps nil
++  "During a parse, a hash table from parsers to alists (ITEM . NEXT).")
++
++(defvar phony-parser--normalized nil
++  "During a parse, (ITEM . TOKEN) for the last token normalized.")
+ 
+ (defvar phony-parser--empty-parser
+   (phony-parser--make
+@@ -75,8 +82,17 @@
+   (phony-parser--parser-parses-cache parser))
+ 
+ (defun phony-parser--step (parser item)
+-  "Advance PARSER by one token ITEM and return the resulting parser."
+-  (funcall (phony-parser--parser-step-function parser) item))
++  "Advance PARSER by one token ITEM and return the resulting parser.
++The result does not depend on where ITEM is, so it is cached for the
++current parse."
++  (if-let* ((steps phony-parser--steps))
++      (let ((cached (assoc item (gethash parser steps))))
++        (if cached
++            (cdr cached)
++          (let ((next (funcall (phony-parser--parser-step-function parser) item)))
++            (push (cons item next) (gethash parser steps))
++            next)))
++    (funcall (phony-parser--parser-step-function parser) item)))
+ 
+ (defun phony-parser--wants (parser)
+   "Return the next legal tokens of PARSER.
+@@ -87,7 +103,7 @@ accepts any token."
+                (phony-parser--parser-wants-generation parser))
+     (let ((wants (funcall (phony-parser--parser-wants-function parser))))
+       (setf (phony-parser--parser-wants-cache parser)
+-            (seq-uniq wants))
++            (delete-dups (copy-sequence wants)))
+       (setf (phony-parser--parser-wants-generation parser)
+             phony-parser--current-generation)))
+   (phony-parser--parser-wants-cache parser))
+@@ -193,6 +209,24 @@ are run on subsequent tokens and their results collected."
+   "Return the empty parser."
+   phony-parser--empty-parser)
+ 
++(defvaralias 'phony-parse-normalize-function 'phony-parser--literal-normalizer
++  "Function normalizing words of utterances, literals and dictionary keys.
++Bind it around `phony-parse', for example to `downcase'.")
++
++(defvar phony-parser--literal-normalizer #'identity
++  "Function for normalizing tokens and literals.
++
++Comparison is done on the normalized strings.")
++
++(defun phony-parser--normalize (item)
++  "Return ITEM normalized, once for each token of a parse."
++  (if (eq item (car phony-parser--normalized))
++      (cdr phony-parser--normalized)
++    (let ((token (funcall phony-parser--literal-normalizer item)))
++      (when phony-parser--steps
++        (setq phony-parser--normalized (cons item token)))
++      token)))
++
+ (defun phony-parser--alternative (parsers)
+   "Return a parser that tries each of PARSERS and collects all results."
+   (let ((parsers (cl-remove-if #'phony-parser--empty-p parsers)))
+@@ -209,20 +243,20 @@ are run on subsequent tokens and their results collected."
+        :step-function
+        (lambda (item)
+          (phony-parser--alternative
+-          (seq-map
+-           (lambda (parser) (phony-parser--step parser item))
+-           parsers)))
++          (let ((token (phony-parser--normalize item)))
++            (seq-keep (lambda (parser)
++                        (when (phony-parser--wants-token-p parser token)
++                          (phony-parser--step parser item)))
++                      parsers))))
+        :wants-function
+        (lambda ()
+          (seq-mapcat #'phony-parser--wants parsers)))))))
+ 
+-(defvar phony-parser--literal-normalizer #'identity
+-  "Function for normalizing tokens and literals.
+-
+-Comparison is done on the normalized strings.")
+-
+-(defvar phony-parser--literal-normalizer-generation 0
+-  "How many time `phony-parser--literal-normalizer' has been changed.")
++(defun phony-parser--wants-token-p (parser token)
++  "Return non-nil if PARSER may accept the normalized TOKEN next."
++  (let ((wants (phony-parser--wants parser)))
++    (or (memq phony-parser--wants-any-token wants)
++        (member token wants))))
+ 
+ (defun phony-parser--accept (item)
+   "Return a parser that only accepts ITEM.
+@@ -607,9 +641,7 @@ length of ENTRIES."
+     (lambda (utterance) `(,(phony--dictionary-name rule) ,utterance))
+     (phony-parser--runtime-resolved-cached
+      (lambda () (phony-parser--make-dictionary-parser rule))
+-     (lambda ()
+-       (+ phony-parser--literal-normalizer-generation
+-          (phony--dictionary-generation rule)))))))
++     (lambda () phony-parser--current-generation)))))
+ 
+ (cl-defmethod phony-parser--parser ((rule phony--open-rule))
+   "Return a parser matching any alternative of open RULE."
+@@ -625,8 +657,73 @@ length of ENTRIES."
+    (phony-parser--parser
+     (phony--interface-resolved-provider interface))))
+ 
++(defvar phony-parse-follows-function nil
++  "Function saying which command may follow which in one utterance, or nil.
++It is called with the names of two interactive rules, PREVIOUS and NEXT,
++and returns non-nil if a match of NEXT may follow one of PREVIOUS.
++PREVIOUS is nil for the first command and NEXT nil for the end of the
++utterance.  Rules anchored to the beginning or end are not asked about.
++When nil, any command may follow any other.
++
++Parsers are kept for the few most recent functions, so its answers
++must not change.")
++
++(defun phony-parser--chain (rules follows ending)
++  "Return a parser matching commands of RULES as FOLLOWS allows.
++FOLLOWS is a `phony-parse-follows-function'.  ENDING, a parser of a
++list of commands that FOLLOWS is not asked about, may end the chain
++after any command."
++  (let ((parsers (mapcar (lambda (rule)
++                           (cons (phony--command-name rule)
++                                 (phony-parser--parser rule)))
++                         rules))
++        (after (make-hash-table :test 'eq)))
++    (named-let commands-after ((previous nil))
++      (with-memoization (gethash previous after)
++        (let ((next (seq-filter (lambda (entry)
++                                  (funcall follows previous (car entry)))
++                                parsers)))
++          (phony-parser--alternative
++           (append
++            (and (or (null previous) (funcall follows previous nil))
++                 (list (phony-parser--return nil)))
++            (list ending)
++            (mapcar (pcase-lambda (`(,name . ,parser))
++                      (phony-parser--bind
++                       parser
++                       (lambda (ast)
++                         (phony-parser--map (lambda (tail) (cons ast tail))
++                                            (commands-after name)))))
++                    next))))))))
++
+ (cl-defmethod phony-parser--parser ((grammar phony--grammar))
+   "Return parser matching active interactive procedure rules of GRAMMAR."
++  (phony-parser--grammar-parser grammar nil))
++
++(defvar phony-parser--chained-parsers (make-hash-table :test 'eq :weakness 'key)
++  "Table from grammars to alists from follows functions to parsers,
++newest first.")
++
++(defvar phony-parser--chained-parsers-kept 4
++  "How many follows functions' parsers are kept for each grammar.")
++
++(defun phony-parser--utterance-parser (grammar)
++  "Return the parser of utterances of GRAMMAR.
++Commands chain as `phony-parse-follows-function' allows."
++  (if-let* ((follows phony-parse-follows-function))
++      (let ((parsers (gethash grammar phony-parser--chained-parsers)))
++        (or (alist-get follows parsers)
++            (let ((parser (phony-parser--grammar-parser grammar follows)))
++              (puthash grammar
++                       (cons (cons follows parser)
++                             (take (1- phony-parser--chained-parsers-kept) parsers))
++                       phony-parser--chained-parsers)
++              parser)))
++    (phony-parser--parser grammar)))
++
++(defun phony-parser--grammar-parser (grammar follows)
++  "Return parser matching active interactive procedure rules of GRAMMAR.
++FOLLOWS, if non-nil, is a `phony-parse-follows-function'."
+   (let* ((rules (seq-filter
+                  (lambda (rule)
+                    (and (phony--procedure-rule-p rule)
+@@ -645,24 +742,60 @@ length of ENTRIES."
+     (cl-flet ((from-alternatives (rules)
+                 (phony-parser--alternative
+                  (seq-map #'phony-parser--parser rules))))
+-      (phony-parser--alternative
+-       (list
+-        (phony-parser--map
+-         #'list
+-         (from-alternatives lonely-anchor))
+-        (phony-parser--lift
+-         #'append
+-         (phony-parser--optional
+-          (phony-parser--map
+-           #'list
+-           (from-alternatives first-anchor)))
+-         (phony-parser--zero-or-more
+-          (phony-parser--alternative
+-           (seq-map #'phony-parser--parser no-anchor)))
+-         (phony-parser--optional
++      (let ((last (phony-parser--map #'list (from-alternatives last-anchor))))
++        (phony-parser--alternative
++         (list
+           (phony-parser--map
+            #'list
+-           (from-alternatives last-anchor)))))))))
++           (from-alternatives lonely-anchor))
++          (phony-parser--lift
++           #'append
++           (phony-parser--optional
++            (phony-parser--map
++             #'list
++             (from-alternatives first-anchor)))
++           (if follows
++               (phony-parser--chain no-anchor follows last)
++             (phony-parser--lift
++              #'append
++              (phony-parser--zero-or-more
++               (phony-parser--alternative
++                (seq-map #'phony-parser--parser no-anchor)))
++              (phony-parser--optional last))))))))))
++
++(defvar phony-parser--last-environment nil
++  "What the cached parses and wants of the last parse depended on.")
++
++(phony-ag--define-synthesized phony-parser--moded-rules (grammar)
++  "Return the reachable rules of GRAMMAR that are not always active."
++  (thread-last
++    (phony--get-rules grammar)
++    (seq-filter #'phony--rule-reachable-p)
++    (seq-remove #'phony--rule-always-active-p)))
++
++(phony-ag--define-synthesized phony-parser--dictionaries (grammar)
++  "Return the reachable dictionaries of GRAMMAR."
++  (thread-last
++    (phony--get-rules grammar)
++    (seq-filter #'phony--dictionary-p)
++    (seq-filter #'phony--rule-reachable-p)))
++
++(phony-ag--define-synthesized phony-parser--rule-order (grammar)
++  "Return a table from the names of the rules of GRAMMAR to their place."
++  (let ((order (make-hash-table :test 'eq))
++        (index 0))
++    (dolist (rule (phony--get-rules grammar))
++      (puthash (phony--rule-name rule) (cl-incf index) order))
++    order))
++
++(defun phony-parser--environment (grammar)
++  "Return what parsing GRAMMAR depends on besides the utterance.
++Cached parses and wants are kept until this changes."
++  (list grammar
++        (indirect-function phony-parser--literal-normalizer)
++        (mapcar #'phony--dictionary-generation (phony-parser--dictionaries grammar))
++        (mapcar (lambda (rule) (and (phony--rule-active-p rule) t))
++                (phony-parser--moded-rules grammar))))
+ 
+ (defun phony-parser--parse-utterance (utterance &optional grammar)
+   "Parse UTTERANCE string into a list of possible parse results.
+@@ -671,15 +804,34 @@ Rules are taken from GRAMMAR or `phony--exported-grammar' if it is nil
+ or not given.  GRAMMAR must be a finalized grammar.
+ 
+ The parses are ordered from lowest cost to highest.  The cost is equal
+-to the number of words parsed as free text."
++to the number of words parsed as free text; ties are ordered as in
++`phony-parse'.  Each parse is (PARSE . COST)."
+   (setq grammar (or grammar phony--exported-grammar))
+-  (cl-incf phony-parser--current-generation)
+-  (thread-last
+-    (phony-parser--parse
+-     (phony-parser--parser grammar)
+-     (string-split utterance))
+-    (seq-sort-by #'cdr #'<)
+-    (mapcar #'car)))
++  (let ((environment (phony-parser--environment grammar)))
++    (unless (equal environment phony-parser--last-environment)
++      (setq phony-parser--last-environment environment)
++      (cl-incf phony-parser--current-generation)))
++  (let* ((order (phony-parser--rule-order grammar))
++         (parses (let ((phony-parser--steps (make-hash-table :test 'eq))
++                       (phony-parser--normalized nil))
++                   (phony-parser--parse
++                    (phony-parser--utterance-parser grammar)
++                    (string-split utterance))))
++         (ranked (mapcar (lambda (parse)
++                           (cons (cons (cdr parse)
++                                       (mapcar (lambda (ast) (gethash (car-safe ast) order 0))
++                                               (car parse)))
++                                 parse))
++                         parses)))
++    (mapcar #'cdr (sort ranked (lambda (a b) (phony-parser--rank< (car a) (car b)))))))
++
++(defun phony-parser--rank< (a b)
++  "Return non-nil if rank A is lower than rank B.
++A rank is a list of numbers, compared lexicographically, a prefix being
++lower."
++  (while (and a b (= (car a) (car b)))
++    (setq a (cdr a) b (cdr b)))
++  (if (and a b) (< (car a) (car b)) (and b t)))
+ 
+ (provide 'phony-parser)
+ ;;; phony-parser.el ends here
+diff --git a/phony-serialize-syntax.el b/phony-serialize-syntax.el
+index 931f0d9..4bb1a14 100644
+--- a/phony-serialize-syntax.el
++++ b/phony-serialize-syntax.el
+@@ -90,7 +90,9 @@ syntax from untrusted sources!"
+     ,@(and-let* ((contributes-to (phony--rule-contributes-to rule)))
+         `(:contributes-to ,contributes-to))
+     ,@(and-let* ((provides (phony--rule-provides rule)))
+-        `(:provides ,provides))))
++        `(:provides ,provides))
++    ,@(and-let* ((properties (phony--rule-properties rule)))
++        `(:properties ,properties))))
+ 
+ (cl-defmethod phony--rule-parameters ((rule phony--procedure-rule))
+   "Return keyword parameters of RULE."
+diff --git a/phony-talon.el b/phony-talon.el
+index 967e4c9..b4589d5 100644
+--- a/phony-talon.el
++++ b/phony-talon.el
+@@ -223,7 +223,7 @@ This function creates .talon and .py files in the output directory."
+               "        evaluate_lisp(expression)\n"))
+ 
+     (with-temp-file (phony-talon--output-path "rules.py")
+-      (insert "import talon\n\n"
++      (insert "import talon, os.path\n\n"
+               "module = talon.Module()\n"
+               ;; I heard you like escapes
+               "def quote_string(str):\n"
+@@ -255,6 +255,10 @@ This function creates .talon and .py files in the output directory."
+               "\n"
+               "talon.fs.watch('" (phony--output-directory "active-rules") "',\n"
+               "        lambda x, y: update_active_tags())\n"
++              ;; Phony rewrites the file only when the active rules
++              ;; change, so read it when Talon starts.
++              "if os.path.isfile('" (phony--output-directory "active-rules") "'):\n"
++              "    update_active_tags()\n"
+               "\n"
+               "module.list(\"phony_disabled_rule\", desc=\"This cannot match\")\n")
+       (seq-doseq (rule (seq-filter #'phony--rule-reachable-p rules))
+@@ -282,5 +286,26 @@ symlinks them into ~/.talon/user/."
+                             link-path t)
+       (warn "Path already exists and is not preexistent symlink: %S" link-path))))
+ 
++;;;; Engine methods
++
++(cl-defmethod phony-engine-export ((_engine (eql talon)) grammar)
++  "Export GRAMMAR to Talon, linking the files into ~/.talon/user/."
++  (phony-talon-export grammar))
++
++(cl-defmethod phony-engine-write ((_engine (eql talon)) grammar path)
++  "Write the Talon files for GRAMMAR, and its dictionaries, into directory PATH."
++  (let ((phony-output-directory path))
++    (phony-talon--generate-configuration grammar)
++    (phony--write-dictionaries-to-file grammar)
++    (phony--write-active-rules-to-file (phony--active-rules grammar))))
++
++(cl-defmethod phony-engine-update-dictionaries ((_engine (eql talon)) grammar _dictionaries)
++  "Write all dictionaries of GRAMMAR, as Talon reads them from one file."
++  (phony--write-dictionaries-to-file grammar))
++
++(cl-defmethod phony-engine-sync-active-rules ((_engine (eql talon)) _grammar rules)
++  "Write RULES to the file Talon watches for active tags."
++  (phony--write-active-rules-to-file rules))
++
+ (provide 'phony-talon)
+ ;;; phony-talon.el ends here
+diff --git a/test.el b/test.el
+index 3d3eba5..1033ff2 100644
+--- a/test.el
++++ b/test.el
+@@ -25,6 +25,7 @@
+ (require 'phony-parser)
+ (require 'phony-talon)
+ (require 'phony-experimental)
++(require 'phony-engine)
+ 
+ (defmacro phony-test (&rest body)
+   "Evaluate BODY in a fresh phony test environment.
+@@ -37,6 +38,7 @@ exporters do nothing, and export request debounce is turned off."
+          (phony-export-function #'ignore)
+          (phony--dictionary-export-function #'ignore)
+          (phony--debounce-export-requests nil)
++         (phony--current-grammars nil)
+          (phony-mode-was-enabled phony-mode)
+          (phony-interactive-mode-was-enabled phony-interactive-mode)
+          (phony-parser--literal-normalizer #'identity))
+@@ -1094,4 +1096,374 @@ If there is no parse, an error is thrown."
+   (should (equal (phony-stdlib--parse-number '(1 100 20 3 1000 4 100 50 6)) 123456))
+   (should (equal (phony-stdlib--parse-number '(1 20 3 1000 4 50 6)) 123456)))
+ 
++;;;; Engines
++
++(defvar phony-test--engine-calls nil
++  "Calls the test engine received, newest first.")
++
++(defvar phony-test--engine-diagnostics nil
++  "Diagnostics the test engine reports.")
++
++(phony-register-engine 'phony-test-engine)
++
++(cl-defmethod phony-engine-export ((_engine (eql phony-test-engine)) grammar)
++  (push (list 'export (phony-grammar-rule-names grammar)) phony-test--engine-calls))
++
++(cl-defmethod phony-engine-write ((_engine (eql phony-test-engine)) grammar path)
++  (with-temp-file path
++    (prin1 (mapcar (lambda (name)
++                     (list name (phony-rule-type name grammar)
++                           (phony-rule-interactive-modes name grammar)))
++                   (phony-grammar-rule-names grammar))
++           (current-buffer))))
++
++(cl-defmethod phony-engine-update-dictionaries ((_engine (eql phony-test-engine)) _grammar dictionaries)
++  (push (list 'dictionaries (sort (mapcar #'phony--rule-name dictionaries) #'string<))
++        phony-test--engine-calls))
++
++(cl-defmethod phony-engine-sync-active-rules ((_engine (eql phony-test-engine)) _grammar rules)
++  (push (list 'active (mapcar #'phony--rule-name rules)) phony-test--engine-calls))
++
++(cl-defmethod phony-engine-diagnostics ((_engine (eql phony-test-engine)) _grammar)
++  phony-test--engine-diagnostics)
++
++(defmacro phony-test-with-engine-exports (&rest body)
++  "Evaluate BODY as `phony-test' does, with dictionaries sent to the engine."
++  (declare (indent 0))
++  `(phony-test
++     (let ((phony--dictionary-export-function #'phony--engine-export-dictionaries)
++           (phony--sent-dictionary-generations (make-hash-table :test 'eq))
++           (phony--synced-active-rules 'unsynced))
++       ,@body)))
++
++(defmacro phony-test-with-engine (&rest body)
++  "Evaluate BODY as `phony-test' does, with the test engine and `phony-mode'."
++  (declare (indent 0))
++  `(phony-test-with-engine-exports
++     (let ((phony-recognition-engine 'phony-test-engine)
++           (phony-test--engine-calls nil)
++           (phony-test--engine-diagnostics nil))
++       (phony-mode 1)
++       ,@body)))
++
++(ert-deftest phony-engine-receives-export-and-dictionaries ()
++  "A registered engine gets the grammar and then the changed dictionaries."
++  (phony-test-with-engine
++    (phony-define-dictionary color '(("red" . red)))
++    (phony-define-dictionary unused '(("x" . x)))
++    (phony-defun paint ("paint" color) (ignore color))
++    (should (equal (seq-take phony-test--engine-calls 2)
++                   '((dictionaries (color))
++                     (export (color unused paint)))))
++    (setq phony-test--engine-calls nil)
++    (phony-dictionary-put "blue" 'color 'blue)
++    (phony-dictionary-put "y" 'unused 'y)
++    (should (equal phony-test--engine-calls '((dictionaries (color)))))))
++
++(ert-deftest phony-engine-hears-of-no-dictionaries ()
++  "After an export the engine hears about dictionaries even if there are none."
++  (phony-test-with-engine
++    (phony-defun a "a" t)
++    (should (equal (car phony-test--engine-calls) '(dictionaries nil)))))
++
++(ert-deftest phony-engine-unknown-warns-once-per-export ()
++  "An unknown engine is reported by the export, not by every sync."
++  (phony-test-with-engine
++    (let ((phony-recognition-engine 'phony-test-no-such-engine)
++          (warnings 0))
++      (cl-letf (((symbol-function 'display-warning)
++                 (lambda (&rest _) (cl-incf warnings))))
++        (phony-define-dictionary color '(("red" . red)))
++        (phony-defun paint ("paint" color) (ignore color))
++        (setq warnings 0)
++        (phony--export-all)
++        (phony--sync-state)
++        (phony-dictionary-put "blue" 'color 'blue))
++      (should (= warnings 1)))))
++
++(ert-deftest phony-obsolete-export-function-still-writes-files ()
++  "With `phony-export-function' and no engine, dictionaries and active rules are written."
++  (phony-test-with-engine-exports
++    (let* ((phony-output-directory (make-temp-file "phony-output" t))
++           (phony-export-function #'ignore)
++           (phony-recognition-engine nil))
++      (unwind-protect
++          (with-suppressed-warnings ((obsolete phony-export-function))
++            (setq phony-export-function #'always)
++            (phony-mode 1)
++            (phony-define-dictionary color '(("red" . red)))
++            (phony-defun paint ("paint" color) :mode text-mode (ignore color))
++            (with-temp-buffer
++              (text-mode)
++              (phony--sync-state))
++            (should (file-exists-p (phony--output-directory "dictionaries.json")))
++            (should (member "phony_paint"
++                            (with-temp-buffer
++                              (insert-file-contents (phony--output-directory "active-rules"))
++                              (split-string (buffer-string))))))
++        (phony-mode -1)
++        (delete-directory phony-output-directory t)))))
++
++(ert-deftest phony-engine-active-rules-sync-on-change ()
++  "The engine hears about active rules only when they change."
++  (phony-test-with-engine
++    (phony-defun in-text "in text" :mode text-mode t)
++    (with-temp-buffer
++      (phony--sync-state)
++      (phony--sync-state)
++      (text-mode)
++      (phony--sync-state)
++      (phony--sync-state))
++    (let ((syncs (seq-keep (lambda (call) (and (eq (car call) 'active) (cadr call)))
++                           (reverse phony-test--engine-calls))))
++      (should (= (length syncs) 2))
++      (should-not (memq 'in-text (car syncs)))
++      (should (memq 'in-text (cadr syncs))))))
++
++(ert-deftest phony-engine-diagnostics-block-only-on-error ()
++  "Engine warnings are shown; engine errors stop the export."
++  (phony-test-with-engine
++    (setq phony-test--engine-diagnostics
++          (list (phony-make-diagnostic "careful" 'warning)))
++    (phony-defun a "a" t)
++    (should (assq 'export phony-test--engine-calls))
++    (setq phony-test--engine-calls nil
++          phony-test--engine-diagnostics
++          (list (phony-make-diagnostic "unsupported")))
++    (phony-defun b "b" t)
++    (should-not (assq 'export phony-test--engine-calls))))
++
++(ert-deftest phony-export-to-writes-without-phony-mode ()
++  "`phony-export-to' writes the grammar in definition order without timers."
++  (phony-test
++    (let ((file (make-temp-file "phony-export"))
++          (timers (length timer-idle-list)))
++      (unwind-protect
++          (progn
++            (phony-define-dictionary color '(("red" . red)))
++            (phony-defun paint ("paint" color) (ignore color))
++            (phony-defun part "part" :interactive nil t)
++            (phony-export-to 'phony-test-engine file)
++            (should (equal (with-temp-buffer
++                             (insert-file-contents file)
++                             (read (current-buffer)))
++                           '((color dictionary nil)
++                             (paint procedure (phony-interactive-mode))
++                             (part procedure nil))))
++            (should (= timers (length timer-idle-list)))
++            (should-not phony-mode))
++        (delete-file file)))))
++
++(ert-deftest phony-export-to-refuses-no-engine ()
++  "`phony-export-to' needs an engine."
++  (phony-test
++    (phony-defun a "a" t)
++    (should-error (phony-export-to nil (make-temp-name "phony-export")))))
++
++(ert-deftest phony-rules-keep-definition-order-after-removal ()
++  "A rule defined after one was removed comes last."
++  (phony-test
++    (phony-defun a "a" t)
++    (phony-defun b "b" t)
++    (phony-remove-rule 'a)
++    (phony-defun c "c" t)
++    (should (equal (phony-grammar-rule-names (phony--finalize-grammar)) '(b c)))))
++
++(ert-deftest phony-export-to-refuses-errors ()
++  "`phony-export-to' signals on grammar errors and writes nothing."
++  (phony-test
++    (let ((file (make-temp-file "phony-export")))
++      (unwind-protect
++          (progn
++            (phony-defun broken ("x" undefined-rule) (ignore undefined-rule))
++            (should-error (phony-export-to 'phony-test-engine file)
++                          :type 'phony--grammar-error)
++            (should (zerop (file-attribute-size (file-attributes file)))))
++        (delete-file file)))))
++
++(ert-deftest phony-rule-properties ()
++  "Rules keep their properties, readable by name and from an AST."
++  (phony-test
++    (phony-define-dictionary color :properties (:kind slot) '(("red" . red)))
++    (phony-defun paint ("paint" color) :properties (:kind action :undo t) (ignore color))
++    (should (eq (phony-rule-property 'color :kind) 'slot))
++    (should (eq (phony-rule-property 'paint :kind) 'action))
++    (should (phony-rule-property 'paint :undo))
++    (phony--export-all)
++    (let* ((ast (car (car (phony-parse "paint red"))))
++           (rule (phony-ast-rule ast)))
++      (should (eq rule 'paint))
++      (should (eq (phony-rule-property rule :kind) 'action))
++      (should-not (phony-ast-rule ast (phony--make-grammar))))
++    (should-error (eval '(phony-defun bad "bad" :properties (:odd) t) t))))
++
++(ert-deftest phony-parse-ties-by-definition-order ()
++  "Parses of equal cost come in the order their rules were defined."
++  (phony-test
++    (phony-defun second-defined-later ("go" phony--builtin-word)
++      (ignore phony--builtin-word) 'b)
++    (phony-defun first-defined ("go" phony--builtin-word)
++      (ignore phony--builtin-word) 'a)
++    (phony-defun exact "go home" 'exact)
++    (phony--export-all)
++    (should (equal (mapcar (lambda (parse) (phony-ast-rule (car parse)))
++                           (phony-parse "go home"))
++                   '(exact second-defined-later first-defined)))
++    (should (equal (mapcar #'cdr (phony-parse-with-costs "go home")) '(0 1 1)))))
++
++(ert-deftest phony-engine-model ()
++  "The public model describes rules without internal structures."
++  (phony-test
++    (phony-define-module sealed)
++    (phony-define-dictionary color :properties (:kind slot) '(("red" . red) ("navy blue" . navy)))
++    (phony-define-open-rule thing :alternatives (paint))
++    (phony-defun paint ("paint" (c color) (? "now")) :interactive (text-mode) (ignore c))
++    (phony-defun hidden "hidden" :module sealed t)
++    (let ((grammar (phony--finalize-grammar)))
++      (should (equal (phony-grammar-rule-names grammar)
++                     '(color thing paint hidden)))
++      (should (equal (phony-grammar-modules grammar) '((sealed))))
++      (should (eq (phony-rule-type 'thing grammar) 'open))
++      (should (equal (phony-rule-alternatives 'thing grammar) '(paint)))
++      (should (equal (phony-rule-pattern 'paint grammar) '(seq "paint" (c color) (\? "now"))))
++      (should (equal (phony-rule-interactive-modes 'paint grammar) '(text-mode)))
++      (should-not (phony-rule-interactive-modes 'hidden grammar))
++      (should-not (phony-rule-interactive-p 'paint grammar))
++      (with-temp-buffer
++        (text-mode)
++        (should (phony-rule-interactive-p 'paint grammar)))
++      (should (equal (phony-rule-references 'paint grammar) '(color)))
++      (should (equal (phony-rule-properties 'color grammar) '(:kind slot)))
++      (should (equal (phony-dictionary-entries 'color grammar)
++                     '(("red" . red) ("navy blue" . navy))))
++      (should (phony-rule-reachable-p 'color grammar))
++      (should-not (phony-rule-reachable-p 'hidden grammar)))))
++
++(ert-deftest phony-current-grammar-without-phony-mode ()
++  "The current grammar parses definitions and dictionary updates, no export needed."
++  (phony-test
++    (phony-define-module tools)
++    (phony-define-dictionary color '(("red" . red)))
++    (phony-defun paint ("paint" color) :interactive t :module tools color)
++    (should-not (phony-parse "paint red" (phony-current-grammar)))
++    (let ((grammar (phony-current-grammar '(tools))))
++      (should (equal (phony-evaluate-ast (car (car (phony-parse "paint red" grammar))) grammar)
++                     'red))
++      (phony-dictionary-put "blue" 'color 'blue)
++      (should (phony-parse "paint blue" grammar)))
++    (should-error (phony-current-grammar '(no-such-module)))
++    (phony-defun wipe "wipe" :interactive t :module tools 'wiped)
++    (should (phony-parse "wipe" (phony-current-grammar '(tools))))))
++
++(ert-deftest phony-parse-cache-follows-modes-and-dictionaries ()
++  "Parses cached across utterances see mode and dictionary changes."
++  (phony-test
++    (phony-define-dictionary color '(("red" . red)))
++    (phony-defun in-text "in text" :mode text-mode 'in-text)
++    (phony-defun paint ("paint" (c color)) c)
++    (phony--export-all)
++    (should (eq (phony-test--evaluate "paint red") 'red))
++    (should-error (phony-test--evaluate "in text"))
++    (with-temp-buffer
++      (text-mode)
++      (should (eq (phony-test--evaluate "in text") 'in-text)))
++    (should-error (phony-test--evaluate "in text"))
++    (should-error (phony-test--evaluate "paint blue"))
++    (phony-dictionary-put "blue" 'color 'blue)
++    (should (eq (phony-test--evaluate "paint blue") 'blue))))
++
++(ert-deftest phony-parse-shared-rule-in-many-alternatives ()
++  "A rule used by many alternatives still parses in each of them."
++  (phony-test
++    (phony-define-dictionary color '(("red" . red) ("blue" . blue)))
++    (phony-defun a ("alpha" (c color)) (list 'a c))
++    (phony-defun b ("bravo" (c color)) (list 'b c))
++    (phony-defun c ("charlie" (c color)) (list 'c c))
++    (phony-defun d ("delta" (c color)) (list 'd c))
++    (phony-defun e ("echo" (c color)) (list 'e c))
++    (phony--export-all)
++    (should (equal (phony-evaluate "alpha red echo blue delta red")
++                   '((a red) (e blue) (d red))))))
++
++(ert-deftest phony-parse-cache-follows-redefined-normalizer ()
++  "Redefining the normalizer function takes effect on the next parse."
++  (phony-test
++    (defalias 'phony-test--normalizer #'identity)
++    (phony-experimental-set-parser-literal-normalizer 'phony-test--normalizer)
++    (phony-define-dictionary color '(("Red" . red)))
++    (phony-defun a "Alpha" 'a)
++    (phony-defun paint ("paint" (c color)) c)
++    (phony--export-all)
++    (should-error (phony-test--evaluate "alpha"))
++    (should-error (phony-test--evaluate "paint red"))
++    (defalias 'phony-test--normalizer #'downcase)
++    (should (eq (phony-test--evaluate "alpha") 'a))
++    (should (eq (phony-test--evaluate "paint red") 'red))))
++
++(ert-deftest phony-parse-follows-active-modes ()
++  "Parsing the same utterance again sees modes turned on since."
++  (phony-test
++    (defvar phony-test-extra-mode nil)
++    (phony-defun extra "extra" :interactive t :mode phony-test-extra-mode 'extra)
++    (let ((grammar (phony-current-grammar)))
++      (should-not (phony-parse "extra" grammar))
++      (let ((global-minor-modes (cons 'phony-test-extra-mode global-minor-modes)))
++        (should (phony-parse "extra" grammar)))
++      (should-not (phony-parse "extra" grammar)))))
++
++(ert-deftest phony-parse-normalize-function ()
++  "`phony-parse-normalize-function' lets other spellings match."
++  (phony-test
++    (phony-define-dictionary friend '(("Bob" . "B")))
++    (phony-defun greet ("Greet" friend) friend)
++    (phony--export-all)
++    (should-error (phony-test--evaluate "greet bob"))
++    (let ((phony-parse-normalize-function #'downcase))
++      (should (equal (phony-test--evaluate "greet bob") "B")))))
++
++(ert-deftest phony-parse-follows-function ()
++  "Only the commands the follows function allows chain."
++  (phony-test
++    (phony-defun word-a "a" :interactive t 'a)
++    (phony-defun word-b "b" :interactive t 'b)
++    (phony-defun sep "then" :interactive t 'sep)
++    (let ((grammar (phony-current-grammar))
++          (rules (lambda (parse) (mapcar (lambda (ast) (phony-ast-rule ast (phony-current-grammar))) parse))))
++      (should (equal (mapcar rules (phony-parse "a b" grammar)) '((word-a word-b))))
++      (let ((phony-parse-follows-function
++             (lambda (previous next)
++               (pcase previous
++                 ('sep (memq next '(word-a word-b)))
++                 ('nil (not (eq next 'sep)))
++                 (_ (memq next '(sep nil)))))))
++        (should-not (phony-parse "a b" grammar))
++        (should-not (phony-parse "then a" grammar))
++        (should-not (phony-parse "a then" grammar))
++        (should (equal (mapcar rules (phony-parse "a then b" grammar))
++                       '((word-a sep word-b))))))))
++
++(ert-deftest phony-parse-follows-function-allows-end-anchors ()
++  "A command that may not end the utterance may precede an end-anchored one."
++  (phony-test
++    (phony-defun word-a "a" :interactive t 'a)
++    (phony-defun stop "stop" :interactive t :anchor-end t 'stop)
++    (let ((grammar (phony-current-grammar))
++          (phony-parse-follows-function
++           (lambda (previous next) (or (not (eq previous 'word-a)) next))))
++      (should-not (phony-parse "a" grammar))
++      (should (equal (mapcar (lambda (ast) (phony-ast-rule ast grammar))
++                             (car (phony-parse "a stop" grammar)))
++                     '(word-a stop))))))
++
++(ert-deftest phony-evaluate-ast-keeps-exports ()
++  "An export while evaluating an AST is the grammar parsed against after."
++  (phony-test
++    (phony-define-module extra)
++    (phony-defun enable "enable extra" :interactive t (phony-enable-module 'extra))
++    (phony-defun extra-command "extra" :interactive t :module extra 'extra)
++    (phony-mode 1)
++    (should-not (phony-parse "extra"))
++    (phony-evaluate-ast (car (car (phony-parse "enable extra"))) phony--exported-grammar)
++    (should (phony-parse "extra"))))
++
+ ;;; test.el ends here
+diff --git a/phony-engine.el b/phony-engine.el
+new file mode 100644
+index 0000000..ebabc5b
+--- /dev/null
++++ b/phony-engine.el
+@@ -0,0 +1,143 @@
++;;; phony-engine.el --- Public grammar model for recognition engines -*- lexical-binding: t; -*-
++
++;; Copyright (C) 2026 Erik Präntare
++
++;; Author: Erik Präntare <erik@prantare.xyz>
++
++;; This program is free software; you can redistribute it and/or
++;; modify it under the terms of the GNU Affero General Public License
++;; as published by the Free Software Foundation, either version 3 of
++;; the License, or (at your option) any later version.
++
++;; This program is distributed in the hope that it will be useful,
++;; but WITHOUT ANY WARRANTY; without even the implied warranty of
++;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++;; GNU Affero General Public License for more details.
++
++;; You should have received a copy of the GNU Affero General Public
++;; License along with this program.  If not, see
++;; <http://www.gnu.org/licenses/>.
++
++;;; Commentary:
++
++;; Functions for recognition engines to read the finalized grammar
++;; they are given without depending on phony's internal structures.
++;; Rules are named by the symbols users define them with; rules phony
++;; generates are left out.  Patterns are in the syntax of `phony-defun'.
++;;
++;; To add an engine, register it with `phony-register-engine' and
++;; specialize the `phony-engine-' generic functions on it.
++
++;;; Code:
++
++(require 'phony)
++(require 'phony-serialize-syntax)
++
++(defconst phony-engine-model-version 1
++  "Version of the model these functions expose.
++It is incremented when one of them changes incompatibly.")
++
++(defun phony-engine--rule (name grammar)
++  "Return the rule NAME in GRAMMAR, or signal an error."
++  (or (phony--get-rule name grammar)
++      (error "No rule named `%s'" name)))
++
++(defun phony-grammar-rule-names (grammar)
++  "Return the names of the rules in GRAMMAR, in definition order."
++  (thread-last
++    (phony--get-rules grammar)
++    (seq-remove #'phony--rule-generated-p)
++    (mapcar #'phony--rule-name)))
++
++(defun phony-grammar-modules (grammar)
++  "Return an alist of the modules of GRAMMAR to whether they are enabled."
++  (mapcar (lambda (module)
++            (cons (phony--module-name module) (phony--module-enabled-p module)))
++          (phony--modules grammar)))
++
++(defun phony-rule-type (name grammar)
++  "Return the type of rule NAME in GRAMMAR.
++This is one of `procedure', `dictionary', `open' and `interface'."
++  (cl-etypecase (phony-engine--rule name grammar)
++    (phony--procedure-rule 'procedure)
++    (phony--dictionary 'dictionary)
++    (phony--open-rule 'open)
++    (phony--interface-rule 'interface)))
++
++(defun phony-rule-documentation (name grammar)
++  "Return the documentation string of rule NAME in GRAMMAR."
++  (phony--rule-documentation (phony-engine--rule name grammar)))
++
++(defun phony-rule-module (name grammar)
++  "Return the module of rule NAME in GRAMMAR, or nil."
++  (phony--rule-module (phony-engine--rule name grammar)))
++
++(defun phony-rule-modes (name grammar)
++  "Return the modes under which rule NAME in GRAMMAR is active.
++The symbol `global' means always."
++  (phony--rule-modes (phony-engine--rule name grammar)))
++
++(defun phony-rule-properties (name grammar)
++  "Return the properties plist of rule NAME in GRAMMAR.
++`phony-rule-property' reads one property without a grammar."
++  (phony--rule-properties (phony-engine--rule name grammar)))
++
++(defun phony-rule-interactive-modes (name grammar)
++  "Return the modes under which rule NAME in GRAMMAR can be said alone.
++Return nil if it is never interactive, which includes rules of disabled
++modules."
++  (and-let* ((wrapper (phony--interactive-wrapper name grammar)))
++    (phony--rule-modes wrapper)))
++
++(defun phony-rule-interactive-p (name grammar)
++  "Return non-nil if rule NAME in GRAMMAR can be said alone now."
++  (and-let* ((wrapper (phony--interactive-wrapper name grammar)))
++    (phony--rule-active-p wrapper)))
++
++(defun phony-rule-anchors (name grammar)
++  "Return (BEGINNING . END) for procedure rule NAME in GRAMMAR.
++Each is non-nil if the rule must begin or end the utterance."
++  (let ((rule (phony-engine--rule name grammar)))
++    (cons (phony--procedure-rule-anchor-beginning-p rule)
++          (phony--procedure-rule-anchor-end-p rule))))
++
++(defun phony-rule-pattern (name grammar)
++  "Return the pattern of procedure rule NAME in GRAMMAR.
++It is in the syntax of `phony-defun', as (seq PATTERNS...), with every
++argument binding explicit as (ARG PATTERN) and the free-text patterns as
++the symbols `phony--builtin-word' and `phony--builtin-phrase'."
++  (phony--unparse (phony--procedure-rule-pattern (phony-engine--rule name grammar))))
++
++(defun phony-rule-alternatives (name grammar)
++  "Return the names of the alternatives of open rule NAME in GRAMMAR.
++These include the rules contributing to it, sorted by name."
++  (mapcar #'phony--name
++          (phony--open-rule-effective-alternatives-references
++           (phony-engine--rule name grammar))))
++
++(defun phony-interface-provider (name grammar)
++  "Return the name of the rule providing interface NAME in GRAMMAR, or nil."
++  (and-let* ((provider (phony--interface-resolved-provider
++                        (phony-engine--rule name grammar))))
++    (phony--rule-name provider)))
++
++(defun phony-rule-references (name grammar)
++  "Return the names of the rules rule NAME in GRAMMAR may match directly."
++  (seq-uniq (mapcar #'phony--name
++                    (phony--product-references (phony-engine--rule name grammar)))))
++
++(defun phony-rule-reachable-p (name grammar)
++  "Return non-nil if rule NAME can be part of a match in GRAMMAR."
++  (phony--rule-reachable-p (phony-engine--rule name grammar)))
++
++(defun phony-rule-active-p (name grammar)
++  "Return non-nil if rule NAME in GRAMMAR is active now."
++  (phony--rule-active-p (phony-engine--rule name grammar)))
++
++(defun phony-dictionary-entries (name grammar)
++  "Return the entries of dictionary NAME in GRAMMAR as an alist.
++Keys are the utterances and values their values."
++  (copy-sequence (phony--dictionary-mapping (phony-engine--rule name grammar))))
++
++(provide 'phony-engine)
++;;; phony-engine.el ends here

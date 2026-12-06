@@ -6,6 +6,12 @@ EMACS=${EMACS:-emacs}
 
 step() { printf '\n== %s\n' "$1"; }
 
+step "phony export"
+VOXMACS_EXPORTED_VOCABULARY=$(mktemp --suffix=.json)
+trap 'rm -f "$VOXMACS_EXPORTED_VOCABULARY"' EXIT
+export VOXMACS_EXPORTED_VOCABULARY
+tools/phony-export.sh "$VOXMACS_EXPORTED_VOCABULARY"
+
 step "go vet / go test"
 (cd helper && go vet ./... && go test -count=1 ./...)
 

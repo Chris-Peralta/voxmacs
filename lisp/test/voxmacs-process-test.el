@@ -461,7 +461,9 @@ Inside BODY, `received' returns the messages the helper got."
   (let* ((check "(progn (require 'voxmacs)
                          (prin1 (list (key-binding [voxmacs-say]) (memq #'voxmacs--before-exit kill-emacs-hook)
                                       (memq #'voxmacs-commands--after-load after-load-functions)
-                                      (memq #'voxmacs-voice-command mc--default-cmds-to-run-once)))
+                                      (memq #'voxmacs-voice-command mc--default-cmds-to-run-once)
+                                      phony-mode phony-recognition-engine (not (eq phony-ast-evaluation-function #'phony-generate-event))
+                                      (alist-get 'voxmacs (phony-grammar-modules phony--default-grammar))))
                          (voxmacs-mode 1)
                          (prin1 (and (key-binding [voxmacs-say]) (memq #'voxmacs-say-chuck mc--default-cmds-to-run-once) t))
                          (voxmacs-mode -1)
@@ -471,4 +473,4 @@ Inside BODY, `received' returns the messages the helper got."
                 (apply #'call-process (expand-file-name invocation-name invocation-directory) nil standard-output nil
                        "-Q" "-batch" (append (mapcan (lambda (dir) (list "-L" dir)) load-path)
                                              (list "--eval" check))))))
-    (should (string-suffix-p "(nil nil nil nil)t(nil nil nil)" (string-trim out)))))
+    (should (string-suffix-p "(nil nil nil nil nil nil nil nil)t(nil nil nil)" (string-trim out)))))

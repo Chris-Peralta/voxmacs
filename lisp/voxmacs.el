@@ -2,7 +2,7 @@
 
 ;; SPDX-License-Identifier: AGPL-3.0-or-later
 ;; Version: 0.0.0
-;; Package-Requires: ((emacs "30.1") (hatty "2.2.0") (cursorfree "1.1.0") (multiple-cursors "1.4.0"))
+;; Package-Requires: ((emacs "30.1") (hatty "2.2.0") (cursorfree "1.1.0") (multiple-cursors "1.4.0") (phony "4.1.0"))
 ;; URL: https://github.com/voxmacs/voxmacs
 
 ;;; Commentary:
@@ -13,6 +13,7 @@
 ;;; Code:
 
 (require 'voxmacs-grammar)
+(require 'voxmacs-vocabulary)
 (require 'voxmacs-hats)
 (require 'voxmacs-actions)
 (require 'voxmacs-edits)
@@ -73,6 +74,37 @@ minor mode lighters still show.")
                                 'face 'warning)
                     (voxmacs-heard-mode-line)))))
 
+(defcustom voxmacs-phony-engine t
+  "Whether `voxmacs-mode' makes voxmacs phony's recognition engine, so
+the commands you define with `phony-defun' are said through voxmacs.
+Turn it off to keep another engine, such as Talon."
+  :type 'boolean
+  :group 'voxmacs)
+
+(defvar voxmacs--phony-before nil
+  "phony's engine, evaluation function and mode before `voxmacs-mode'.")
+
+(defun voxmacs--phony-take ()
+  "Make voxmacs phony's engine, as `voxmacs-phony-engine' says."
+  (when (and voxmacs-phony-engine (not voxmacs--phony-before))
+    (setq voxmacs--phony-before (list phony-recognition-engine phony-ast-evaluation-function phony-mode)
+          voxmacs--phony-evaluation-function phony-ast-evaluation-function
+          phony-recognition-engine 'voxmacs
+          phony-ast-evaluation-function #'voxmacs--evaluate-phony)
+    (phony-mode 1)
+    ;; phony exports when next idle; the helper may start before that.
+    (voxmacs-grammar--refresh-user (phony-current-grammar))))
+
+(defun voxmacs--phony-release ()
+  "Give phony back the engine it had before `voxmacs--phony-take'."
+  (when voxmacs--phony-before
+    (pcase-let ((`(,engine ,evaluate ,mode) voxmacs--phony-before))
+      (setq phony-recognition-engine engine
+            phony-ast-evaluation-function evaluate
+            voxmacs--phony-before nil)
+      (if mode (phony-request-export) (phony-mode -1)))
+    (voxmacs-grammar-set-user-commands nil)))
+
 ;;;###autoload
 (define-minor-mode voxmacs-mode
   "Show hats everywhere and the voice state in the mode line."
@@ -89,8 +121,10 @@ minor mode lighters still show.")
         (add-hook 'after-load-functions #'voxmacs-commands--after-load)
         (add-hook 'kill-emacs-hook #'voxmacs--before-exit)
         (add-hook 'post-command-hook #'voxmacs--after-command)
-        (add-hook 'post-command-hook #'voxmacs-help-suggest))
+        (add-hook 'post-command-hook #'voxmacs-help-suggest)
+        (voxmacs--phony-take))
     (voxmacs-off)
+    (voxmacs--phony-release)
     (setq mode-line-misc-info (delete voxmacs--mode-line-entry mode-line-misc-info))
     (remove-hook 'help-fns-describe-function-functions #'voxmacs-help-describe-function)
     (voxmacs-hats-disable)

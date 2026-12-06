@@ -201,6 +201,13 @@
 ;; A command heard wrongly is typed as a name too.
 (setopt voxmacs-mixed-code-names t)
 
+;;; Your own commands
+
+;; Keep phony for Talon.  By default `voxmacs-mode' makes voxmacs
+;; phony's recognition engine, so Talon stops hearing your phony
+;; commands.  Set this before `voxmacs-mode' turns on.
+(setopt voxmacs-phony-engine nil)
+
 ;;; Microphone
 
 ;; Leave the microphone's level alone.  By default speech that is too

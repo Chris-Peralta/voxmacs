@@ -4,7 +4,7 @@
 # families' commands (testdata/family-commands.txt).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-emacs=(emacs -Q --batch -L lisp -L .deps/hatty.el -L .deps/cursorfree.el -L .deps/multiple-cursors.el)
+emacs=(emacs -Q --batch -L lisp -L .deps/hatty.el -L .deps/cursorfree.el -L .deps/multiple-cursors.el -L .deps/phony.el -L .deps/simulacrum.el)
 "${emacs[@]}" \
   --eval '(progn (require (quote voxmacs-commands)) (voxmacs-commands-refresh)
             (princ (format "# %s\n" emacs-version))

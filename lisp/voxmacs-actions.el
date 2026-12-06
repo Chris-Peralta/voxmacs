@@ -626,9 +626,9 @@ not a command."
         (voxmacs--end-chain voxmacs--chain))
       (setq voxmacs--chain nil voxmacs--chain-next nil)
       (pcase-let* ((`(,words . ,cmd) (car commands))
-                   (props (if-let* ((action (plist-get cmd :action)))
-                              (voxmacs--action action)
-                            (voxmacs--command (plist-get cmd :command))))
+                   (props (cond ((plist-get cmd :action) (voxmacs--action (plist-get cmd :action)))
+                                ((plist-get cmd :phony) '(:function voxmacs--run-phony :history nil))
+                                (t (voxmacs--command (plist-get cmd :command)))))
                    (rest (plist-get chain :rest)))
         (if (null cmd)
             (voxmacs--report text (if (eq voxmacs-state 'asleep) 'ignored 'rejected)
@@ -643,6 +643,21 @@ not a command."
             (cond ((and rest (not (eq result 'failed))) (voxmacs--run-next-of chain))
                   (chain (voxmacs--end-chain chain))))
           (plist-get props :command))))))
+
+(cl-defun voxmacs--run-phony (&key ast grammar &allow-other-keys)
+  "Run the user's phony rule matched by AST, as phony evaluates it."
+  (phony-evaluate-ast ast grammar)
+  nil)
+
+(defvar voxmacs--phony-evaluation-function #'phony-generate-event
+  "`phony-ast-evaluation-function' before `voxmacs-mode' set it.")
+
+(defun voxmacs--evaluate-phony (ast)
+  "Run AST, from phony's own parse: a voxmacs command as if heard, any
+other as `voxmacs--phony-evaluation-function' does."
+  (if (phony-rule-property (phony-ast-rule ast) :part)
+      (voxmacs--run (string-join (cdr (phony-evaluate-ast ast)) " "))
+    (funcall voxmacs--phony-evaluation-function ast)))
 
 (defun voxmacs--run-next-of (chain)
   "Queue CHAIN's next command before any other waiting voice command."
