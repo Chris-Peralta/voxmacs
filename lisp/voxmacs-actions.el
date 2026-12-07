@@ -877,5 +877,54 @@ keywords.  Return markers around each region \"that\" names afterwards."
            (cons at (copy-marker (+ at (length content)) t))))))
    dests))
 
+;;;; For the user's phony rules
+
+;; As Cursorless's public Talon API: the rules `voxmacs-target' and
+;; `voxmacs-destination' say targets, and these functions act on their
+;; values.  All a user's command does is one voice command.
+
+(phony-defun voxmacs-destination ((position voxmacs-position) (target voxmacs-target))
+  "Where `voxmacs-insert' puts text: \"to\" a target, replacing it, or
+\"before\" or \"after\" it."
+  :module voxmacs :interactive nil
+  (list :position position :target target))
+
+(defun voxmacs--user-pieces (target)
+  "The pieces the `voxmacs-target' value TARGET names, or refuse."
+  (let ((spec (voxmacs--infer-its (voxmacs-grammar--target (cons "target" target)))))
+    (when (voxmacs--store spec) (user-error "%s is not in a buffer" (plist-get spec :mark)))
+    (or (voxmacs--pieces spec) (user-error "nothing there"))))
+
+(defun voxmacs-regions (target)
+  "The regions TARGET, a `voxmacs-target' value, names: a list of (BEG
+. END), one per target, so \"air and bomb\" is two."
+  (mapcar #'voxmacs--region (voxmacs--user-pieces target)))
+
+(defun voxmacs-get-text-list (target)
+  "The text of each target TARGET, a `voxmacs-target' value, names."
+  (mapcar #'cursorfree-get (voxmacs--user-pieces target)))
+
+(defun voxmacs-get-text (target)
+  "The text TARGET, a `voxmacs-target' value, names, several targets
+joined as \"copy\" joins them."
+  (voxmacs--joined (voxmacs--user-pieces target)))
+
+(defun voxmacs-command (action target)
+  "Run the voxmacs ACTION, named as `voxmacs-define-action' names it
+\(\"chuck\"), on TARGET, a `voxmacs-target' value."
+  (voxmacs--run-action action (voxmacs-grammar--target (cons "target" target))))
+
+(defun voxmacs-insert (destination text)
+  "Put TEXT at DESTINATION, a `voxmacs-destination' value."
+  (let ((dests (voxmacs--user-pieces (plist-get destination :target))))
+    (voxmacs--edit (lambda () (voxmacs--put text (plist-get destination :position) dests))
+                   (mapcar #'cursorfree-buffer dests))))
+
+(defun voxmacs-reformat (target formatter)
+  "Reformat what TARGET, a `voxmacs-target' value, names with FORMATTER,
+a word of the formatter slot (\"snake\")."
+  (voxmacs--run-action "format" (append (voxmacs-grammar--target (cons "target" target))
+                                        (list :formatter formatter))))
+
 (provide 'voxmacs-actions)
 ;;; voxmacs-actions.el ends here

@@ -82,12 +82,22 @@ Turn it off to keep another engine, such as Talon."
   :group 'voxmacs)
 
 (defvar voxmacs--phony-before nil
-  "phony's engine, evaluation function and mode before `voxmacs-mode'.")
+  "phony's engine, evaluation function and mode before `voxmacs-mode',
+and whether it made voxmacs provide phony-stdlib's interfaces.")
+
+(defun voxmacs--provide-stdlib (on)
+  "Provide phony-stdlib's interfaces from voxmacs when ON, unless another
+module provides them, or stop providing them.  Return whether it changed."
+  (let ((now (voxmacs-compat-provider-module 'phony-stdlib)))
+    (cond
+     ((and on (null now)) (voxmacs-compat-set-provider-module 'phony-stdlib 'voxmacs) t)
+     ((and (not on) (eq now 'voxmacs)) (voxmacs-compat-set-provider-module 'phony-stdlib nil) t))))
 
 (defun voxmacs--phony-take ()
   "Make voxmacs phony's engine, as `voxmacs-phony-engine' says."
   (when (and voxmacs-phony-engine (not voxmacs--phony-before))
-    (setq voxmacs--phony-before (list phony-recognition-engine phony-ast-evaluation-function phony-mode)
+    (setq voxmacs--phony-before (list phony-recognition-engine phony-ast-evaluation-function phony-mode
+                                      (voxmacs--provide-stdlib t))
           voxmacs--phony-evaluation-function phony-ast-evaluation-function
           phony-recognition-engine 'voxmacs
           phony-ast-evaluation-function #'voxmacs--evaluate-phony)
@@ -98,7 +108,8 @@ Turn it off to keep another engine, such as Talon."
 (defun voxmacs--phony-release ()
   "Give phony back the engine it had before `voxmacs--phony-take'."
   (when voxmacs--phony-before
-    (pcase-let ((`(,engine ,evaluate ,mode) voxmacs--phony-before))
+    (pcase-let ((`(,engine ,evaluate ,mode ,provided) voxmacs--phony-before))
+      (when provided (voxmacs--provide-stdlib nil))
       (setq phony-recognition-engine engine
             phony-ast-evaluation-function evaluate
             voxmacs--phony-before nil)

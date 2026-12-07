@@ -78,12 +78,56 @@ practice text.
 
   "salute morning" then types "Good morning", alone or in a chain like
   any other command ("chuck air then salute morning then salute
-  evening"). Words, dictionaries, `(| ...)`
-  and `(? ...)` work, and free words (`phony--builtin-phrase`) at the
-  end. A rule built on other rules is left out with a warning. voxmacs
+  evening"). Rules may use anything phony's Talon export can: words,
+  dictionaries, other rules, open rules and interfaces, `(| ...)`, `(?
+  ...)`, `(+ ...)` and `(* ...)`, one free word (`phony--builtin-word`)
+  and free words (`phony--builtin-phrase`) anywhere. A rule that refers
+  to itself is left out with a warning, as phony refuses it too. voxmacs
   hasn't measured your words, so the recognizer may confuse them with
-  its own. While `voxmacs-mode` is on, voxmacs is phony's recognition
-  engine.
+  its own, and free words before more words keep the recognizer's
+  spelling rather than the dictation model's. While `voxmacs-mode` is
+  on, voxmacs is phony's recognition engine.
+
+  A command of yours that takes the same words as one of voxmacs's runs
+  instead of it, and phony warns of it, naming both.
+
+  Commands on targets work as with Cursorless's public Talon API. The
+  rule `voxmacs-target` is a target, said as voxmacs's actions say
+  theirs, and `voxmacs-destination` is "to", "before" or "after" one.
+  These take their values:
+
+  | voxmacs | Cursorless |
+  | --- | --- |
+  | `(voxmacs-command ACTION TARGET)` | `user.cursorless_command` |
+  | `(voxmacs-get-text TARGET)` | `user.cursorless_get_text` |
+  | `(voxmacs-get-text-list TARGET)` | `user.cursorless_get_text_list` |
+  | `(voxmacs-insert DESTINATION TEXT)` | `user.cursorless_insert` |
+  | `(voxmacs-reformat TARGET FORMATTER)` | `user.cursorless_reformat` |
+  | `(voxmacs-regions TARGET)` | |
+
+  ACTION is a voxmacs action's words, such as "chuck", and FORMATTER a
+  formatter's, such as "snake". `voxmacs-regions` gives a list of (BEG
+  . END), one per target.
+
+  ```elisp
+  (phony-defun my-scout ("scout" (target voxmacs-target)) :interactive t
+    (browse-url (concat "https://duckduckgo.com/?q="
+                        (url-hexify-string (voxmacs-get-text target)))))
+  (phony-defun my-shout ("shout" (target voxmacs-target)) :interactive t
+    (dolist (region (voxmacs-regions target))
+      (upcase-region (car region) (cdr region))))
+  ```
+
+  "shout air and blue bomb" upcases both tokens, as one command that
+  "scratch that" undoes, however many edits it makes. A target that
+  names nothing refuses the command.
+
+  While voxmacs is phony's engine, phony-stdlib's `letter`, `digit`,
+  `number` and `ordinal` are said with voxmacs's words ("air", "twenty
+  three", "third"), unless you provide them yourself.
+  cursorfree-phony.el's commands are said too, but most take voxmacs's
+  words and would replace voxmacs's commands, so leave its module off
+  and write the commands you miss on `voxmacs-target`.
 
   If you already use phony with Talon, turning on `voxmacs-mode` takes
   phony away from Talon: phony stops updating Talon's files, but Talon

@@ -179,7 +179,11 @@ commands, scopes...), not joining words such as "at". Renaming "split"
 renames it in "split right" and the other split commands too. Custom actions
 are `voxmacs-custom-actions`, not actions_custom.csv, and custom
 commands `voxmacs-custom-commands`, not .talon files; both call Emacs
-commands. `voxmacs-define-commands` takes `:when` with a mode, for
+commands. Commands that run Lisp are `phony-defun`s, not .talon files:
+one on targets takes `voxmacs-target` for `<user.cursorless_target>`
+and `voxmacs-destination` for `<user.cursorless_destination>`, and
+calls `voxmacs-command`, `voxmacs-get-text`, `voxmacs-insert` and the
+others for Cursorless's actions of those names. `voxmacs-define-commands` takes `:when` with a mode, for
 commands heard only while it is on, `voxmacs-define-actions` does the
 same for actions, and `voxmacs-define-family` makes a mode's keymap, or
 a list of its commands, into commands, as "merge" does for smerge. A
