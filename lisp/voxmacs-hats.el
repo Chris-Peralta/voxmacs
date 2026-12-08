@@ -121,7 +121,7 @@ Quitting with a screen full of hat images, as in the tutorial, has frozen
 the display."
   (when global-hatty-mode
     (global-hatty-mode -1)
-    (clear-image-cache t)
+    (when (fboundp 'clear-image-cache) (clear-image-cache t))
     (redisplay t)))
 
 (defvar voxmacs-hats-test-map nil

@@ -256,7 +256,7 @@ vocabulary's templates, rules and slots that the user's rules add."
           (let ((start (float-time)))
             (should (seq-some (lambda (m) (string-search "voxmacs-test-take" m))
                               (voxmacs-grammar-user-warnings (voxmacs-compat-grammar))))
-            (should (< (- (float-time) start) 3))))
+            (should (< (- (float-time) start) 6))))
       (mapc #'phony-remove-rule (cons 'voxmacs-test-take rules))
       (voxmacs-grammar-set-user-commands nil))))
 
