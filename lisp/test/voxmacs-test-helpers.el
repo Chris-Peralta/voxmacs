@@ -122,4 +122,11 @@ word \"bravo\" and default on \"alpha\"."
        (goto-char (1+ (string-search ,pos ,text)))
        ,@body)))
 
+;; The grammar the helper is sent
+
+(defun voxmacs-test-sent-templates (vocabulary)
+  "The text of each template the helper is sent for VOCABULARY."
+  (mapcar (lambda (template) (alist-get 'text template))
+          (alist-get 'templates (voxmacs-grammar-protocol-vocabulary vocabulary))))
+
 (provide 'voxmacs-test-helpers)

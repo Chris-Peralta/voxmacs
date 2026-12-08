@@ -54,20 +54,29 @@ nil picks `code' in programming modes, wherever a tree-sitter parser is
 active, under a forced language and in Org and Markdown buffers with code
 blocks, and `awake' elsewhere.")
 
+(defun voxmacs--code-vocabulary (mixed)
+  "The vocabulary the command set has a code buffer heard with, while
+MIXED or awake, or nil when it names none."
+  (funcall (if mixed #'cdr #'car) (voxmacs-phony-data :code)))
+
 (defun voxmacs-buffer-vocabulary ()
   (or voxmacs-vocabulary
-      (if (or (derived-mode-p 'prog-mode) (voxmacs-scopes--treesit-p) (voxmacs-languages-code-p)) 'code 'awake)))
+      (and (or (derived-mode-p 'prog-mode) (voxmacs-scopes--treesit-p) (voxmacs-languages-code-p))
+           (voxmacs--code-vocabulary nil))
+      'awake))
 
 (defun voxmacs-awake-vocabulary ()
   "The vocabulary while awake: that of the selected window's buffer, or
-`code' when another visible window shows code, since hats there can be
-targets.  A prompt keeps the vocabulary of the window it was opened from."
+the code vocabulary when another visible window shows code, since hats
+there can be targets.  A prompt keeps the vocabulary of the window it
+was opened from."
   (with-current-buffer (window-buffer (or (minibuffer-selected-window) (selected-window)))
-    (let ((own (voxmacs-buffer-vocabulary)))
-      (if (and (eq own 'awake) (not voxmacs-vocabulary)
-               (seq-some (lambda (w) (with-current-buffer (window-buffer w) (eq (voxmacs-buffer-vocabulary) 'code)))
+    (let ((own (voxmacs-buffer-vocabulary))
+          (code (voxmacs--code-vocabulary nil)))
+      (if (and code (eq own 'awake) (not voxmacs-vocabulary)
+               (seq-some (lambda (w) (with-current-buffer (window-buffer w) (eq (voxmacs-buffer-vocabulary) code)))
                          (window-list-1 nil 'nomini 'visible)))
-          'code
+          code
         own))))
 
 (defvar voxmacs-state 'awake
@@ -90,7 +99,8 @@ targets.  A prompt keeps the vocabulary of the window it was opened from."
   (cond ((eq voxmacs-state 'asleep) 'asleep)
         ((eq voxmacs-speech-mode 'dictation) 'dictation)
         ((eq voxmacs-speech-mode 'mixed)
-         (if (eq (voxmacs-awake-vocabulary) 'code) 'mixed-code 'mixed))
+         (or (and (eq (voxmacs-awake-vocabulary) (voxmacs--code-vocabulary nil)) (voxmacs--code-vocabulary t))
+             'mixed))
         (t (voxmacs-awake-vocabulary))))
 
 (defvar voxmacs-command-functions nil

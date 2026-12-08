@@ -5,8 +5,8 @@
 ;;; Commentary:
 
 ;; Parses command text into plists with phony, against the rules of
-;; `voxmacs-vocabulary.el', and reads grammar/vocabulary.json, written
-;; from them, for the words and meanings.  No buffer access.
+;; `voxmacs-vocabulary.el', and builds from them the vocabulary the
+;; helper is sent, with its words and meanings.  No buffer access.
 
 ;;; Code:
 
@@ -18,33 +18,36 @@
 (defconst voxmacs-grammar--lisp-dir
   (file-name-directory (or load-file-name buffer-file-name)))
 
-(defcustom voxmacs-vocabulary-file
-  ;; straight.el and elpaca copy it beside the Lisp files.
-  (let ((flat (expand-file-name "vocabulary.json" voxmacs-grammar--lisp-dir)))
-    (if (file-exists-p flat) flat
-      (expand-file-name "../grammar/vocabulary.json" voxmacs-grammar--lisp-dir)))
-  "Path to the vocabulary file."
-  :type 'file
-  :group 'voxmacs)
-
 (defcustom voxmacs-wake-phrase nil
-  "Wake phrase, or nil to use the one in `voxmacs-vocabulary-file'."
+  "Wake phrase, or nil to use the vocabulary's."
   :type '(choice (const nil) string)
   :group 'voxmacs)
 
 (defvar voxmacs-grammar--cache nil
-  "Cons of (FILE . MTIME) and the parsed vocabulary alist.")
+  "List of `voxmacs-compat-definitions-tick', the vocabulary alist and its
+meanings as the helper is sent them.")
+
+(defun voxmacs-grammar--build ()
+  "Build the vocabulary again if a definition changed since."
+  (unless (eql (car voxmacs-grammar--cache) voxmacs-compat-definitions-tick)
+    (let ((json (voxmacs-phony-vocabulary-json (voxmacs-compat-grammar))))
+      (setq voxmacs-grammar--cache
+            (list voxmacs-compat-definitions-tick
+                  (json-parse-string json :object-type 'alist :array-type 'list)
+                  ;; The roles are for the target reader alone.
+                  (assq-delete-all 'roles (alist-get 'meanings (json-parse-string json :object-type 'alist))))))))
 
 (defun voxmacs-grammar-vocabulary ()
-  "Return the vocabulary file as an alist, re-reading it when it changes."
-  (let* ((file voxmacs-vocabulary-file)
-         (key (cons file (file-attribute-modification-time (file-attributes file)))))
-    (unless (equal (car voxmacs-grammar--cache) key)
-      (setq voxmacs-grammar--cache
-            (cons key (json-parse-string
-                       (with-temp-buffer (insert-file-contents file) (buffer-string))
-                       :object-type 'alist :array-type 'list))))
-    (cdr voxmacs-grammar--cache)))
+  "The vocabulary of the phony definitions as an alist, shaped as
+`json-parse-string' reads grammar/vocabulary.json, which is written
+from the same definitions.  Built again when a definition changes."
+  (voxmacs-grammar--build)
+  (nth 1 voxmacs-grammar--cache))
+
+(defun voxmacs-grammar--sent-meanings ()
+  "The meanings the helper is sent, for `json-serialize'."
+  (voxmacs-grammar--build)
+  (nth 2 voxmacs-grammar--cache))
 
 (defvar voxmacs-grammar--word-slots nil
   "Cons of the vocabulary and a table from each word of its slots to
@@ -679,8 +682,6 @@ rule of the vocabulary, so the vocabulary may rename or add one.")
     (unless (eq (car voxmacs-grammar--target-roles) vocab)
       (let ((table (make-hash-table :test #'equal))
             (roles (alist-get 'roles (alist-get 'meanings vocab))))
-        (unless roles
-          (error "%s gives no roles; export it again with this voxmacs" voxmacs-vocabulary-file))
         (pcase-dolist (`(,name . ,role) roles)
           (puthash (symbol-name name) role table))
         (setq voxmacs-grammar--target-roles (cons vocab table))))
@@ -968,30 +969,95 @@ BRACES when non-nil."
            m)))
      (voxmacs-grammar--said template) t t)))
 
+;;;; The grammar the helper hears
+
+(defconst voxmacs-grammar-base-names
+  '("digit" "digits" "letter" "number" "ordinal" "quantity" "quantityhundreds"
+    "quantitythousands" "small" "teen" "tens" "unit" "wake" "zero")
+  "The names of the helper's base vocabulary: a grammar refers to them
+and never sends them.")
+
+(defun voxmacs-grammar--used (texts rules)
+  "The names TEXTS refer to as <name> or <name:capture>, directly or
+through RULES, an alist of (NAME . ALTERNATIVES), but the base's and
+the reserved ones."
+  (let (used)
+    (cl-labels ((visit (text)
+                  (dolist (m (save-match-data
+                               (let (found (start 0))
+                                 (while (string-match "<\\([^>:]+\\)[^>]*>" text start)
+                                   (push (match-string 1 text) found)
+                                   (setq start (match-end 0)))
+                                 (nreverse found))))
+                    (unless (or (member m used) (member m '("text" "word")) (member m voxmacs-grammar-base-names))
+                      (push m used)
+                      (mapc #'visit (cdr (assoc m rules)))))))
+      (mapc #'visit texts))
+    (nreverse used)))
+
+(defun voxmacs-grammar--entry (entry)
+  "ENTRY of a word list as the grammar sends it: as said, standing for
+ENTRY when said otherwise."
+  (let ((spoken (voxmacs-grammar--spoken entry)))
+    (if (equal spoken entry) entry `((words . ,spoken) (value . ,entry)))))
+
+(defun voxmacs-grammar--sent-templates (vocabulary)
+  "Templates of VOCABULARY as written, each once, the user's last."
+  (delete-dups (append (mapcan (lambda (part) (copy-sequence (voxmacs-grammar--get 'templates part)))
+                               (voxmacs-grammar--parts vocabulary))
+                       (when (memq 'awake (voxmacs-grammar--parts vocabulary))
+                         (mapcan (lambda (c) (copy-sequence (cdr c))) voxmacs-grammar--user-commands)))))
+
 (defun voxmacs-grammar-protocol-vocabulary (vocabulary)
-  "Grammar object for a `set_vocabulary' message for VOCABULARY."
-  (let* ((templates (voxmacs-grammar-templates vocabulary))
+  "The grammar the helper is sent for VOCABULARY.  Each template's id is
+its text as written, and its text as said.  In a vocabulary that does
+not chain every template is alone; in one that does, free words alone
+and the drop phrase are, and the chain's ends end it."
+  (let* ((templates (voxmacs-grammar--sent-templates vocabulary))
          (rules (voxmacs-grammar-rules vocabulary))
-         (text (string-join (append templates (mapcan (lambda (r) (copy-sequence (cdr r))) rules)) " "))
-         (used (seq-filter (lambda (s) (string-search (format "<%s>" (car s)) text))
-                           (voxmacs-grammar-slots))))
-    `((slots . ,(or (mapcar (lambda (s) (cons (intern (car s)) (vconcat (mapcar #'voxmacs-grammar--spoken (cdr s)))))
-                            used)
-                    (make-hash-table)))
-      ,@(when rules
-          `((rules . ,(mapcar (lambda (r) (cons (intern (car r))
-                                                (vconcat (mapcar (lambda (a) (voxmacs-grammar--said a t)) (cdr r)))))
-                              rules))))
-      (templates . ,(vconcat (mapcar (lambda (tm) (voxmacs-grammar--said tm t)) templates)))
-      ,@(when used
-          `((numbers . ,(vconcat (mapcar (lambda (n) (voxmacs-grammar--spoken (symbol-name (car n))))
-                                         (voxmacs-grammar--get 'numbers))))))
-      ,@(when (voxmacs-grammar-chained-p vocabulary)
-          `((chain (separator . ,(voxmacs-grammar--get 'chain 'separator))
-                   (ender . ,(voxmacs-grammar--get 'chain 'ender))
-                   (ends . ,(vconcat (mapcar (lambda (tm) (voxmacs-grammar--said tm t))
-                                             (voxmacs-grammar-chain-ends))))
-                   (drop . ,(voxmacs-grammar--get 'drop))))))))
+         (slots (voxmacs-grammar-slots))
+         (used (voxmacs-grammar--used templates rules))
+         (chained (voxmacs-grammar-chained-p vocabulary))
+         (drop (voxmacs-grammar--get 'drop))
+         (ends (voxmacs-grammar-chain-ends))
+         (lists (seq-keep (lambda (name)
+                            (when-let* ((slot (and (not (assoc name rules)) (assoc name slots))))
+                              (cons (intern name) (vconcat (mapcar #'voxmacs-grammar--entry (cdr slot))))))
+                          used))
+         (sent-rules (seq-keep (lambda (name)
+                                 (when-let* ((rule (assoc name rules)))
+                                   (cons (intern name) (vconcat (mapcar (lambda (a) (voxmacs-grammar--said a t))
+                                                                        (cdr rule))))))
+                               used)))
+    `((schema . 1)
+      (extensions . ["meanings/1"])
+      (templates . ,(vconcat
+                     (mapcar (lambda (tm)
+                               `((id . ,tm)
+                                 (text . ,(voxmacs-grammar--said tm t))
+                                 ,@(cond ((or (not chained) (equal tm "<text>") (equal tm drop))
+                                          '((chain . "alone")))
+                                         ((member tm ends) '((chain . "end"))))))
+                             templates)))
+      ,@(when lists `((lists . ,lists)))
+      ,@(when sent-rules `((rules . ,sent-rules)))
+      (meanings . ,(voxmacs-grammar--sent-meanings)))))
+
+(defun voxmacs-grammar-base-change ()
+  "The user's change to the helper's base vocabulary, as a `set_base'
+message carries it, or nil: the wake phrase `voxmacs-wake-phrase' sets,
+and the words of the base's lists `voxmacs-spoken-forms' renames.  The
+drop phrase and the chain's words are not renamed, as Emacs's own parse
+does not rename them."
+  (let* ((words (mapcan (lambda (slot)
+                          (and (member (car slot) voxmacs-grammar-base-names) (copy-sequence (cdr slot))))
+                        (voxmacs-grammar-slots)))
+         (rename (seq-keep (lambda (word)
+                             (let ((spoken (voxmacs-grammar-normalize (voxmacs-grammar--spoken word))))
+                               (unless (equal spoken word) (cons (intern word) spoken))))
+                           (delete-dups words))))
+    `(,@(when voxmacs-wake-phrase `((wake . ,(voxmacs-grammar-normalize voxmacs-wake-phrase))))
+      ,@(when rename `((rename . ,rename))))))
 
 ;;;; The voxmacs engine
 

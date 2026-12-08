@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"voxmacs/helper/base"
 	"voxmacs/helper/internal/grammar"
 	"voxmacs/helper/internal/testset"
 )
@@ -24,15 +25,14 @@ func writeChainsScript() error {
 	if err != nil {
 		return err
 	}
-	v := g.Vocabulary("awake", g.Wake.Phrase)
-	if v.Chain == nil {
-		return fmt.Errorf("chains script: the awake vocabulary does not chain")
-	}
-	m, err := grammar.NewMatcher(v)
+	m, err := grammar.NewMatcher(base.Default(), g.Vocabulary("awake", base.Default()))
 	if err != nil {
 		return err
 	}
-	parser, err := grammar.NewParser(g, "awake", g.Wake.Phrase)
+	if !m.Chained() {
+		return fmt.Errorf("chains script: the awake vocabulary does not chain")
+	}
+	parser, err := grammar.NewParser(g, base.Default(), "awake")
 	if err != nil {
 		return err
 	}
@@ -60,7 +60,7 @@ func writeChainsScript() error {
 			}
 			joined := append(slices.Clone(parts), p)
 			if c, ok := m.Match(strings.Join(joined, " ")); i > 0 && (r.Intn(2) == 0 || !ok || len(c.Commands) != i+1) {
-				parts = append(parts, v.Chain.Separator)
+				parts = append(parts, base.Default().Separator)
 			}
 			parts = append(parts, p)
 		}

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"voxmacs/helper/base"
 	"voxmacs/helper/internal/grammar"
 	"voxmacs/helper/internal/testset"
 )
@@ -36,7 +37,7 @@ func writeEdits4Script() error {
 	}
 	r := rand.New(rand.NewSource(*seed))
 	pick := func(s []string) string { return s[r.Intn(len(s))] }
-	parser, err := grammar.NewParser(g, "awake", g.Wake.Phrase)
+	parser, err := grammar.NewParser(g, base.Default(), "awake")
 	if err != nil {
 		return err
 	}

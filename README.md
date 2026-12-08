@@ -30,9 +30,10 @@ Emacs native.
    menu is open, the phrase runs right away instead.
 
 The grammar is phony.el rules in `lisp/voxmacs-vocabulary.el`. Emacs
-parses with them; `tools/phony-export.sh` writes them to
-`grammar/vocabulary.json` for the Go helper. `grammar/conformance.json`
-keeps the two in step.
+parses with them and builds from them the grammar it sends the helper.
+`tools/phony-export.sh` writes the same grammar to
+`grammar/vocabulary.json`, which the Go tests and the measurement tools
+read. `grammar/conformance.json` keeps the two parsers in step.
 
 ## Commands
 
@@ -219,11 +220,11 @@ first.
    ;; straight.el, with or without use-package
    (straight-use-package
     '(voxmacs :host github :repo "voxmacs/voxmacs"
-              :files ("lisp/*.el" "lisp/voxmacs-tutorial.*" "grammar/vocabulary.json")))
+              :files ("lisp/*.el" "lisp/voxmacs-tutorial.*")))
 
    ;; elpaca
    (elpaca (voxmacs :host github :repo "voxmacs/voxmacs"
-                    :files ("lisp/*.el" "lisp/voxmacs-tutorial.*" "grammar/vocabulary.json")))
+                    :files ("lisp/*.el" "lisp/voxmacs-tutorial.*")))
 
    ;; use-package with :vc (Emacs 30+)
    (use-package voxmacs :vc (:url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))

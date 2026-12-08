@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"voxmacs/helper/base"
 	"voxmacs/helper/internal/grammar"
 	"voxmacs/helper/internal/testset"
 )
@@ -61,7 +62,7 @@ func writeModesScript() error {
 	pick := func(s []string) string { return s[r.Intn(len(s))] }
 	parsers := map[string]*grammar.Parser{}
 	for _, v := range []string{"dictation", "mixed"} {
-		if parsers[v], err = grammar.NewParser(g, v, g.Wake.Phrase); err != nil {
+		if parsers[v], err = grammar.NewParser(g, base.Default(), v); err != nil {
 			return err
 		}
 	}

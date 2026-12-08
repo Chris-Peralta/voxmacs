@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"voxmacs/helper/base"
 	"voxmacs/helper/internal/grammar"
 	"voxmacs/helper/internal/testset"
 )
@@ -46,7 +47,7 @@ func writeFreeWordsScript() error {
 		return err
 	}
 	g.Templates["awake"] = append(slices.Clone(g.Templates["awake"]), templates...)
-	m, err := grammar.NewMatcher(g.Vocabulary("awake", g.Wake.Phrase))
+	m, err := grammar.NewMatcher(base.Default(), g.Vocabulary("awake", base.Default()))
 	if err != nil {
 		return err
 	}

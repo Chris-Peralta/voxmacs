@@ -18,14 +18,15 @@ type Parser struct {
 	file    *File
 	matcher *Matcher
 	wake    string
+	drop    string
 }
 
-func NewParser(f *File, vocabulary, wake string) (*Parser, error) {
-	m, err := NewMatcher(f.Vocabulary(vocabulary, wake))
+func NewParser(f *File, b Base, vocabulary string) (*Parser, error) {
+	m, err := NewMatcher(b, f.Vocabulary(vocabulary, b))
 	if err != nil {
 		return nil, err
 	}
-	return &Parser{file: f, matcher: m, wake: Normalize(wake)}, nil
+	return &Parser{file: f, matcher: m, wake: Normalize(b.Wake), drop: b.Drop}, nil
 }
 
 func (p *Parser) Matcher() *Matcher { return p.matcher }
@@ -37,7 +38,7 @@ func (p *Parser) Parse(text string) (Command, bool) {
 	if !ok {
 		return Command{}, false
 	}
-	if drop := p.file.Drop; m.Text == drop || strings.HasSuffix(m.Text, " "+drop) {
+	if drop := p.drop; m.Text == drop || strings.HasSuffix(m.Text, " "+drop) {
 		return Command{Command: drop}, true
 	}
 	if m.Slots[FreeSlot] == m.Text {

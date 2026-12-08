@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"voxmacs/helper/base"
 	"voxmacs/helper/internal/grammar"
 	"voxmacs/helper/internal/testset"
 )
@@ -35,13 +36,12 @@ func writeEndersScript() error {
 	if err != nil {
 		return err
 	}
-	v := g.Vocabulary("awake", g.Wake.Phrase)
-	if v.Chain == nil || v.Chain.Ender == "" {
-		return fmt.Errorf("enders script: the awake vocabulary has no ender")
-	}
-	m, err := grammar.NewMatcher(v)
+	m, err := grammar.NewMatcher(base.Default(), g.Vocabulary("awake", base.Default()))
 	if err != nil {
 		return err
+	}
+	if !m.Chained() || base.Default().Ender == "" {
+		return fmt.Errorf("enders script: the awake vocabulary has no ender")
 	}
 	r := rand.New(rand.NewSource(*seed))
 	command := func(links bool) (string, error) {
@@ -70,7 +70,7 @@ func writeEndersScript() error {
 				if err != nil {
 					return err
 				}
-				parts, n := []string{p, v.Chain.Ender, after}, 2
+				parts, n := []string{p, base.Default().Ender, after}, 2
 				if i%3 == 0 {
 					before, err := command(true)
 					if err != nil {
@@ -78,7 +78,7 @@ func writeEndersScript() error {
 					}
 					parts, n = append([]string{before}, parts...), 3
 					if c, ok := m.Match(strings.Join(parts, " ")); !ok || len(c.Commands) != n {
-						parts = append([]string{before, v.Chain.Separator}, parts[1:]...)
+						parts = append([]string{before, base.Default().Separator}, parts[1:]...)
 					}
 				}
 				ok = add(strings.Join(parts, " "), n)

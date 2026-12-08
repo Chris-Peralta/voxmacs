@@ -107,8 +107,9 @@ go run ./cmd/bakeoff -root .. -config "$(cat ../tools/bakeoff/chosen)" \
 
 ### 3. Rename
 
-1. Change the word in `grammar/vocabulary.json` and add or update a case
-   in `grammar/conformance.json`.
+1. Change the word in `lisp/voxmacs-vocabulary.el`, run
+   `tools/phony-export.sh`, and add or update a case in
+   `grammar/conformance.json`.
 2. If the word names an action or command, rename its
    `voxmacs-define-action` or `voxmacs-define-command` to the new words,
    then run `tools/docs.sh`.

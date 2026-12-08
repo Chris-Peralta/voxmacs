@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"voxmacs/helper/base"
 	"voxmacs/helper/internal/grammar"
 	"voxmacs/helper/internal/testset"
 )
@@ -25,7 +26,7 @@ func writeFamiliesScript() error {
 		return err
 	}
 	g.Slots["customcommand"] = names
-	parser, err := grammar.NewParser(g, "awake", g.Wake.Phrase)
+	parser, err := grammar.NewParser(g, base.Default(), "awake")
 	if err != nil {
 		return err
 	}

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"voxmacs/helper/base"
 	"voxmacs/helper/internal/audio"
 	"voxmacs/helper/internal/protocol"
 	"voxmacs/helper/internal/recognizer"
@@ -162,6 +163,7 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 	}
 
 	haveVocab := false
+	heardWith := base.Default()
 	var heard int64 // samples received
 	var micSilence *audio.SilenceCheck
 	// The input level is reported after the microphone's first seconds
@@ -185,8 +187,12 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 			switch m.Type {
 			case "shutdown":
 				return 0
+			case "set_base":
+				if m.Base != nil {
+					heardWith = base.Default().Changed(*m.Base)
+				}
 			case "set_vocabulary":
-				err := rec.SetVocabulary(recognizer.Vocabulary{Seq: m.Seq, Name: m.Name, Grammar: m.Grammar})
+				err := rec.SetVocabulary(recognizer.Vocabulary{Seq: m.Seq, Name: m.Name, Grammar: m.Grammar, Base: heardWith})
 				if err != nil {
 					out.Send(protocol.Out{Type: "error", Code: "bad_vocabulary", Seq: protocol.Int(m.Seq), Message: err.Error()})
 					continue
@@ -200,7 +206,7 @@ func run(out *protocol.Writer, logger *log.Logger) int {
 				haveVocab = true
 			case "warm_vocabulary":
 				if w, ok := rec.(recognizer.Warmer); ok {
-					w.Warm(recognizer.Vocabulary{Seq: m.Seq, Name: m.Name, Grammar: m.Grammar})
+					w.Warm(recognizer.Vocabulary{Seq: m.Seq, Name: m.Name, Grammar: m.Grammar, Base: heardWith})
 				}
 			case "check_audio":
 				level, levelSeq = &audio.Level{}, protocol.Int(m.Seq)

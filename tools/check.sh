@@ -8,9 +8,11 @@ step() { printf '\n== %s\n' "$1"; }
 
 step "phony export"
 VOXMACS_EXPORTED_VOCABULARY=$(mktemp --suffix=.json)
-trap 'rm -f "$VOXMACS_EXPORTED_VOCABULARY"' EXIT
-export VOXMACS_EXPORTED_VOCABULARY
+VOXMACS_EMACS_GRAMMARS=$(mktemp --suffix=.json)
+trap 'rm -f "$VOXMACS_EXPORTED_VOCABULARY" "$VOXMACS_EMACS_GRAMMARS"' EXIT
+export VOXMACS_EXPORTED_VOCABULARY VOXMACS_EMACS_GRAMMARS
 tools/phony-export.sh "$VOXMACS_EXPORTED_VOCABULARY"
+tools/emacs-grammars.sh "$VOXMACS_EMACS_GRAMMARS"
 
 step "go vet / go test"
 (cd helper && go vet ./... && go test -count=1 ./...)

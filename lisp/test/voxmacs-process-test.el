@@ -62,8 +62,8 @@ Inside BODY, `received' returns the messages the helper got."
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
     (let* ((grammar (alist-get 'grammar (car (funcall received))))
-           (names (alist-get 'emacs (alist-get 'slots grammar))))
-      (should (seq-contains-p (alist-get 'templates grammar) "{run} <emacs>"))
+           (names (alist-get 'emacs (alist-get 'lists grammar))))
+      (should (seq-some (lambda (tm) (equal (alist-get 'text tm) "{run} <emacs>")) (alist-get 'templates grammar)))
       (should (seq-contains-p names "save buffer"))
       (should-not (seq-contains-p names "voxmacs test internal")))))
 
@@ -78,7 +78,7 @@ Inside BODY, `received' returns the messages the helper got."
            (lambda ()
              (seq-some (lambda (m)
                          (and (equal (alist-get 'type m) "warm_vocabulary")
-                              (seq-contains-p (alist-get 'customcommand (alist-get 'slots (alist-get 'grammar m)))
+                              (seq-contains-p (alist-get 'customcommand (alist-get 'lists (alist-get 'grammar m)))
                                               "shout here")))
                        (funcall received))))
           (should-not (member "shout here" (cdr (assoc "customcommand" voxmacs-grammar--runtime-slots)))))
@@ -99,7 +99,7 @@ Inside BODY, `received' returns the messages the helper got."
           (voxmacs-test--wait
            (lambda ()
              (seq-some (lambda (m)
-                         (seq-contains-p (alist-get 'customcommand (alist-get 'slots (alist-get 'grammar m)))
+                         (seq-contains-p (alist-get 'customcommand (alist-get 'lists (alist-get 'grammar m)))
                                          "warming hello"))
                        (funcall received))))
           (define-key voxmacs-test-warm-mode-map "b" #'voxmacs-test-warm-later)

@@ -3,6 +3,7 @@
 (require 'ert)
 (require 'voxmacs-test-helpers)
 (require 'voxmacs-vocabulary)
+(require 'voxmacs-grammar)
 
 (ert-deftest voxmacs-vocabulary-file-is-current ()
   "grammar/vocabulary.json is what tools/phony-export.sh writes now."
@@ -11,7 +12,7 @@
         (let ((inhibit-message t))
           (voxmacs-phony-write file)
           (should (equal (with-temp-buffer (insert-file-contents file) (buffer-string))
-                         (with-temp-buffer (insert-file-contents voxmacs-vocabulary-file) (buffer-string)))))
+                         (with-temp-buffer (insert-file-contents (expand-file-name "../grammar/vocabulary.json" voxmacs-grammar--lisp-dir)) (buffer-string)))))
       (delete-file file))))
 
 (require 'phony-stdlib)
@@ -87,9 +88,10 @@ vocabulary's templates, rules and slots that the user's rules add."
                   (voxmacs-grammar-protocol-vocabulary 'awake)))
            (added (lambda (key)
                     (seq-remove (lambda (entry) (assq (car entry) (alist-get key own))) (alist-get key all)))))
-      `((slots . ,(funcall added 'slots))
-        (rules . ,(funcall added 'rules))
-        (templates . ,(vconcat (seq-difference (alist-get 'templates all) (alist-get 'templates own))))))))
+      `((schema . 1)
+        (templates . ,(vconcat (seq-difference (alist-get 'templates all) (alist-get 'templates own))))
+        (lists . ,(funcall added 'lists))
+        (rules . ,(funcall added 'rules))))))
 
 (defconst voxmacs-test-user-vocabulary-file
   (expand-file-name "../../testdata/user-rules.json" (file-name-directory (or load-file-name buffer-file-name)))
@@ -157,9 +159,10 @@ vocabulary's templates, rules and slots that the user's rules add."
 (ert-deftest voxmacs-user-phony-rule-is-sent-to-the-helper ()
   (voxmacs-test-with-user-rules
     (let ((vocabulary (voxmacs-grammar-protocol-vocabulary 'awake)))
-      (should (seq-contains-p (alist-get 'templates vocabulary) "greet <user-voxmacs-test-friend>"))
-      (should (equal (alist-get 'user-voxmacs-test-friend (alist-get 'slots vocabulary)) ["bob" "sue ellen"]))
-      (should-not (seq-contains-p (alist-get 'ends (alist-get 'chain vocabulary)) "greet <user-voxmacs-test-friend>")))
+      (should (equal (seq-find (lambda (tm) (equal (alist-get 'id tm) "greet <user-voxmacs-test-friend>"))
+                               (alist-get 'templates vocabulary))
+                     '((id . "greet <user-voxmacs-test-friend>") (text . "greet <user-voxmacs-test-friend>"))))
+      (should (equal (alist-get 'user-voxmacs-test-friend (alist-get 'lists vocabulary)) ["bob" "sue ellen"])))
     (phony-dictionary-put "al" 'voxmacs-test-friend "Al")
     (voxmacs-grammar-sync-user-dictionaries (voxmacs-compat-grammar))
     (should (member "al" (cdr (assoc "user-voxmacs-test-friend" (voxmacs-grammar-slots)))))))
@@ -224,7 +227,7 @@ vocabulary's templates, rules and slots that the user's rules add."
         (let ((grammar (voxmacs-compat-grammar)))
           (voxmacs-grammar--refresh-user grammar)
           (should-not (seq-some (lambda (tm) (string-prefix-p "loop" tm))
-                                (alist-get 'templates (voxmacs-grammar-protocol-vocabulary 'awake))))
+                                (voxmacs-test-sent-templates 'awake)))
           (should (equal (plist-get (voxmacs-grammar-parse "chuck air" 'awake) :action) "chuck"))
           (should (seq-some (lambda (m) (string-search "voxmacs-test-loop" m))
                             (voxmacs-grammar-user-warnings grammar)))))
@@ -289,7 +292,7 @@ vocabulary's templates, rules and slots that the user's rules add."
 
 (ert-deftest voxmacs-user-phony-rule-on-targets ()
   (voxmacs-test-with-frob
-    (should (seq-contains-p (alist-get 'templates (voxmacs-grammar-protocol-vocabulary 'awake)) "frob <target>"))
+    (should (seq-contains-p (voxmacs-test-sent-templates 'awake) "frob <target>"))
     (voxmacs-test-at "alpha bravo charlie\n" "charlie"
       (voxmacs-test-from-timer "frob air")
       (should (equal (buffer-string) "ALPHA bravo charlie\n"))
@@ -325,7 +328,7 @@ one voice command."
           (voxmacs-reformat target "all cap")
           (voxmacs-insert (list :position "after" :target target) "?"))
         (voxmacs-grammar-sync-user (voxmacs-compat-grammar))
-        (should (seq-contains-p (alist-get 'templates (voxmacs-grammar-protocol-vocabulary 'awake))
+        (should (seq-contains-p (voxmacs-test-sent-templates 'awake)
                                 "stamp <position> <target>"))
         (voxmacs-test-at "alpha bravo charlie\n" "charlie"
           (voxmacs-test-from-timer "parrot air and blue bomb" "count air and blue bomb")
@@ -422,7 +425,7 @@ after."
           (voxmacs-test-at "alpha bravo\n" "bravo"
             (voxmacs-test-from-timer "monogram bomb" "rank twelfth")
             (should (equal (buffer-string) "alpha b12bravo\n"))
-            (should (seq-contains-p (alist-get 'templates (voxmacs-grammar-protocol-vocabulary 'awake))
+            (should (seq-contains-p (voxmacs-test-sent-templates 'awake)
                                     "monogram <letter>"))))
         (should (voxmacs-compat-parse "monogram bat" (voxmacs-compat-grammar)))
         (should-not (voxmacs-compat-parse "monogram bomb" (voxmacs-compat-grammar))))
@@ -457,7 +460,7 @@ dictionary is heard on the next sync."
         (phony-define-dictionary voxmacs-test-pal '(("ann" . "Ann")))
         (phony-defun voxmacs-test-hail ("hail" voxmacs-test-pal) :interactive t (insert voxmacs-test-pal))
         (voxmacs-test-phony-idle)
-        (should (seq-contains-p (alist-get 'templates (voxmacs-grammar-protocol-vocabulary 'awake))
+        (should (seq-contains-p (voxmacs-test-sent-templates 'awake)
                                 "hail <user-voxmacs-test-pal>"))
         (phony-dictionary-put "zed" 'voxmacs-test-pal "Zed")
         (voxmacs-test-phony-idle)
@@ -478,7 +481,7 @@ dictionary is heard on the next sync."
   (let ((names '(voxmacs-test-one voxmacs-test-two voxmacs-test-three))
         (ours (lambda ()
                 (seq-filter (lambda (template) (string-prefix-p "zork " template))
-                            (alist-get 'templates (voxmacs-grammar-protocol-vocabulary 'awake))))))
+                            (voxmacs-test-sent-templates 'awake)))))
     (unwind-protect
         (voxmacs-test-with-mode
           (phony-defun voxmacs-test-one "zork one" :interactive t t)

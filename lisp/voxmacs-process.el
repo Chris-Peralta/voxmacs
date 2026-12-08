@@ -67,6 +67,8 @@ over -10; this changes nothing for speech between.  Setting it with
 (defvar voxmacs--seq 0 "Seq of the last vocabulary sent; results with any other seq are dropped.")
 (defvar voxmacs--sent-vocabulary nil
   "Vocabulary symbol last sent, consed with `voxmacs-grammar--runtime-tick'.")
+(defvar voxmacs--sent-base nil
+  "The base change last sent, as `voxmacs-grammar-base-change' gives it.")
 (defvar voxmacs--listening nil "Non-nil once the helper confirmed the first vocabulary.")
 (defvar voxmacs-event-functions nil
   "Functions called with each message from the helper, as an alist.")
@@ -119,6 +121,10 @@ over -10; this changes nothing for speech between.  Setting it with
     (voxmacs--update-slots)
     ;; A slot that changed sent the vocabulary already.
     (when (/= seq voxmacs--seq) (setq force nil)))
+  (let ((base (voxmacs-grammar-base-change)))
+    (unless (equal base voxmacs--sent-base)
+      (setq voxmacs--sent-base base force t)
+      (voxmacs--send `((type . "set_base") (base . ,(or base (make-hash-table)))))))
   (let* ((vocab (voxmacs-listening-vocabulary))
          (key (cons vocab voxmacs-grammar--runtime-tick)))
     (when (or force (and (not (equal key voxmacs--sent-vocabulary))
@@ -297,7 +303,7 @@ reports only problems then."
         (message "voxmacs: helper exited unexpectedly (%s); see *voxmacs-log*" (string-trim event))))
     (when (eq proc voxmacs--process)
       (setq voxmacs--process nil voxmacs--listening nil voxmacs--sent-vocabulary nil
-            voxmacs--level-requested nil voxmacs-dictation-available t))
+            voxmacs--sent-base nil voxmacs--level-requested nil voxmacs-dictation-available t))
     (force-mode-line-update t)))
 
 ;;;; macOS microphone permission
@@ -358,7 +364,7 @@ which lets every program run from it record")))))
                 voxmacs-helper-program))
   (voxmacs--macos-check)
   (voxmacs-commands-ensure)
-  (setq voxmacs--listening nil voxmacs--sent-vocabulary nil voxmacs--warmed nil)
+  (setq voxmacs--listening nil voxmacs--sent-vocabulary nil voxmacs--sent-base nil voxmacs--warmed nil)
   (voxmacs-set-state 'awake)
   (unless (timerp voxmacs--warm-timer)
     (setq voxmacs--warm-timer (run-with-idle-timer 2 t #'voxmacs--warm)))

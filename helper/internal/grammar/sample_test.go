@@ -12,13 +12,13 @@ func TestSampledPhrasesSayTheEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Slots["snippet"] = []string{"loop"}
-	plain := *f
-	plain.Drop = ""
-	m, err := NewMatcher(plain.Vocabulary("code", f.Wake.Phrase))
+	noDrop := shipped(t)
+	noDrop.Drop = ""
+	m, err := NewMatcher(noDrop, f.Vocabulary("code", noDrop))
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := NewParser(f, "code", f.Wake.Phrase)
+	p, err := NewParser(f, shipped(t), "code")
 	if err != nil {
 		t.Fatal(err)
 	}
