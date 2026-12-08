@@ -74,8 +74,12 @@ jobs:
           go-version: '1.27'
           cache-dependency-path: helper/go.sum
       - uses: purcell/setup-emacs@v8.0
+        if: runner.os == 'Linux'
         with:
           version: '30.1'
+      # setup-emacs's Nix has no Intel macOS build.
+      - if: runner.os == 'macOS'
+        run: brew install emacs
       - run: tools/fetch-testdata/fetch.sh models licenses $([ "$RUNNER_OS" = Linux ] && echo dictation)
       - run: tools/deps.sh && tools/build-dist.sh
       - name: Package

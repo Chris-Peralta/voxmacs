@@ -34,6 +34,7 @@ jobs:
   # decodes a clip from a file. Runners have no microphone to grant.
   macos:
     strategy:
+      fail-fast: false
       matrix:
         runner: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
@@ -43,9 +44,8 @@ jobs:
         with:
           go-version: '1.27'
           cache-dependency-path: helper/go.sum
-      - uses: purcell/setup-emacs@v8.0
-        with:
-          version: '30.1'
+      # setup-emacs's Nix has no Intel macOS build.
+      - run: brew install emacs
       - uses: actions/cache@v4
         with:
           path: testdata/external/models
