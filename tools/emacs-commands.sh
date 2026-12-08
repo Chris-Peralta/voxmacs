@@ -24,7 +24,7 @@ echo "$(grep -vc '^#' testdata/family-commands.txt) family commands"
 # the bake-off's -slots.
 "${emacs[@]}" \
   --eval '(progn (require (quote voxmacs))
-            (let ((slots (voxmacs--conditional-words (lambda (_ _) t))))
+            (let ((slots (voxmacs--row-slot-words (voxmacs--conditional-words (lambda (_ _) t)))))
               (push (cons "snippet" (seq-union (list "for" "if" "while" "class" "def" "try" "main" "import")
                                                 (voxmacs-code-words :snippets)))
                     slots)

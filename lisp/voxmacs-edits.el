@@ -622,7 +622,7 @@ mark where it was.  With EDITS, what COMMAND changes is one voice
 command for \"scratch that\"."
   (let ((regions (mapcar #'voxmacs--region sources))
         (arg current-prefix-arg))
-    (voxmacs-commands-call
+    (voxmacs-loop-call
      (lambda ()
        (funcall
         (if edits #'voxmacs--record-changes #'funcall)
@@ -636,7 +636,7 @@ command for \"scratch that\"."
               (goto-char beg)
               (if (= beg end) (deactivate-mark) (push-mark end t t))
               (let ((current-prefix-arg arg))
-                (voxmacs-commands-interactively command)))
+                (voxmacs-loop-interactively command)))
             (if stay
                 (with-current-buffer (marker-buffer pt)
                   (deactivate-mark)
@@ -779,13 +779,13 @@ or else the definition of the symbol."
   :cursorless '("scout, scout all" "the editor's find in file and find in files" "isearch from the cursor; the project with `project-find-regexp`")
   :direct t :needs-content t
   (let ((text (cursorfree-get (car sources))))
-    (voxmacs-commands-call (lambda () (isearch-forward nil t) (isearch-yank-string text)))))
+    (voxmacs-loop-call (lambda () (isearch-forward nil t) (isearch-yank-string text)))))
 
 (voxmacs-define-action "scout all" (sources)
   "Search the project for the target's text."
   :direct t :needs-content t
   (let ((text (cursorfree-get (car sources))))
-    (voxmacs-commands-call (lambda () (project-find-regexp (regexp-quote text))))))
+    (voxmacs-loop-call (lambda () (project-find-regexp (regexp-quote text))))))
 
 ;;;; Language server
 

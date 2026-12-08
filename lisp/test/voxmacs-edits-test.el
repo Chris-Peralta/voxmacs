@@ -112,6 +112,16 @@
     (voxmacs-test-from-timer "chuck air" "redo that")
     (should (equal (buffer-string) "bravo two\n"))))
 
+(ert-deftest voxmacs-undo-and-redo-replay-voice-commands ()
+  (voxmacs-test-at "alpha bravo two\n" "two"
+    (voxmacs-test-from-timer "chuck blue bomb")
+    (voxmacs-undo)
+    (should (equal (buffer-string) "alpha bravo two\n"))
+    (voxmacs-redo)
+    (should (equal (buffer-string) "alpha two\n"))
+    (insert "x")
+    (should-error (voxmacs-undo) :type 'user-error)))
+
 (ert-deftest voxmacs-wrap-puts-delimiters-around-the-target ()
   (voxmacs-test-at "alpha bravo\n" "alpha"
     (voxmacs-test-from-timer "round wrap air" "escaped quad wrap blue bomb")

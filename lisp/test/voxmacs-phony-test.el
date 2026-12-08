@@ -344,6 +344,23 @@ one voice command."
       (phony-remove-rule rule))
     (voxmacs-grammar-set-user-commands nil)))
 
+(ert-deftest voxmacs-user-phony-rules-undo-and-redo ()
+  (unwind-protect
+      (progn
+        (phony-defun voxmacs-test-oops "oops" :interactive t (voxmacs-undo))
+        (phony-defun voxmacs-test-again "again" :interactive t (voxmacs-redo))
+        (voxmacs-grammar-sync-user (voxmacs-compat-grammar))
+        (voxmacs-test-at "alpha bravo charlie\n" "charlie"
+          (voxmacs-test-from-timer "chuck air" "chuck blue bomb" "oops")
+          (should (equal (buffer-string) "bravo charlie\n"))
+          (voxmacs-test-from-timer "again")
+          (should (equal (buffer-string) "charlie\n"))
+          (voxmacs-test-from-timer "oops" "oops")
+          (should (equal (buffer-string) "alpha bravo charlie\n"))))
+    (dolist (rule '(voxmacs-test-oops voxmacs-test-again))
+      (phony-remove-rule rule))
+    (voxmacs-grammar-set-user-commands nil)))
+
 (ert-deftest voxmacs-scratch-in-a-user-commands-prompt-undoes-the-prompts-command ()
   (let ((answer (lambda ()
                   (voxmacs-test-from-timer "say beta" "scratch that")

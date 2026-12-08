@@ -180,11 +180,11 @@ the entry of `voxmacs--families' of a family not read yet."
   "Have the helper build VOCAB as heard once CANDIDATE's table turns on.
 A family not read yet is read without registering it."
   (pcase-let* ((`(,table . ,family) candidate)
-               (slots (voxmacs--conditional-words (lambda (tb c) (or (eq tb table) (voxmacs--holds-p c)))))
-               (commands (assoc "customcommand" slots)))
+               (rows (voxmacs--conditional-words (lambda (tb c) (or (eq tb table) (voxmacs--holds-p c)))))
+               (commands (assq 'commands rows)))
     (when family
       (setcdr commands (sort (append (mapcar #'car (voxmacs--family-rows family)) (cdr commands)) #'string<)))
-    (let ((voxmacs-grammar--runtime-slots (append slots voxmacs-grammar--runtime-slots)))
+    (let ((voxmacs-grammar--runtime-slots (append (voxmacs--row-slot-words rows) voxmacs-grammar--runtime-slots)))
       (voxmacs--send `((type . "warm_vocabulary")
                        (seq . ,voxmacs--seq)
                        (name . ,(symbol-name vocab))

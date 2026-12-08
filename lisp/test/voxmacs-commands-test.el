@@ -35,7 +35,7 @@
   (voxmacs-test-with-commands
     (let (seen)
       (cl-letf (((symbol-function 'voxmacs-test-from-timer)
-                 (lambda (&rest _) (setq seen (minibuffer-contents)) (voxmacs-commands-press ?\C-g))))
+                 (lambda (&rest _) (setq seen (minibuffer-contents)) (voxmacs-loop-press ?\C-g))))
         (voxmacs-run-command "run voxmacs test ping")
         (voxmacs-test--command-loop))
       (should (equal seen "voxmacs-test-ping"))

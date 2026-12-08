@@ -634,109 +634,177 @@ the drop phrase (\"cancel cancel\"), which throws the utterance away."
 (defun voxmacs-grammar--number (binding)
   (string-to-number (voxmacs-grammar--digits binding)))
 
+(defconst voxmacs-grammar-roles
+  '(("list" . "a target: one or more spans")
+    ("span" . "a primitive target, or a range of two")
+    ("primitive" . "one mark, hat, line, literal or scope, after its modifiers")
+    ("connective" . "the words joining a range's two ends, such as \"past\"")
+    ("modifiers" . "modifiers, applied from the last to the first")
+    ("simple-modifier" . "a modifier its word names, such as \"inside\"")
+    ("side" . "a side of a character, such as \"outside car x\"")
+    ("character" . "a letter, digit or symbol word")
+    ("scope" . "a scope its word names; with a character, a glyph scope")
+    ("plural-scope" . "a scope its plural word names")
+    ("custom-plural" . "a plural word `voxmacs-grammar-custom-plural-function' reads")
+    ("ordinal-or-last" . "an end of an ordinal range")
+    ("range" . "an ordinal range's connective")
+    ("last" . "counts from the end")
+    ("relative" . "the next or previous scope; \"previous\" counts back")
+    ("direction" . "forward or backward from the target; \"backward\" counts back")
+    ("every" . "makes each scope a target of its own")
+    ("ancestor" . "the scope containing the one containing the target")
+    ("literal-character" . "a character's text, searched for")
+    ("literal-number" . "a number's digits, searched for")
+    ("register" . "a register named by a letter")
+    ("hat" . "a hat on a character")
+    ("hat-color" . "a hat's color")
+    ("hat-shape" . "a hat's shape")
+    ("line" . "a line mark by its number: its word names the mark")
+    ("mark" . "a mark its word names, such as \"this\"")
+    ("backward" . "searches backward")
+    ("keys" . "several keys, each a list of words")
+    ("spelling" . "letters spelled, as their characters")
+    ("typed" . "a word of `voxmacs-typed', as its text"))
+  "The roles a vocabulary's meanings give its slots and rules, read by the
+target reader, and what each means.  The reader names roles and the base
+names (`letter', `number', `small', `unit', `ordinal'), never a slot or
+rule of the vocabulary, so the vocabulary may rename or add one.")
+
+(defvar voxmacs-grammar--target-roles nil
+  "Cons of the vocabulary and its roles as a hash table.")
+
+(defun voxmacs-grammar--role (name)
+  "The role the vocabulary gives the slot or rule NAME, or nil."
+  (let ((vocab (voxmacs-grammar-vocabulary)))
+    (unless (eq (car voxmacs-grammar--target-roles) vocab)
+      (let ((table (make-hash-table :test #'equal))
+            (roles (alist-get 'roles (alist-get 'meanings vocab))))
+        (unless roles
+          (error "%s gives no roles; export it again with this voxmacs" voxmacs-vocabulary-file))
+        (pcase-dolist (`(,name . ,role) roles)
+          (puthash (symbol-name name) role table))
+        (setq voxmacs-grammar--target-roles (cons vocab table))))
+    (gethash name (cdr voxmacs-grammar--target-roles))))
+
+(defun voxmacs-grammar--with (role bindings)
+  "The first of BINDINGS whose slot or rule has ROLE, or nil."
+  (seq-find (lambda (b) (equal (voxmacs-grammar--role (car b)) role)) bindings))
+
 (defun voxmacs-grammar--modifier (bindings)
-  "Modifier plist from a mod rule's BINDINGS: (:type TYPE :scope SCOPE),
+  "Modifier plist from a modifier rule's BINDINGS: (:type TYPE :scope SCOPE),
 with :index for an ordinal (negative from the end), :offset for a
 relative scope (negative for \"previous\"), :index, :to and :range
 for an ordinal range (\"first past third\"), :count for how many a
 spoken number takes (type \"count\" from the target's own, negative
 backward) and :every t to make them separate targets; or (:type WORD)
 for a modifier such as \"inside\"."
-  (let ((get (lambda (k) (cdr (assoc k bindings)))))
+  (let* ((get (lambda (role) (cdr (voxmacs-grammar--with role bindings))))
+         (kind (funcall get "scope"))
+         (glyph (when (equal (voxmacs-grammar--role (caar kind)) "character") (cdr (cadar kind)))))
     (cond
-     ((funcall get "modifier") (list :type (funcall get "modifier")))
-     ((funcall get "side") (list :type (funcall get "side") :char (cdar (funcall get "grapheme"))))
-     ((equal (caar (funcall get "kind")) "grapheme")
-      (append (voxmacs-grammar--modifier (cons '("kind" ("scope" . "glyph")) bindings))
-              (list :char (cdr (cadar (funcall get "kind"))))))
+     ((funcall get "simple-modifier") (list :type (funcall get "simple-modifier")))
+     ((funcall get "side") (list :type (funcall get "side") :char (cdar (funcall get "character"))))
      (t
-      (let* ((scope (or (cdar (funcall get "kind"))
-                        (pcase (car (funcall get "pkind"))
-                          (`("customplural" . ,word) (funcall voxmacs-grammar-custom-plural-function word))
-                          (`(,_ . ,word) (cdr (assoc word voxmacs-grammar-plurals))))))
+      (let* ((scope (or (and glyph "glyph")
+                        (cdar kind)
+                        (pcase (car (funcall get "plural-scope"))
+                          (`(,name . ,word)
+                           (if (equal (voxmacs-grammar--role name) "custom-plural")
+                               (funcall voxmacs-grammar-custom-plural-function word)
+                             (cdr (assoc word voxmacs-grammar-plurals)))))))
              (ordinal (lambda (b) (alist-get (intern (or (cdr (assoc "ordinal" b)) "")) (voxmacs-grammar--get 'ordinals))))
              (n (funcall ordinal bindings))
-             (nth (lambda (b) (if (assoc "last" b) (- (or (funcall ordinal b) 1)) (funcall ordinal b))))
+             (last (lambda (b) (voxmacs-grammar--with "last" b)))
+             (nth (lambda (b) (if (funcall last b) (- (or (funcall ordinal b) 1)) (funcall ordinal b))))
              (count (or (when-let* ((small (assoc "small" bindings))) (voxmacs-grammar--number small))
                         (when (funcall get "direction") 1)))
              (counted (when count (list :count count)))
              (every (and count (funcall get "every") '(:every t))))
-        (cond
-         ((funcall get "range")
-          (let ((ends (seq-filter (lambda (b) (equal (car b) "nth")) bindings)))
-            (list :type "range" :scope scope :index (funcall nth (cdar ends))
-                  :to (funcall nth (cdadr ends)) :range (funcall get "range"))))
-         ((funcall get "relative")
-          (append (list :type "relative" :scope scope
-                        :offset (* (or n 1) (if (equal (funcall get "relative") "previous") -1 1)))
-                  counted every))
-         ((and (funcall get "last") count)
-          (append (list :type "ordinal" :scope scope :index (- count) :count count) every))
-         ((funcall get "last") (list :type "ordinal" :scope scope :index (- (or n 1))))
-         (n (append (list :type "ordinal" :scope scope :index n) counted every))
-         (count (append (list :type "count" :scope scope
-                              :count (if (equal (funcall get "direction") "backward") (- count) count))
-                        every))
-         ((funcall get "every") (list :type "every" :scope scope))
-         ((funcall get "grand") (list :type "grand" :scope scope))
-         (t (list :type "containing" :scope scope))))))))
+        (append
+         (cond
+          ((funcall get "range")
+           (let ((ends (seq-filter (lambda (b) (equal (voxmacs-grammar--role (car b)) "ordinal-or-last")) bindings)))
+             (list :type "range" :scope scope :index (funcall nth (cdar ends))
+                   :to (funcall nth (cdadr ends)) :range (funcall get "range"))))
+          ((funcall get "relative")
+           (append (list :type "relative" :scope scope
+                         :offset (* (or n 1) (if (equal (funcall get "relative") "previous") -1 1)))
+                   counted every))
+          ((and (funcall last bindings) count)
+           (append (list :type "ordinal" :scope scope :index (- count) :count count) every))
+          ((funcall last bindings) (list :type "ordinal" :scope scope :index (- (or n 1))))
+          (n (append (list :type "ordinal" :scope scope :index n) counted every))
+          (count (append (list :type "count" :scope scope
+                               :count (if (equal (funcall get "direction") "backward") (- count) count))
+                         every))
+          ((funcall get "every") (list :type "every" :scope scope))
+          ((funcall get "ancestor") (list :type "grand" :scope scope))
+          (t (list :type "containing" :scope scope)))
+         (when glyph (list :char glyph))))))))
+
+(defun voxmacs-grammar--modifiers (bindings)
+  "The modifier plists of the modifiers among BINDINGS."
+  (mapcar (lambda (m) (voxmacs-grammar--modifier (cdr m)))
+          (cdr (voxmacs-grammar--with "modifiers" bindings))))
 
 (defun voxmacs-grammar--primitive (bindings)
   "Target plist from a primitive rule's BINDINGS.  A hat adds :shape when
 spoken, and a numbered window (\"this split two\") adds :window."
-  (let ((get (lambda (k) (cdr (assoc k bindings))))
+  (let ((get (lambda (role) (cdr (voxmacs-grammar--with role bindings))))
         (window (assoc "small" bindings)))
     (cons :modifiers
-          (cons (mapcar (lambda (m) (voxmacs-grammar--modifier (cdr m))) (funcall get "chain"))
+          (cons (voxmacs-grammar--modifiers bindings)
                 (append
                  (cond
-                 ((funcall get "car")
-                  (list :literal (string (voxmacs-grammar-letter-char (cdar (funcall get "grapheme"))))))
-                 ((funcall get "numb") (list :literal (voxmacs-grammar--digits (assoc "number" bindings))))
-                 ((funcall get "register") (list :mark "register" :letter (funcall get "letter")))
+                 ((funcall get "literal-character")
+                  (list :literal (string (voxmacs-grammar-letter-char (cdar (funcall get "character"))))))
+                 ((funcall get "literal-number") (list :literal (voxmacs-grammar--digits (assoc "number" bindings))))
+                 ((funcall get "register") (list :mark "register" :letter (cdr (assoc "letter" bindings))))
                  ((funcall get "hat")
-                  (append (list :color (or (funcall get "color") "default") :letter (cdar (funcall get "hat")))
-                          (when-let* ((shape (funcall get "shape"))) (list :shape shape))))
+                  (append (list :color (or (funcall get "hat-color") "default") :letter (cdar (funcall get "hat")))
+                          (when-let* ((shape (funcall get "hat-shape"))) (list :shape shape))))
                  ((funcall get "line")
                   (let ((line (funcall get "line")))
                     (list :mark (cdar line) :number (voxmacs-grammar--number (cadr line)))))
-                 (t (list :mark (or (funcall get "mark") (funcall get "custommark") "this"))))
+                 (t (list :mark (or (funcall get "mark") "this"))))
                  (when window (list :window (voxmacs-grammar--number window))))))))
 
 (defun voxmacs-grammar--span (bindings)
   "Target plist from a span rule's BINDINGS: a primitive, with :range
 the connective's words (\"past\", \"slice until\") and :end the
 primitive after them."
-  (let* ((line (assoc "line" bindings))
-         (ends (if line
-                   (let ((start (voxmacs-grammar--primitive (seq-take-while (lambda (b) (not (equal (car b) "connective")))
+  (let* ((connective (lambda (b) (equal (voxmacs-grammar--role (car b)) "connective")))
+         (ends (if (voxmacs-grammar--with "line" bindings)
+                   (let ((start (voxmacs-grammar--primitive (seq-take-while (lambda (b) (not (funcall connective b)))
                                                                             bindings))))
                      (list start (list :modifiers nil :mark (plist-get start :mark)
                                        :number (voxmacs-grammar--number (assoc "number" bindings)))))
                  (mapcar (lambda (b) (voxmacs-grammar--primitive (cdr b)))
-                         (seq-filter (lambda (b) (equal (car b) "primitive")) bindings))))
-         (range (when-let* ((words (cdr (assoc "connective" bindings)))) (mapconcat #'cdr words " "))))
+                         (seq-filter (lambda (b) (equal (voxmacs-grammar--role (car b)) "primitive")) bindings))))
+         (range (when-let* ((words (cdr (seq-find connective bindings)))) (mapconcat #'cdr words " "))))
     (cond
      ((not range) (car ends))
      ((cdr ends) (append (car ends) (list :range range :end (cadr ends))))
      (t (list :modifiers nil :mark "this" :range range :end (car ends))))))
 
+(defun voxmacs-grammar-target (bindings)
+  "Target plist from a list's BINDINGS, as the rule `voxmacs-target'
+gives them.  A list of several spans is (:items TARGETS)."
+  (let ((items (mapcar (lambda (b) (voxmacs-grammar--span (cdr b)))
+                       (seq-filter (lambda (b) (equal (voxmacs-grammar--role (car b)) "span")) bindings))))
+    (if (cdr items) (list :items items) (car items))))
+
 (defun voxmacs-grammar--target (binding)
-  "Target plist from BINDING, a target or span rule.  A list of several
-spans is (:items TARGETS)."
-  (if (equal (car binding) "span")
+  "Target plist from BINDING, a list or a span."
+  (if (equal (voxmacs-grammar--role (car binding)) "span")
       (voxmacs-grammar--span (cdr binding))
-    (let ((items (mapcar (lambda (b) (voxmacs-grammar--span (cdr b)))
-                         (seq-filter (lambda (b) (equal (car b) "span")) (cdr binding)))))
-      (if (cdr items) (list :items items) (car items)))))
+    (voxmacs-grammar-target (cdr binding))))
 
 (defun voxmacs-grammar--found (bindings text)
   "Target plist from a found rule's BINDINGS: TEXT searched for from the
-cursor, backward when the searchback slot is bound."
-  (append (list :modifiers (mapcar (lambda (m) (voxmacs-grammar--modifier (cdr m)))
-                                   (cdr (assoc "chain" bindings)))
-                :search text)
-          (when (assoc "searchback" bindings) (list :backward t))))
+cursor, backward when a binding has the backward role."
+  (append (list :modifiers (voxmacs-grammar--modifiers bindings) :search text)
+          (when (voxmacs-grammar--with "backward" bindings) (list :backward t))))
 
 (defconst voxmacs-grammar--fields '(:position :name :snippet :formatter :text :language :count :keys :unit)
   "Command fields, in the order a parse lists them.")
@@ -751,13 +819,13 @@ spelled, a typed symbol's text, keys, or the words themselves."
   (let ((name (car binding)))
     (pcase field
       (:count (voxmacs-grammar--number binding))
-      (:keys (if (equal name "keys")
+      (:keys (if (equal (voxmacs-grammar--role name) "keys")
                  (mapcar (lambda (k) (mapcan #'voxmacs-grammar--key-words (cdr k))) (cdr binding))
                (list (voxmacs-grammar--key-words binding))))
       ((guard (equal name "number")) (voxmacs-grammar--digits binding))
-      ((guard (equal name "letters"))
+      ((guard (equal (voxmacs-grammar--role name) "spelling"))
        (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters))) (cdr binding) ""))
-      ((guard (equal name "typed")) (cdr (assoc (cdr binding) voxmacs-typed)))
+      ((guard (equal (voxmacs-grammar--role name) "typed")) (cdr (assoc (cdr binding) voxmacs-typed)))
       (_ (cdr binding)))))
 
 (defun voxmacs-grammar-parse (text vocabulary)

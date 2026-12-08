@@ -204,19 +204,19 @@
   "format")
 (voxmacs-slot position :field "position"
   "to" "after" "before")
-(voxmacs-slot modifier
+(voxmacs-slot modifier :role "simple-modifier"
   "head" "tail" "inside" "bounds" "leading" "trailing" "just" "visible"
   "start of" "end of" "content" "empty" "its" "trim")
-(voxmacs-slot range
+(voxmacs-slot range :role "range"
   "past" "until" "between")
 (voxmacs-slot slice
   "slice")
 (voxmacs-slot pasted
   "paste")
-(voxmacs-slot color
+(voxmacs-slot color :role "hat-color"
   "blue" "green" "red" "pink" "yellow" "navy" "apricot" "user color three"
   "user color four")
-(voxmacs-slot shape
+(voxmacs-slot shape :role "hat-shape"
   "ex" "fox" "wing" "hole" "frame" "curve" "glim" "play" "cross" "bolt")
 (voxmacs-slot scope
   "full line" "line" "short block" "block" "code cell" "char"
@@ -235,22 +235,22 @@
   "first" "second" "third" "fourth" "fifth" "sixth" "seventh" "eighth"
   "ninth" "tenth" "eleventh" "twelfth" "thirteenth" "fourteenth" "fifteenth"
   "sixteenth" "seventeenth" "eighteenth" "nineteenth" "twentieth")
-(voxmacs-slot relative
+(voxmacs-slot relative :role "relative"
   "next" "previous")
-(voxmacs-slot mark
+(voxmacs-slot mark :role "mark"
   "this" "that" "source" "nothing" "clip" "primary" "mark" "yank" "match"
   "problem")
-(voxmacs-slot register
+(voxmacs-slot register :role "register"
   "register")
 (voxmacs-slot row
   "row" "up" "down")
 (voxmacs-slot longrow
   "long row")
-(voxmacs-slot side
+(voxmacs-slot side :role "side"
   "inside" "outside")
-(voxmacs-slot car
+(voxmacs-slot car :role "literal-character"
   "car")
-(voxmacs-slot numb :command ""
+(voxmacs-slot numb :role "literal-number" :command ""
   "number")
 (voxmacs-slot formatter :command "dictate" :field "formatter"
   "say" "sentence" "title" "snake" "camel" "pascal" "dash" "constant"
@@ -283,13 +283,13 @@
 (voxmacs-slot customcommand :command "")
 (voxmacs-slot customcount :command "")
 (voxmacs-slot customscope)
-(voxmacs-slot customplural)
-(voxmacs-slot custommark)
-(voxmacs-slot every
+(voxmacs-slot customplural :role "custom-plural")
+(voxmacs-slot custommark :role "mark")
+(voxmacs-slot every :role "every"
   "every")
-(voxmacs-slot grand
+(voxmacs-slot grand :role "ancestor"
   "grand")
-(voxmacs-slot last
+(voxmacs-slot last :role "last"
   "last")
 (voxmacs-slot language :field "language"
   "python" "java script" "type script" "rust" "go lang" "c plus plus"
@@ -306,7 +306,7 @@
 (voxmacs-slot fkey :command "key" :field "keys"
   "f one" "f two" "f three" "f four" "f five" "f six" "f seven" "f eight"
   "f nine" "f ten" "f eleven" "f twelve")
-(voxmacs-slot typed :command "typed" :field "text"
+(voxmacs-slot typed :role "typed" :command "typed" :field "text"
   "new line" "double dash" "triple quote" "triple grave" "dot dot" "ellipsis"
   "comma and" "arrow" "dub arrow" "dot pie" "dot see" "dot see sharp"
   "dot c s s" "dot c s v" "dot h t m l" "dot jason" "dot java"
@@ -328,7 +328,7 @@
   "calls" "comments" "lambdas" "lists" "maps" "items" "keys" "values" "names"
   "types" "conditions" "identifiers" "invokes" "branches" "if states"
   "regexes" "units" "selectors" "attributes")
-(voxmacs-slot direction
+(voxmacs-slot direction :role "direction"
   "forward" "backward")
 (voxmacs-slot zero
   "zero")
@@ -372,7 +372,7 @@
   "help search")
 (voxmacs-slot search
   "seek")
-(voxmacs-slot searchback
+(voxmacs-slot searchback :role "backward"
   "seek back")
 (voxmacs-slot hatletter :copy-of letter)
 (voxmacs-slot hatzero :copy-of zero)
@@ -383,16 +383,16 @@
 
 ;;;; Rules
 
-(voxmacs-rule target (awake) :target ""
+(voxmacs-rule target (awake) :role "list" :target ""
   (span (? "and" span (? "and" span (? "and" span)))))
-(voxmacs-rule span (awake) :target ""
+(voxmacs-rule span (awake) :role "span" :target ""
   ((? chain) line connective number)
   (primitive (? connective primitive))
   (connective primitive))
-(voxmacs-rule connective (awake)
+(voxmacs-rule connective (awake) :role "connective"
   range
   (slice (? range)))
-(voxmacs-rule primitive (awake)
+(voxmacs-rule primitive (awake) :role "primitive"
   ((? chain) (? color) (? shape) hat)
   ((? chain) (? "this") split small)
   ((? chain) mark)
@@ -402,7 +402,7 @@
   chain
   ((? chain) car grapheme)
   ((? chain) numb number))
-(voxmacs-rule chain (awake)
+(voxmacs-rule chain (awake) :role "modifiers"
   (mod (? mod (? mod))))
 (voxmacs-rule mod (awake)
   modifier
@@ -419,26 +419,26 @@
   ((? every) ordinal small pkind)
   ((? every) last small pkind)
   ((? every) relative small pkind))
-(voxmacs-rule nth (awake)
+(voxmacs-rule nth (awake) :role "ordinal-or-last"
   ordinal
   ((? ordinal) last))
-(voxmacs-rule kind (awake) :versioned t
+(voxmacs-rule kind (awake) :role "scope" :versioned t
   scope
   customscope
   ("glyph" grapheme))
-(voxmacs-rule kind (code-scopes) :versioned t
+(voxmacs-rule kind (code-scopes) :role "scope" :versioned t
   scope
   codescope
   customscope
   ("glyph" grapheme))
-(voxmacs-rule pkind (awake) :versioned t
+(voxmacs-rule pkind (awake) :role "plural-scope" :versioned t
   plural
   customplural)
-(voxmacs-rule pkind (code-scopes) :versioned t
+(voxmacs-rule pkind (code-scopes) :role "plural-scope" :versioned t
   plural
   codeplural
   customplural)
-(voxmacs-rule line (awake)
+(voxmacs-rule line (awake) :role "line"
   (row small)
   (longrow number))
 (voxmacs-rule small (awake dictation) :field "count"
@@ -449,13 +449,13 @@
 (voxmacs-rule number (awake) :field "text"
   (unit "hundred" (? small))
   (small (? small (? small))))
-(voxmacs-rule grapheme (awake)
+(voxmacs-rule grapheme (awake) :role "character"
   letter
   zero
   unit
   symbol
   special)
-(voxmacs-rule hat (awake)
+(voxmacs-rule hat (awake) :role "hat"
   hatletter
   hatzero
   hatunit
@@ -473,9 +473,9 @@
   (modkey (? modkey (? modkey))))
 (voxmacs-rule key (awake dictation)
   ((? mods) unmodified))
-(voxmacs-rule keys (awake dictation) :field "keys"
+(voxmacs-rule keys (awake dictation) :role "keys" :field "keys"
   (key (? key (? key))))
-(voxmacs-rule letters (awake dictation) :field "text"
+(voxmacs-rule letters (awake dictation) :role "spelling" :field "text"
   (letter (? letter (? letter (? letter (? letter (? letter (? letter (? letter (? letter (? letter)))))))))))
 (voxmacs-rule chord (awake) :command "key" :field "keys"
   (mods unmodified))

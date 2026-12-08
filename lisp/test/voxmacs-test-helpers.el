@@ -53,7 +53,7 @@ HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
 
 (define-key global-map [voxmacs-test-end] #'voxmacs-test-end)
 (add-to-list 'mc--default-cmds-to-run-once 'voxmacs-test-end)
-(voxmacs-commands--events-mode 1)
+(voxmacs-loop--events-mode 1)
 
 (defun voxmacs-test--command-loop (&rest during-prompt)
   "Let the command loop handle queued events, saying DURING-PROMPT in any prompt."

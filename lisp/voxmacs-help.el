@@ -64,16 +64,16 @@ when an action or command calls it."
 (defun voxmacs-help-suggest ()
   "Show what to say for the command just typed, once per command; for
 `post-command-hook'."
-  (let ((called voxmacs-commands--called))
-    (setq voxmacs-commands--called nil)
+  (let ((called voxmacs-loop--called))
+    (setq voxmacs-loop--called nil)
     (when-let* ((voxmacs-suggest-sayings)
                 (command this-command)
                 ((symbolp command))
                 ((not (eq command called)))
                 ((not (get command 'voxmacs-name)))
                 ((not (memq command voxmacs-help--suggested)))
-                ((not (memq command '(self-insert-command voxmacs-voice-command voxmacs-commands--call
-                                                          voxmacs-commands--read)))))
+                ((not (memq command '(self-insert-command voxmacs-voice-command voxmacs-loop--call
+                                                          voxmacs-loop--read)))))
       (push command voxmacs-help--suggested)
       (when-let* ((sayings (voxmacs-help-sayings command t)))
         (message "voxmacs: say %s for %s"

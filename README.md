@@ -120,7 +120,9 @@ practice text.
 
   "shout air and blue bomb" upcases both tokens, as one command that
   "scratch that" undoes, however many edits it makes. A target that
-  names nothing refuses the command.
+  names nothing refuses the command. `(voxmacs-undo)` and
+  `(voxmacs-redo)` do what "scratch that" and "redo that" do, as Talon's
+  `edit.undo` and `edit.redo`.
 
   While voxmacs is phony's engine, phony-stdlib's `letter`, `digit`,
   `number` and `ordinal` are said with voxmacs's words ("air", "twenty

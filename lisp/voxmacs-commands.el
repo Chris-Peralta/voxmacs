@@ -14,6 +14,7 @@
 
 (require 'voxmacs-compat)
 (require 'voxmacs-grammar)
+(require 'voxmacs-loop)
 
 (defcustom voxmacs-command-spellings '(("goto" . "go to"))
   "Alist of (PART . SPOKEN) for parts of command names said differently.
@@ -72,120 +73,7 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
                                          (setq voxmacs-commands--refresh-timer nil)
                                          (voxmacs-commands-refresh)))))))
 
-;;;; Prompting
-
-(defvar voxmacs-commands--queued nil
-  "While a voice command runs from the command loop, the number of events
-it has queued; nil otherwise.")
-
-(defun voxmacs-commands-next (&rest events)
-  "Have the command loop read EVENTS after the ones queued before them.
-In a voice command they go ahead of any waiting voice command and stay
-out of keyboard macros, which record the voice command itself."
-  (voxmacs-commands--events)
-  (if voxmacs-commands--queued
-      (let ((n voxmacs-commands--queued))
-        (setq unread-command-events (append (take n unread-command-events)
-                                            (mapcar (lambda (e) (cons 'no-record e)) events)
-                                            (nthcdr n unread-command-events))
-              voxmacs-commands--queued (+ n (length events))))
-    (setq unread-command-events (append unread-command-events events))))
-
-(defun voxmacs-commands-prompt (command)
-  "Open M-x with COMMAND filled in, from the command loop.
-A minibuffer opened while a command runs would block further input and
-C-g would not quit it, so this queues an event."
-  (voxmacs-commands-next (list 'voxmacs-run command)))
-
-(defun voxmacs-commands--read (event)
-  "Run M-x with the command carried by EVENT filled in."
-  (interactive "e")
-  (let ((name (symbol-name (cadr event))))
-    (minibuffer-with-setup-hook (lambda () (insert name))
-      (call-interactively #'execute-extended-command))))
-
-(defun voxmacs-commands-call (fn)
-  "Call FN from the command loop, as a command, so that it may prompt
-and C-g quits it.  FN sees the command before the voice command as
-`last-command'."
-  (let ((previous last-command))
-    (voxmacs-commands-next (list 'voxmacs-call (lambda () (setq last-command previous) (funcall fn))))))
-
-(defvar voxmacs-commands-refused-function #'ignore
-  "Called when a function `voxmacs-commands-call' queued signals.  A
-string it returns is added to the message of a `user-error'.")
-
-(defun voxmacs-commands--call (event)
-  "Call the function EVENT carries."
-  (interactive "e")
-  (condition-case err (funcall (cadr event))
-    (t (let ((note (funcall voxmacs-commands-refused-function)))
-         (if (and note (eq (car err) 'user-error))
-             (signal 'user-error (list (concat (error-message-string err) note)))
-           (signal (car err) (cdr err)))))))
-
-(declare-function voxmacs-voice-command "voxmacs-actions")
-
-(defvar-keymap voxmacs-commands--events-map
-  "<voxmacs-say>" #'voxmacs-voice-command
-  "<voxmacs-call>" #'voxmacs-commands--call
-  "<voxmacs-run>" #'voxmacs-commands--read)
-
-(define-minor-mode voxmacs-commands--events-mode
-  "Run the events voice commands queue for the command loop."
-  :global t :group 'voxmacs :keymap voxmacs-commands--events-map
-  (let ((commands (list 'voxmacs-voice-command 'voxmacs-commands--call 'voxmacs-commands--read)))
-    (mapatoms (lambda (s) (when (get s 'voxmacs-name) (push s commands))))
-    (voxmacs-compat-run-once commands voxmacs-commands--events-mode)))
-
-(defun voxmacs-commands--events ()
-  (unless voxmacs-commands--events-mode (voxmacs-commands--events-mode 1)))
-
-(defvar voxmacs-commands--called nil
-  "The command a voice command called last.")
-
-(defun voxmacs-commands-interactively (command)
-  "Call COMMAND interactively, or the command remapped in its place, as
-the command the command loop runs, so `last-command' and repeat maps
-see it."
-  (let ((command (or (command-remapping command) command)))
-    (setq this-command command real-this-command command voxmacs-commands--called command)
-    (call-interactively command)))
-
-(defun voxmacs-commands-call-command (command &optional count around)
-  "Call COMMAND from the command loop, with COUNT as its prefix argument,
-or else the one typed before the voice command.  AROUND, when given, is
-called with a function that calls COMMAND."
-  (let ((arg (or count current-prefix-arg)))
-    (voxmacs-commands-call (lambda ()
-                             (funcall (or around #'funcall)
-                                      (lambda ()
-                                        (let ((current-prefix-arg arg))
-                                          (voxmacs-commands-interactively command))))))))
-
-(defun voxmacs-commands-call-with-text (command text &optional around)
-  "Call COMMAND from the command loop with TEXT typed at its first prompt,
-which exits when the prompt takes any text or TEXT completes exactly.
-AROUND is as for `voxmacs-commands-call-command'."
-  (voxmacs-commands-call
-   (lambda ()
-     (funcall (or around #'funcall)
-              (lambda ()
-                (minibuffer-with-setup-hook
-                    (lambda ()
-                      (delete-minibuffer-contents)
-                      (insert text)
-                      (when (or (not minibuffer-completion-table)
-                                (test-completion text minibuffer-completion-table
-                                                 minibuffer-completion-predicate))
-                        (push ?\r unread-command-events)))
-                  (voxmacs-commands-interactively command)))))))
-
-(defun voxmacs-commands-press (key)
-  "Press KEY in the active minibuffer.  Return nil when there is none."
-  (when (active-minibuffer-window)
-    (voxmacs-commands-next key)
-    t))
+;;;; Keys
 
 (defconst voxmacs-commands--keys
   '(("enter" . ?\r) ("escape" . escape) ("tab" . ?\t) ("space" . ?\s) ("wipe" . ?\d) ("delete" . ?\d)

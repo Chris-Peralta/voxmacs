@@ -122,12 +122,12 @@ go back to its major mode's."
 (voxmacs-define-command "scratch that" ()
   "Undo the last voice command, in every buffer it changed."
   :cursorless '(nil "undoes the last thing you dictated" "undoes the last voice command in every buffer it changed, and won't do anything if you've typed in one of them since")
-  (voxmacs--replay 'voxmacs--history 'voxmacs--redo "undo"))
+  (voxmacs-undo))
 
 (voxmacs-define-command "redo that" ()
   "Redo what \"scratch that\" undid."
   :cursorless '(nil "(Talon) redoes the last undo" "redoes the last \"scratch that\" in every buffer it changed, until you say another command")
-  (voxmacs--replay 'voxmacs--redo 'voxmacs--history "redo"))
+  (voxmacs-redo))
 
 (defvar voxmacs--repeated nil
   "(COMMAND . ARG): the typed command \"again\" last ran, with the prefix
@@ -145,7 +145,7 @@ argument it was typed with.")
           (command
            (setq voxmacs--repeated (cons command arg))
            (dotimes (_ n)
-             (voxmacs-commands-call (lambda ()
+             (voxmacs-loop-call (lambda ()
                                       (let ((current-prefix-arg arg)
                                             (last-command-event (if (eq command 'self-insert-command) char last-command-event)))
                                         (setq this-command command)
@@ -189,7 +189,7 @@ argument it was typed with.")
   :history nil
   (let ((macro (if text (cdr (assoc text voxmacs--macros)) last-kbd-macro)))
     (unless macro (user-error "no macro to play"))
-    (voxmacs-commands-call (lambda ()
+    (voxmacs-loop-call (lambda ()
                              ;; A keyboard macro reads waiting events before its own.
                              (let ((waiting unread-command-events))
                                (setq unread-command-events nil)
@@ -339,22 +339,22 @@ TEXT in the language's naming convention, with point in its parameters."
 
 (voxmacs-define-command "key" (&key keys)
   "Press KEYS, each a list of modifier words and a key word."
-  (apply #'voxmacs-commands-next (mapcar #'voxmacs-commands-key keys)))
+  (apply #'voxmacs-loop-next (mapcar #'voxmacs-commands-key keys)))
 
 ;;;; Emacs commands and prompts
 
 (voxmacs-define-command "run" (&key name)
   "Run the Emacs command spoken as NAME, prompting as M-x does."
   (when (active-minibuffer-window) (user-error "finish the current prompt first"))
-  (voxmacs-commands-prompt (voxmacs-commands-lookup name)))
+  (voxmacs-loop-prompt (voxmacs-commands-lookup name)))
 
 (voxmacs-define-command "go ahead" ()
   "Confirm the current prompt."
-  (unless (voxmacs-commands-press ?\r) (user-error "no prompt to confirm")))
+  (unless (voxmacs-loop-press ?\r) (user-error "no prompt to confirm")))
 
 (voxmacs-define-command "cancel" ()
   "Cancel the current prompt."
-  (unless (voxmacs-commands-press ?\C-g) (user-error "no prompt to cancel")))
+  (unless (voxmacs-loop-press ?\C-g) (user-error "no prompt to cancel")))
 
 ;;;; Dictation
 

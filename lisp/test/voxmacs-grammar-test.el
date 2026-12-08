@@ -69,6 +69,26 @@
       (setq voxmacs-grammar--runtime-slots saved)
       (voxmacs-grammar-set-runtime-slot "emacs" (cdr (assoc "emacs" saved))))))
 
+(defmacro voxmacs-test-with-vocabulary-edit (edit &rest body)
+  "Run BODY with the vocabulary file changed by EDIT, a function of its
+text."
+  (declare (indent 1))
+  `(let ((file (make-temp-file "voxmacs-vocabulary" nil ".json")))
+     (unwind-protect
+         (progn
+           (with-temp-file file
+             (insert (funcall ,edit (with-temp-buffer
+                                      (insert-file-contents voxmacs-vocabulary-file)
+                                      (buffer-string)))))
+           (let ((voxmacs-vocabulary-file file))
+             ,@body))
+       (delete-file file))))
+
+(ert-deftest voxmacs-grammar-refuses-a-vocabulary-without-roles ()
+  (voxmacs-test-with-vocabulary-edit
+      (lambda (text) (replace-regexp-in-string "\"roles\"" "\"unread\"" text))
+    (should-error (voxmacs-grammar-parse "take blue bomb" 'awake))))
+
 (ert-deftest voxmacs-grammar-default-color ()
   (should (equal (voxmacs-grammar-parse "take bomb" 'awake)
                  '(:action "take" :modifiers nil :color "default" :letter "bomb"))))
