@@ -1,11 +1,58 @@
-# Pushing a tag v* publishes a release: per platform, the helper with its
-# libraries and models; once, the optional dictation model.
+# Publishes a release: per platform, the helper with its libraries and
+# models; once, the optional dictation model. Run it by hand to bump the
+# version on the default branch, commit, tag and release, or push a tag
+# v* whose version is already in the files.
 name: release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to increment
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 jobs:
+  version:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - id: bump
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          old=$(sed -n 's/^;; Version: //p' lisp/voxmacs.el)
+          IFS=. read -r major minor patch <<< "$old"
+          case $BUMP in
+            major) new=$((major + 1)).0.0 ;;
+            minor) new=$major.$((minor + 1)).0 ;;
+            patch) new=$major.$minor.$((patch + 1)) ;;
+          esac
+          sed -i "s/^;; Version: .*/;; Version: $new/" lisp/voxmacs.el
+          sed -i "s/^(defconst voxmacs-version \".*\"/(defconst voxmacs-version \"$new\"/" lisp/voxmacs-install.el
+          sed -i "s/^var version = \".*\"/var version = \"$new\"/" helper/cmd/voiced/main.go
+          grep -qxF ";; Version: $new" lisp/voxmacs.el
+          grep -qxF "(defconst voxmacs-version \"$new\"" lisp/voxmacs-install.el
+          grep -qxF "var version = \"$new\"" helper/cmd/voiced/main.go
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qam "release v$new"
+          git tag "v$new"
+          git push --atomic origin HEAD "v$new"
+          echo "tag=v$new" >> "$GITHUB_OUTPUT"
   build:
+    needs: version
+    if: ${{ !cancelled() && !failure() }}
+    env:
+      TAG: ${{ needs.version.outputs.tag || github.ref_name }}
     strategy:
       matrix:
         # 22.04 for an older glibc, so the Linux build runs on more distros.
@@ -13,10 +60,15 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - name: The tag matches the package version
         run: |
-          version=$(sed -n 's/^;; Version: //p' lisp/voxmacs.el)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "tag $GITHUB_REF_NAME but voxmacs.el says $version"; exit 1; }
+          for version in "$(sed -n 's/^;; Version: //p' lisp/voxmacs.el)" \
+              "$(sed -n 's/^(defconst voxmacs-version "\(.*\)"/\1/p' lisp/voxmacs-install.el)" \
+              "$(sed -n 's/^var version = "\(.*\)"/\1/p' helper/cmd/voiced/main.go)"; do
+            [ "$TAG" = "v$version" ] || { echo "tag $TAG but the files say $version"; exit 1; }
+          done
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27'
@@ -42,7 +94,10 @@ jobs:
           name: release-${{ matrix.runner }}
           path: out/*.tar.gz
   publish:
-    needs: build
+    needs: [version, build]
+    if: ${{ !cancelled() && !failure() }}
+    env:
+      TAG: ${{ needs.version.outputs.tag || github.ref_name }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -52,6 +107,6 @@ jobs:
           path: out
           merge-multiple: true
       - run: cd out && sha256sum *.tar.gz > SHA256SUMS
-      - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+      - run: gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
