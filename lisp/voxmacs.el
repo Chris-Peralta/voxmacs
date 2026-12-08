@@ -101,15 +101,17 @@ module provides them, or stop providing them.  Return whether it changed."
           voxmacs--phony-evaluation-function phony-ast-evaluation-function
           phony-recognition-engine 'voxmacs
           phony-ast-evaluation-function #'voxmacs--evaluate-phony)
+    (voxmacs-compat-track-order t)
     (phony-mode 1)
     ;; phony exports when next idle; the helper may start before that.
-    (voxmacs-grammar--refresh-user (phony-current-grammar))))
+    (voxmacs-grammar--refresh-user (voxmacs-compat-grammar))))
 
 (defun voxmacs--phony-release ()
   "Give phony back the engine it had before `voxmacs--phony-take'."
   (when voxmacs--phony-before
     (pcase-let ((`(,engine ,evaluate ,mode ,provided) voxmacs--phony-before))
       (when provided (voxmacs--provide-stdlib nil))
+      (voxmacs-compat-track-order nil)
       (setq phony-recognition-engine engine
             phony-ast-evaluation-function evaluate
             voxmacs--phony-before nil)

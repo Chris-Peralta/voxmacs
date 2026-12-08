@@ -648,7 +648,7 @@ not a command."
   "Run the user's phony rule matched by AST, as phony evaluates it, as one
 voice command.  An error in it refuses the command."
   (condition-case err
-      (voxmacs--record-changes (lambda () (phony-evaluate-ast ast grammar)))
+      (voxmacs--record-changes (lambda () (voxmacs-compat-evaluate-ast ast grammar)))
     (error (user-error "%s" (error-message-string err))))
   nil)
 
@@ -658,7 +658,7 @@ voice command.  An error in it refuses the command."
 (defun voxmacs--evaluate-phony (ast)
   "Run AST, from phony's own parse: a voxmacs command as if heard, any
 other as `voxmacs--phony-evaluation-function' does."
-  (if (phony-rule-property (phony-ast-rule ast) :part)
+  (if (voxmacs-compat-rule-property (voxmacs-compat-ast-rule ast) :part)
       (voxmacs--run (string-join (seq-filter #'stringp (flatten-tree ast)) " "))
     (funcall voxmacs--phony-evaluation-function ast)))
 

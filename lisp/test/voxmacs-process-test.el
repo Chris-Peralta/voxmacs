@@ -449,6 +449,16 @@ Inside BODY, `received' returns the messages the helper got."
     (voxmacs-test--wait (lambda () (= 2 (length (funcall received)))))
     (should (equal (mapcar (lambda (m) (alist-get 'name m)) (funcall received)) '("awake" "code")))))
 
+(ert-deftest voxmacs-bridge-sends-the-vocabulary-once-when-ready ()
+  "Even when a slot's words change as the helper starts."
+  (let ((voxmacs--slot-providers (cons (cons "voxmacs-test-slot" (lambda () '("frob"))) voxmacs--slot-providers)))
+    (unwind-protect
+        (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+          (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+          (voxmacs-test--settle)
+          (should (= 1 (length (funcall received)))))
+      (voxmacs-grammar-unset-runtime-slots '("voxmacs-test-slot")))))
+
 (ert-deftest voxmacs-bridge-refuses-dictation-without-the-model ()
   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
                                   (voxmacs-test--phrase "dictation mode") '((emit . ((type . "marker")))))
@@ -463,7 +473,7 @@ Inside BODY, `received' returns the messages the helper got."
                                       (memq #'voxmacs-commands--after-load after-load-functions)
                                       (memq #'voxmacs-voice-command mc--default-cmds-to-run-once)
                                       phony-mode phony-recognition-engine (not (eq phony-ast-evaluation-function #'phony-generate-event))
-                                      (alist-get 'voxmacs (phony-grammar-modules phony--default-grammar))))
+                                      (voxmacs-compat-module-enabled-p 'voxmacs)))
                          (voxmacs-mode 1)
                          (prin1 (and (key-binding [voxmacs-say]) (memq #'voxmacs-say-chuck mc--default-cmds-to-run-once) t))
                          (voxmacs-mode -1)

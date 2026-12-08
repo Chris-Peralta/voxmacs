@@ -5,5 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tools/deps.sh
 out=$(realpath -m "${1:-grammar/vocabulary.json}")
-"${EMACS:-emacs}" -Q -batch -L lisp -L .deps/phony.el -L .deps/simulacrum.el \
-  -l voxmacs-vocabulary --eval "(phony-export-to 'voxmacs \"$out\")"
+"${EMACS:-emacs}" -Q -batch -L lisp -L .deps/hatty.el -L .deps/cursorfree.el -L .deps/multiple-cursors.el \
+  -L .deps/phony.el -L .deps/simulacrum.el \
+  -l voxmacs-vocabulary --eval "(voxmacs-phony-write \"$out\")"

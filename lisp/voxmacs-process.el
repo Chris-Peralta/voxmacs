@@ -115,7 +115,10 @@ over -10; this changes nothing for speech between.  Setting it with
         (error (voxmacs--log "send failed: %s" (error-message-string err)))))))
 
 (defun voxmacs--send-vocabulary (&optional force)
-  (voxmacs--update-slots)
+  (let ((seq voxmacs--seq))
+    (voxmacs--update-slots)
+    ;; A slot that changed sent the vocabulary already.
+    (when (/= seq voxmacs--seq) (setq force nil)))
   (let* ((vocab (voxmacs-listening-vocabulary))
          (key (cons vocab voxmacs-grammar--runtime-tick)))
     (when (or force (and (not (equal key voxmacs--sent-vocabulary))

@@ -6,7 +6,7 @@ Emacs native voice editing and dictation based on [Cursorless](https://www.curso
 Hats come from [hatty.el](https://github.com/ErikPrantare/hatty.el);
 actions from [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el);
 several cursors from [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el);
-the grammar is [phony.el](https://github.com/Chris-Peralta/phony.el) rules.
+the grammar is [phony.el](https://github.com/ErikPrantare/phony.el) rules.
 `M-x voxmacs-tutorial` to get started.
 
 Status: prototype. Runs on Linux and macOS (macOS not yet tried on a real Mac).
@@ -89,7 +89,7 @@ practice text.
   on, voxmacs is phony's recognition engine.
 
   A command of yours that takes the same words as one of voxmacs's runs
-  instead of it, and phony warns of it, naming both.
+  instead of it, and voxmacs warns of it, naming both.
 
   Commands on targets work as with Cursorless's public Talon API. The
   rule `voxmacs-target` is a target, said as voxmacs's actions say
@@ -192,22 +192,23 @@ hatty, cursorfree and multiple-cursors come from
 [MELPA](https://melpa.org/#/getting-started), so add it to your archives
 first.
 
-1. Install phony from [its fork](https://github.com/Chris-Peralta/phony.el),
-   before voxmacs: MELPA's phony lacks what voxmacs needs, and voxmacs
-   says so when it loads.
+1. Install phony from [its develop branch](https://github.com/ErikPrantare/phony.el/tree/develop),
+   before voxmacs: no phony release has what voxmacs needs yet, and
+   without this step your package manager installs MELPA's phony
+   release, which voxmacs refuses to load with.
 
    ```elisp
    ;; straight.el
-   (straight-use-package '(phony :host github :repo "Chris-Peralta/phony.el"))
+   (straight-use-package '(phony :host github :repo "ErikPrantare/phony.el" :branch "develop"))
 
    ;; elpaca
-   (elpaca (phony :host github :repo "Chris-Peralta/phony.el"))
+   (elpaca (phony :host github :repo "ErikPrantare/phony.el" :branch "develop"))
 
    ;; use-package with :vc (Emacs 30+)
-   (use-package phony :vc (:url "https://github.com/Chris-Peralta/phony.el"))
+   (use-package phony :vc (:url "https://github.com/ErikPrantare/phony.el" :branch "develop"))
 
    ;; package-vc
-   (package-vc-install "https://github.com/Chris-Peralta/phony.el")
+   (package-vc-install '(phony :url "https://github.com/ErikPrantare/phony.el" :branch "develop"))
    ```
 
 2. Install voxmacs with the same package manager:
@@ -288,11 +289,10 @@ clip on its own.
 - [hatty.el](https://github.com/ErikPrantare/hatty.el): allocates and draws the hats.
 - [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el) (cursorfree-core only): the editing actions, such as take, chuck, bring, move and swap.
 - [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el): a cursor per target for lists and "every", as in "take air and bomb".
-- [phony.el](https://github.com/Chris-Peralta/phony.el), a fork of
-  [phony.el](https://github.com/ErikPrantare/phony.el): the grammar, its
-  parser and user commands. voxmacs needs the fork's changes, which are
-  in no phony release: recognition engines, faster parsing and ranked
-  parses. `tools/deps.sh` fetches it at a pinned commit.
+- [phony.el](https://github.com/ErikPrantare/phony.el): the grammar, its
+  parser and user commands. voxmacs needs its develop branch, whose
+  recognition engines are in no release yet. `tools/deps.sh` fetches it
+  at a pinned commit.
 - [Sherpa-ONNX Go bindings](https://github.com/k2-fsa/sherpa-onnx-go) (Apache-2.0):
   the recognizer, keyword spotter, VAD and the TTS used to make test audio.
 - [malgo](https://github.com/gen2brain/malgo): microphone capture through
