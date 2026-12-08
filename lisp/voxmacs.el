@@ -1,7 +1,7 @@
 ;;; voxmacs.el --- Voice editing with hats -*- lexical-binding: t -*-
 
 ;; SPDX-License-Identifier: AGPL-3.0-or-later
-;; Version: 0.0.2
+;; Version: 0.0.3
 ;; Package-Requires: ((emacs "30.1") (hatty "2.2.0") (cursorfree "1.1.0") (multiple-cursors "1.4.0") (phony "4.1.0"))
 ;; URL: https://github.com/voxmacs/voxmacs
 
