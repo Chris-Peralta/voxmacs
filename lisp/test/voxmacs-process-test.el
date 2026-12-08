@@ -412,8 +412,9 @@ Inside BODY, `received' returns the messages the helper got."
 (ert-deftest voxmacs-log-keeps-the-helper-stderr ()
   (voxmacs-test-with-fresh-log
    (voxmacs-test-with-helper (list voxmacs-test--hello '((stderr . "model failed to load")) '((exit . 1)))
-     (voxmacs-test--wait (lambda () (not (voxmacs-running-p))))
-     (should (string-search "model failed to load" (voxmacs-test--log))))))
+     ;; stderr is its own pipe, so it can be read after the exit.
+     (voxmacs-test--wait (lambda () (and (not (voxmacs-running-p))
+                                         (string-search "model failed to load" (voxmacs-test--log))))))))
 
 (ert-deftest voxmacs-log-drops-the-oldest-lines ()
   (voxmacs-test-with-fresh-log
