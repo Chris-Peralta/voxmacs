@@ -18,7 +18,7 @@ import (
 	"voxmacs/helper/internal/wav"
 )
 
-var version = "0.0.0"
+var version = "0.0.1"
 
 var (
 	input    = flag.String("input", "", "read audio from a WAV file, or raw 16 kHz 16-bit PCM from stdin with -, instead of the microphone")
