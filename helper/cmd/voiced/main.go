@@ -205,7 +205,7 @@ func run(conn *protocol.Conn, logger *log.Logger) int {
 			return fail("bad_vocabulary", err)
 		}
 		e.initialized = true
-		if _, err := e.dispatch("setGrammar", data); err != nil {
+		if err := e.request("setGrammar", data); err != nil {
 			return fail("bad_vocabulary", err)
 		}
 	}
@@ -224,7 +224,9 @@ func run(conn *protocol.Conn, logger *log.Logger) int {
 				return 0
 			}
 			e.handle(m)
-		case s, ok := <-e.samples:
+		case r := <-e.builds:
+			e.finished(r)
+		case s, ok := <-e.reading():
 			if !ok {
 				e.samples = nil
 				continue

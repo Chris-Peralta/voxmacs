@@ -106,7 +106,7 @@
            (voxmacs--sent nil))
       (cl-letf (((symbol-function 'voxmacs-running-p) (lambda () t))
                 ((symbol-function 'voxmacs--request)
-                 (lambda (method params &optional _then)
+                 (lambda (method params &rest _)
                    (when (equal method "setContext")
                      (push (list 'sent (aref (alist-get 'grammars params) 0)) events)))))
         (add-hook 'voxmacs-command-functions record)

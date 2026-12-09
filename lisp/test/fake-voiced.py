@@ -9,6 +9,8 @@ is a list of steps:
   {"initialize": {...}}       the initialize result, set before it is asked
   {"initialize_error": "..."} refuse initialize with this message
   {"replies": {METHOD: RESULT}} results for those requests
+  {"refuse": {METHOD: MESSAGE}} refuse those requests with MESSAGE
+  {"refuse_once": {METHOD: CODE}} refuse the first of those with CODE
   {"emit": {"method": M, "params": P}}  send a notification
   {"phrase": {...}}           send a phrase request, its params
   {"wait_for": METHOD, "count": N}  wait until N messages of METHOD came (default 1)
@@ -30,6 +32,8 @@ init = {"result": {"engineVersion": "fake", "protocolVersion": 3, "schemaVersion
                    "capabilities": {"recognizer": "fake", "dictation": False, "parseOnly": False},
                    "state": {"listening": "awake", "muted": False, "pushToTalk": False, "held": False, "microphone": ""}}}
 replies = {}
+refusals = {}
+once = {}
 next_id = [1000]
 
 def send(msg):
@@ -66,6 +70,10 @@ def reader():
             elif method == "shutdown":
                 send({"id": msg["id"], "result": None})
                 os._exit(0)
+            elif method in once:
+                send({"id": msg["id"], "error": {"code": once.pop(method), "message": "refused once"}})
+            elif method in refusals:
+                send({"id": msg["id"], "error": {"code": -32603, "message": refusals[method]}})
             else:
                 send({"id": msg["id"], "result": replies.get(method)})
         with cond:
@@ -79,6 +87,10 @@ for step in scenario:
         init = {"error": {"code": -32001, "message": step["initialize_error"]}}
     elif "replies" in step:
         replies.update(step["replies"])
+    elif "refuse" in step:
+        refusals.update(step["refuse"])
+    elif "refuse_once" in step:
+        once.update(step["refuse_once"])
 
 threading.Thread(target=reader, daemon=True).start()
 for step in scenario:

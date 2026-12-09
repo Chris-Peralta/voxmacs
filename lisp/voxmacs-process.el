@@ -7,7 +7,7 @@
 ;; Runs the voiced helper and speaks its protocol, JSON-RPC 2.0 framed
 ;; as LSP's, through `jsonrpc.el'.  voxmacs sends each vocabulary it
 ;; listens with as a grammar, `setGrammar', and listens with it,
-;; `setContext'; a runtime slot that changes is sent alone, `setList'.
+;; `setContext'; runtime slots that change are sent alone, `setLists'.
 ;; Recognized phrases come as requests, which voxmacs answers once
 ;; their commands have run or been refused.  The helper hears the
 ;; sleep words and the wake phrase itself and reports its state.
@@ -86,6 +86,10 @@ command it came closest to and the first word that did not fit, in
 (defvar voxmacs--sent-base nil
   "A list of the base change last sent, as `voxmacs-grammar-base-change'
 gives it, or nil before one is.")
+(defvar voxmacs--refused nil
+  "What `voxmacs--send-vocabulary' sent when the helper last refused a
+request of it, (BASE VOCABULARY KEY): nothing is sent while it stays so,
+as the helper would refuse it again.")
 (defvar voxmacs--listening nil "Non-nil once the helper listens with the first vocabulary.")
 (defvar voxmacs--muted nil "Non-nil while the helper's microphone is closed.")
 (defvar voxmacs--held nil
@@ -188,13 +192,14 @@ ARGS are more initargs.  Its standard error goes to *voxmacs-log*."
     (clientName . "voxmacs")
     ,@more))
 
-(defun voxmacs--request (method params &optional then)
+(defun voxmacs--request (method params &optional then refused)
   "Ask the helper METHOD with PARAMS, calling THEN with the result.  An
-error is reported."
+error is reported, after calling REFUSED with it."
   (when (voxmacs-running-p)
     (jsonrpc-async-request voxmacs--connection method params
                            :success-fn (or then #'ignore)
                            :error-fn (lambda (err)
+                                       (when refused (funcall refused err))
                                        (message "voxmacs: helper refused %s: %s" method (plist-get err :message)))
                            :timeout-fn #'ignore
                            :timeout 120)))
@@ -216,9 +221,10 @@ as an alist of (NAME . ENTRIES), or t when more changed."
             t
           (seq-remove (lambda (l) (equal (cdr l) (alist-get (car l) old-lists))) new-lists))))))
 
-(defun voxmacs--send-grammar (vocab)
+(defun voxmacs--send-grammar (vocab refused)
   "Send VOCAB's grammar unless the helper has it as it is now: alone, or
-only the runtime slots that changed."
+only the runtime slots that changed.  REFUSED is called if the helper
+refuses it."
   (let ((key (voxmacs-grammar-protocol-key vocab))
         (sent (alist-get vocab voxmacs--sent)))
     (unless (equal key (car sent))
@@ -228,13 +234,27 @@ only the runtime slots that changed."
              (name (symbol-name vocab)))
         (setf (alist-get vocab voxmacs--sent) (list key grammar hash))
         (cond ((null lists))
-              ;; Each setList compiles the grammar: several lists are sent at once.
-              ((or (eq lists t) (cdr lists))
-               (voxmacs--request "setGrammar" `((name . ,name) (hash . ,hash) (grammar . ,grammar))))
+              ((eq lists t)
+               (voxmacs--request "setGrammar" `((name . ,name) (hash . ,hash) (grammar . ,grammar))
+                                 nil refused))
               (t
-               (pcase-dolist (`(,list . ,entries) lists)
-                 (voxmacs--request "setList" `((grammar . ,name) (list . ,(symbol-name list))
-                                               (entries . ,entries) (hash . ,hash))))))))))
+               (voxmacs--request "setLists" `((grammar . ,name) (lists . ,lists) (hash . ,hash))
+                                 nil refused)))))))
+
+(defconst voxmacs--taken-back -32003
+  "The helper's error for a change taken back with an earlier one that it
+could not build: the change itself may be sent again.")
+
+(defun voxmacs--forget-refused (state err)
+  "The helper refused, with ERR, a request sent in STATE: it forgets the
+changes waiting with it, so everything goes again, whole: soon when the
+change was only taken back with another, else once STATE changes."
+  (setq voxmacs--sent nil
+        voxmacs--context nil
+        voxmacs--sent-base nil)
+  (if (eql (plist-get err :code) voxmacs--taken-back)
+      (run-at-time 0 nil (lambda () (when (voxmacs-running-p) (voxmacs--send-vocabulary))))
+    (setq voxmacs--refused state)))
 
 (defun voxmacs-context-vocabulary ()
   "The vocabulary the helper listens with awake: asleep it hears only the
@@ -245,22 +265,26 @@ wake phrase, whatever it is."
   "Give the helper the vocabulary voxmacs listens with now, if it changed.
 FORCE sends it even while a chain waits."
   (voxmacs--update-slots)
-  (let ((base (voxmacs-grammar-base-change)))
-    (unless (equal (list base) voxmacs--sent-base)
-      (setq voxmacs--sent-base (list base))
-      (voxmacs--request "setBase" `((change . ,(or base (make-hash-table)))))))
-  (let ((vocab (voxmacs-context-vocabulary)))
-    ;; A chain is heard with one vocabulary.
-    (when (or force (not (voxmacs--chain-waiting-p)))
-      (voxmacs--send-grammar vocab)
-      (unless (eq vocab voxmacs--context)
-        (setq voxmacs--context vocab)
-        (voxmacs--request "setContext" `((grammars . ,(vector (symbol-name vocab))))
-                          (lambda (_)
-                            (unless voxmacs--listening
-                              (setq voxmacs--listening t)
-                              (message "voxmacs: listening")
-                              (force-mode-line-update t))))))))
+  (let* ((base (voxmacs-grammar-base-change))
+         (vocab (voxmacs-context-vocabulary))
+         (state (list base vocab (voxmacs-grammar-protocol-key vocab)))
+         (refused (lambda (err) (voxmacs--forget-refused state err))))
+    (unless (equal state voxmacs--refused)
+      (unless (equal (list base) voxmacs--sent-base)
+        (setq voxmacs--sent-base (list base))
+        (voxmacs--request "setBase" `((change . ,(or base (make-hash-table)))) nil refused))
+      ;; A chain is heard with one vocabulary.
+      (when (or force (not (voxmacs--chain-waiting-p)))
+        (voxmacs--send-grammar vocab refused)
+        (unless (eq vocab voxmacs--context)
+          (setq voxmacs--context vocab)
+          (voxmacs--request "setContext" `((grammars . ,(vector (symbol-name vocab))))
+                            (lambda (_)
+                              (unless voxmacs--listening
+                                (setq voxmacs--listening t)
+                                (message "voxmacs: listening")
+                                (force-mode-line-update t)))
+                            refused))))))
 
 (defcustom voxmacs-warm-count 3
   "How many recognizers the helper builds ahead, while Emacs is idle, for
@@ -538,7 +562,7 @@ choice, for every later start."
                  (process-exit-status proc))))
     (when (eq conn voxmacs--connection)
       (setq voxmacs--connection nil voxmacs--listening nil voxmacs--sent nil voxmacs--context nil voxmacs--phrases nil
-            voxmacs--sent-base nil voxmacs--level-requested nil voxmacs--muted nil voxmacs--held nil
+            voxmacs--sent-base nil voxmacs--refused nil voxmacs--level-requested nil voxmacs--muted nil voxmacs--held nil
             voxmacs-dictation-available t))
     (force-mode-line-update t)))
 
@@ -600,7 +624,7 @@ which lets every program run from it record")))))
                 voxmacs-helper-program))
   (voxmacs--macos-check)
   (voxmacs-commands-ensure)
-  (setq voxmacs--listening nil voxmacs--sent nil voxmacs--context nil voxmacs--sent-base nil
+  (setq voxmacs--listening nil voxmacs--sent nil voxmacs--context nil voxmacs--sent-base nil voxmacs--refused nil
         voxmacs--warmed nil voxmacs--muted nil voxmacs--held nil voxmacs--engine-asleep nil)
   (voxmacs-set-state 'awake)
   (unless (timerp voxmacs--warm-timer)
