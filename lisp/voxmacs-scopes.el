@@ -493,7 +493,11 @@ predicate on nodes, or a thing of `treesit-thing-settings'."
   :group 'voxmacs)
 
 (defun voxmacs-scopes--language-thing (scope language)
-  (alist-get scope (alist-get language voxmacs-scopes-node-types) nil nil #'equal))
+  (let ((thing (alist-get scope (alist-get language voxmacs-scopes-node-types) nil nil #'equal)))
+    ;; Emacs 30 defines no `defun' thing: its defuns are the mode's regexp.
+    (if (and (eq thing 'defun) treesit-defun-type-regexp (not (treesit-thing-defined-p 'defun language)))
+        (if (consp treesit-defun-type-regexp) (car treesit-defun-type-regexp) treesit-defun-type-regexp)
+      thing)))
 
 (defun voxmacs-scopes--languages ()
   (delete-dups (mapcar #'treesit-parser-language (treesit-parser-list))))
@@ -756,8 +760,11 @@ Signal `user-error' when there is none."
                               (lambda (b e) (funcall fn scope (cons b e))))))
 
 (defun voxmacs-scopes--iteration (scope pos)
-  "Region where \"every\" or an ordinal looks for SCOPE around POS."
-  (let ((fn (or (voxmacs-scopes--prop scope :iteration) #'voxmacs-scopes--whole)))
+  "Region where \"every\" or an ordinal looks for SCOPE around POS, a
+position or marker."
+  (let ((fn (or (voxmacs-scopes--prop scope :iteration) #'voxmacs-scopes--whole))
+        ;; Emacs 30's tree-sitter functions take no marker.
+        (pos (if (markerp pos) (marker-position pos) pos)))
     (voxmacs-scopes--embedded scope pos pos (lambda (p _) (funcall fn scope p)))))
 
 (defvar voxmacs-scopes-instance-reference nil
