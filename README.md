@@ -22,8 +22,10 @@ Emacs native.
    commands with [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx), restricted to the grammar Emacs sends it.
 2. It parses each phrase into commands: the template each matched, its
    words and values, and what the grammar's meanings make of them. It
-   sends them to Emacs as JSON lines over stdin/stdout
-   (`helper/internal/protocol`).
+   sends them to Emacs over stdin/stdout with JSON-RPC, framed as LSP's,
+   which Emacs speaks with its own `jsonrpc.el`
+   (`helper/schema/protocol.md`). Emacs tells the helper when a phrase's
+   commands have run or been refused.
 3. Emacs reads each command's targets, resolves the hats, and edits the
    buffer as one undo step. Each phrase runs as an Emacs command,
    `voxmacs-voice-command`, so command hooks run and keyboard macros
@@ -49,6 +51,18 @@ practice text.
 - `voxmacs-on`: start listening (awake). `voxmacs-off`: stop the helper
   and close the microphone.
 - `voxmacs-sleep` / `voxmacs-wake`, or say "sleep now" and the wake phrase.
+  The helper hears both itself, so they work whatever Emacs is doing.
+- `voxmacs-mute` closes the microphone, so not even the wake phrase is
+  heard, and `voxmacs-unmute` opens it again (`voxmacs-toggle-mute` does
+  either).
+- Push to talk: bind `voxmacs-hold` and `voxmacs-release` to keys. Once
+  you hold, the helper hears only while held, and releasing ends what
+  you said at once. `voxmacs-listen-always` goes back to always hearing.
+- `voxmacs-select-microphone` picks the microphone. The helper keeps the
+  choice for later starts.
+- With `voxmacs-explain-rejections` on, *voxmacs-log* names, for speech
+  that was no command, the command it came closest to and the first
+  word that did not fit.
 - Say several commands at once: "chuck air take bomb". Put "then" before
   and after a command that can be one word, such as a key or a letter
   ("chuck air then bomb"). Dictated text runs to the end of the

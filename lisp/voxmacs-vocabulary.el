@@ -20,12 +20,13 @@
 
 (voxmacs-vocabulary-data
  :version 1
- :parts (awake code-scopes asleep dictation)
+ :parts (awake code-scopes dictation)
  :text (:command "prose" :field "text")
  :drop "cancel cancel"
+ :sleep "sleep now"
  :chain (:separator "then" :ender "over"
          :vocabularies (awake code mixed mixed-code)
-         :ends ("{sleep now}" "{dictation mode}" "{mixed mode}" "{command mode}"))
+         :ends ("{dictation mode}" "{mixed mode}" "{command mode}"))
  :mixes ((code code-scopes awake)
          (mixed awake dictation)
          (mixed-code code-scopes awake dictation))
@@ -523,7 +524,6 @@
 (voxmacs-template awake (reformat formatter "at" target) :plain ("at"))
 (voxmacs-template awake (reformat reformatter "at" target) :plain ("at"))
 (voxmacs-template awake ("scratch that"))
-(voxmacs-template awake ("sleep now"))
 (voxmacs-template awake ("redo that"))
 (voxmacs-template awake ("go ahead"))
 (voxmacs-template awake ("cancel"))
@@ -587,17 +587,12 @@
 (voxmacs-template awake (formatter pasted))
 (voxmacs-template awake (formatter text))
 
-;;; asleep
-
-(voxmacs-template asleep (wake))
-
 ;;; dictation
 
 (voxmacs-template dictation ("command mode"))
 (voxmacs-template dictation ("dictation mode"))
 (voxmacs-template dictation ("mixed mode"))
 (voxmacs-template dictation ("scratch that"))
-(voxmacs-template dictation ("sleep now"))
 (voxmacs-template dictation (press keys))
 (voxmacs-template dictation (press mods))
 (voxmacs-template dictation ("capital"))

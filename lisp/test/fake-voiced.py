@@ -2,69 +2,103 @@
 """Stand-in for voiced that replays a scenario, for bridge tests.
 
 Usage: fake-voiced.py [HELPER FLAGS] SCENARIO.json [HELPER FLAGS]
-The scenario is a list of steps:
-  {"emit": {...}}       print a message; a "seq" of "current" becomes the last
-                        set_vocabulary seq received, of "check" the last check_audio seq
-  {"wait_vocab": N}     wait until N set_vocabulary messages arrived (each is acknowledged)
-  {"wait_for": TYPE}    wait until a message of that type arrived
+It speaks the helper's protocol, JSON-RPC framed by Content-Length, and
+answers every request: initialize with its "initialize" result, shutdown
+by exiting, any other with null or its "replies" result.  The scenario
+is a list of steps:
+  {"initialize": {...}}       the initialize result, set before it is asked
+  {"initialize_error": "..."} refuse initialize with this message
+  {"replies": {METHOD: RESULT}} results for those requests
+  {"emit": {"method": M, "params": P}}  send a notification
+  {"phrase": {...}}           send a phrase request, its params
+  {"wait_for": METHOD, "count": N}  wait until N messages of METHOD came (default 1)
   {"sleep": SECONDS}
-  {"stderr": TEXT}      print a line to stderr
+  {"stderr": TEXT}            print a line to stderr
   {"exit": CODE}
-  {"signal": NUMBER}    kill itself with that signal
-Received messages are appended, one per line, to SCENARIO.received.
+  {"signal": NUMBER}          kill itself with that signal
+Messages received are appended, one JSON object per line, to
+SCENARIO.received; the client's answers have no method.
 """
-import json, sys, threading, time
+import json, os, sys, threading, time
 
 path = next(a for a in sys.argv[1:] if a.endswith(".json"))
 scenario = json.load(open(path))
 log = open(path + ".received", "w")
-vocabs, current, check, types = [0], [0], [0], set()
-cond = threading.Condition()
+counts, cond = {}, threading.Condition()
+write_lock = threading.Lock()
+init = {"result": {"engineVersion": "fake", "protocolVersion": 3, "schemaVersion": 1, "baseVersion": 1,
+                   "capabilities": {"recognizer": "fake", "dictation": False, "parseOnly": False},
+                   "state": {"listening": "awake", "muted": False, "pushToTalk": False, "held": False, "microphone": ""}}}
+replies = {}
+next_id = [1000]
+
+def send(msg):
+    msg = dict(msg, jsonrpc="2.0")
+    body = json.dumps(msg).encode()
+    with write_lock:
+        sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        sys.stdout.buffer.flush()
+
+def read():
+    length = None
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            return None
+        line = line.strip()
+        if not line:
+            break
+        name, _, value = line.decode().partition(":")
+        if name.lower() == "content-length":
+            length = int(value)
+    return json.loads(sys.stdin.buffer.read(length))
 
 def reader():
-    for line in sys.stdin:
-        log.write(line); log.flush()
-        msg = json.loads(line)
+    while True:
+        msg = read()
+        if msg is None:
+            os._exit(0)
+        log.write(json.dumps(msg) + "\n"); log.flush()
+        method = msg.get("method")
+        if method and "id" in msg:
+            if method == "initialize":
+                send(dict(init, id=msg["id"]))
+            elif method == "shutdown":
+                send({"id": msg["id"], "result": None})
+                os._exit(0)
+            else:
+                send({"id": msg["id"], "result": replies.get(method)})
         with cond:
-            types.add(msg.get("type"))
-            if msg.get("type") == "check_audio":
-                check[0] = msg["seq"]
+            counts[method] = counts.get(method, 0) + 1
             cond.notify_all()
-        if msg.get("type") == "set_vocabulary":
-            with cond:
-                current[0] = msg["seq"]
-                vocabs[0] += 1
-                print(json.dumps({"type": "vocabulary_set", "seq": msg["seq"]}), flush=True)
-                cond.notify_all()
-        elif msg.get("type") == "shutdown":
-            __import__("os")._exit(0)
-    __import__("os")._exit(0)
+
+for step in scenario:
+    if "initialize" in step:
+        init["result"].update(step["initialize"])
+    elif "initialize_error" in step:
+        init = {"error": {"code": -32001, "message": step["initialize_error"]}}
+    elif "replies" in step:
+        replies.update(step["replies"])
 
 threading.Thread(target=reader, daemon=True).start()
 for step in scenario:
     if "emit" in step:
-        m = dict(step["emit"])
-        if m.get("seq") == "current":
-            m["seq"] = current[0]
-        elif m.get("seq") == "check":
-            m["seq"] = check[0]
-        with cond:
-            print(json.dumps(m), flush=True)
-    elif "wait_vocab" in step:
-        with cond:
-            cond.wait_for(lambda: vocabs[0] >= step["wait_vocab"], timeout=10)
+        send(step["emit"])
+    elif "phrase" in step:
+        next_id[0] += 1
+        send({"id": next_id[0], "method": "phrase", "params": step["phrase"]})
     elif "wait_for" in step:
         with cond:
-            cond.wait_for(lambda: step["wait_for"] in types, timeout=10)
+            cond.wait_for(lambda: counts.get(step["wait_for"], 0) >= step.get("count", 1), timeout=10)
     elif "stderr" in step:
         print(step["stderr"], file=sys.stderr, flush=True)
     elif "sleep" in step:
         time.sleep(step["sleep"])
     elif "signal" in step:
         sys.stdout.flush()
-        __import__("os").kill(__import__("os").getpid(), step["signal"])
+        os.kill(os.getpid(), step["signal"])
     elif "exit" in step:
         sys.stdout.flush()
-        __import__("os")._exit(step["exit"])
+        os._exit(step["exit"])
 while True:
     time.sleep(1)

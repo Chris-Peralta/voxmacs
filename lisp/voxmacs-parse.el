@@ -9,7 +9,9 @@
 ;; gives them.  This reads them into the plists the dispatch runs,
 ;; reading targets from the values by the vocabulary's roles.  Words
 ;; typed rather than heard are parsed by a helper of their own, started
-;; with -parse-only, which loads no model and opens no microphone.
+;; with -parse-only, which loads no model and opens no microphone.  The
+;; helper hears the sleep words and the wake phrase itself; a parse of
+;; them is read as the commands that sleep and wake here.
 
 ;;; Code:
 
@@ -144,14 +146,8 @@ or nil when one of them means nothing."
 
 ;;;; The parser
 
-(defvar voxmacs-parse--process nil
-  "The helper that parses typed words.")
-
-(defvar voxmacs-parse--answers nil
-  "Table from each parse request's id to the commands it was answered
-with, `none', or (error . MESSAGE).")
-
-(defvar voxmacs-parse--id 0)
+(defvar voxmacs-parse--connection nil
+  "The helper that parses typed words, a `voxmacs-connection'.")
 
 (defvar voxmacs-parse--sent nil
   "Alist from each vocabulary to the `voxmacs-grammar-protocol-key' of
@@ -167,52 +163,47 @@ the grammar last sent for it, or the grammar itself when it was given.")
   "The program that parses typed words, or nil for `voxmacs-helper-program'.")
 
 (defvar voxmacs-helper-program)
-
-(defun voxmacs-parse--handle (line)
-  (let ((msg (ignore-errors (json-parse-string line :object-type 'alist :array-type 'list
-                                               :null-object nil :false-object :false))))
-    (let-alist msg
-      (pcase .type
-        ("parsed" (puthash .id (cond (.code (cons 'error .message)) (.commands) (t 'none))
-                           voxmacs-parse--answers))
-        ("hello" (unless (eq .parse_only t)
-                   (process-put voxmacs-parse--process 'refused t)))
-        ("error"
-         ;; A refused grammar is sent again with the next parse.
-         (when (equal .code "bad_vocabulary") (setq voxmacs-parse--sent nil))
-         (message "voxmacs: parser error %s: %s" .code .message))))))
-
-(defun voxmacs-parse--filter (proc chunk)
-  (let ((pending (concat (process-get proc 'pending) chunk))
-        (start 0)
-        end)
-    (while (setq end (string-search "\n" pending start))
-      (voxmacs-parse--handle (substring pending start end))
-      (setq start (1+ end)))
-    (process-put proc 'pending (substring pending start))))
+(declare-function voxmacs-connect "voxmacs-process")
+(declare-function voxmacs-initialize-params "voxmacs-process")
 
 (defun voxmacs-parse--program ()
   "The program that parses typed words, or nil when it is not installed."
   (let ((program (or voxmacs-parse-program voxmacs-helper-program)))
     (and program (file-executable-p program) program)))
 
+(defun voxmacs-parse--refused (&optional why)
+  (when voxmacs-parse--connection
+    (ignore-errors (delete-process (jsonrpc--process voxmacs-parse--connection))))
+  (setq voxmacs-parse--connection nil)
+  (user-error "voxmacs: the helper could not parse typed words%s; if it is old, M-x voxmacs-install-helper updates it"
+              (if why (format " (%s)" why) "")))
+
 (defun voxmacs-parse--start ()
   "Start the parser if it is not running."
-  (unless (process-live-p voxmacs-parse--process)
+  (unless (and voxmacs-parse--connection (jsonrpc-running-p voxmacs-parse--connection))
     (let ((program (or (voxmacs-parse--program)
                        (user-error "voxmacs: the helper that parses typed words is not at %s; M-x voxmacs-install-helper downloads it"
                                    (or voxmacs-parse-program voxmacs-helper-program)))))
-      (setq voxmacs-parse--answers (make-hash-table)
-            voxmacs-parse--sent nil
+      (require 'voxmacs-process)
+      (setq voxmacs-parse--sent nil
             voxmacs-parse--base nil
-            voxmacs-parse--process
-            (make-process :name "voiced-parse" :command (list program "-parse-only")
-                          :connection-type 'pipe :coding 'utf-8 :noquery t
-                          :stderr (make-pipe-process :name "voiced-parse-stderr" :noquery t :filter #'ignore)
-                          :filter #'voxmacs-parse--filter)))))
+            voxmacs-parse--connection (voxmacs-connect "voiced-parse" (list program "-parse-only")))
+      (let ((result (condition-case err
+                        (jsonrpc-request voxmacs-parse--connection "initialize" (voxmacs-initialize-params)
+                                         :timeout voxmacs-parse-timeout)
+                      (jsonrpc-error (voxmacs-parse--refused (alist-get 'jsonrpc-error-message (cdr err)))))))
+        (unless (eq (alist-get 'parseOnly (alist-get 'capabilities result)) t)
+          (voxmacs-parse--refused "it is not a parser"))))))
 
-(defun voxmacs-parse--send (msg)
-  (process-send-string voxmacs-parse--process (concat (json-serialize msg) "\n")))
+(defun voxmacs-parse--send (method params)
+  "Send METHOD with PARAMS, whose answer the next parse waits behind."
+  (jsonrpc-async-request voxmacs-parse--connection method params
+                         :success-fn #'ignore
+                         :error-fn (lambda (err)
+                                     ;; A refused grammar is sent again with the next parse.
+                                     (setq voxmacs-parse--sent nil)
+                                     (message "voxmacs: parser refused %s: %s" method (plist-get err :message)))
+                         :timeout-fn #'ignore))
 
 (defun voxmacs-parse--vocabulary (vocabulary &optional grammar)
   "Give the parser the base change and VOCABULARY's grammar, or GRAMMAR,
@@ -220,45 +211,61 @@ each if it changed since it was last sent.  A grammar is heard with the
 base it was sent after, so a changed base sends each grammar again."
   (let ((base (voxmacs-grammar-base-change)))
     (unless (equal (list base) voxmacs-parse--base)
-      (voxmacs-parse--send `((type . "set_base") (base . ,(or base (make-hash-table)))))
+      (voxmacs-parse--send "setBase" `((change . ,(or base (make-hash-table)))))
       (setq voxmacs-parse--base (list base) voxmacs-parse--sent nil)))
-  (let ((key (or grammar (voxmacs-grammar-protocol-key vocabulary))))
-    (unless (equal key (alist-get vocabulary voxmacs-parse--sent))
-      (voxmacs-parse--send `((type . "set_vocabulary") (seq . 0) (name . ,(symbol-name vocabulary))
-                             (grammar . ,(or grammar (voxmacs-grammar-protocol-vocabulary vocabulary)))))
-      (setf (alist-get vocabulary voxmacs-parse--sent) key))))
+  (unless (eq vocabulary 'asleep)
+    (let ((key (or grammar (voxmacs-grammar-protocol-key vocabulary))))
+      (unless (equal key (alist-get vocabulary voxmacs-parse--sent))
+        (voxmacs-parse--send "setGrammar" `((name . ,(symbol-name vocabulary))
+                                            (grammar . ,(or grammar (voxmacs-grammar-protocol-vocabulary vocabulary)))))
+        (setf (alist-get vocabulary voxmacs-parse--sent) key)))))
+
+(defun voxmacs-parse--state-command (id words)
+  "The command the helper's state change ID, said as WORDS, runs here."
+  `((words . ,words) (command (id . ,id) (meanings (command . ,(if (equal id "sleep") "sleep now" id))))))
+
+(defun voxmacs-parse--answer (result text)
+  "The commands RESULT, a parse's, says TEXT means, the sleep words and
+the wake phrase as the commands that sleep and wake here, or nil."
+  (let-alist result
+    (let ((commands (voxmacs-parse-lists .commands)))
+      (cond (.wake (list (voxmacs-parse--state-command "wake" (voxmacs-grammar-normalize text))))
+            (.sleep (append commands
+                            (list (voxmacs-parse--state-command
+                                   "sleep" (voxmacs-grammar-normalize (voxmacs-grammar--spoken "sleep now"))))))
+            (t commands)))))
 
 (defun voxmacs-parse--ask (texts vocabulary &optional grammar)
   "The answers to parsing each of TEXTS in VOCABULARY, each the commands
 of its parse as the helper sends them, or nil.  GRAMMAR, when given, is
-VOCABULARY's."
+VOCABULARY's.  In `asleep' only the wake phrase is heard."
   (when texts
     (voxmacs-parse--start)
     (voxmacs-parse--vocabulary vocabulary grammar)
-    (let ((ids (mapcar (lambda (text)
-                         (let ((id (cl-incf voxmacs-parse--id)))
-                           (voxmacs-parse--send `((type . "parse") (id . ,id) (name . ,(symbol-name vocabulary))
-                                                  (text . ,text)))
-                           id))
-                       texts))
-          (deadline (+ (float-time) voxmacs-parse-timeout)))
-      (while (and (not (gethash (car (last ids)) voxmacs-parse--answers))
-                  (process-live-p voxmacs-parse--process)
-                  (not (process-get voxmacs-parse--process 'refused))
+    (let* ((answers (make-vector (length texts) 'unanswered))
+           (conn voxmacs-parse--connection)
+           (deadline (+ (float-time) voxmacs-parse-timeout)))
+      (seq-do-indexed
+       (lambda (text i)
+         (jsonrpc-async-request conn "parse"
+                                (if (eq vocabulary 'asleep)
+                                    `((text . ,text) (asleep . t))
+                                  `((text . ,text) (grammars . ,(vector (symbol-name vocabulary)))))
+                                :success-fn (lambda (result) (aset answers i (voxmacs-parse--answer result text)))
+                                :error-fn (lambda (err) (aset answers i (cons 'error (plist-get err :message))))
+                                :timeout-fn #'ignore))
+       texts)
+      (while (and (eq (aref answers (1- (length answers))) 'unanswered)
+                  (jsonrpc-running-p conn)
                   (< (float-time) deadline))
-        (accept-process-output voxmacs-parse--process 0.05))
-      (when (or (process-get voxmacs-parse--process 'refused) (not (process-live-p voxmacs-parse--process)))
-        (delete-process voxmacs-parse--process)
-        (user-error "voxmacs: the helper could not parse typed words; if it is old, M-x voxmacs-install-helper updates it"))
-      (mapcar (lambda (id)
-                (let ((answer (gethash id voxmacs-parse--answers 'unanswered)))
-                  (remhash id voxmacs-parse--answers)
-                  (pcase answer
-                    ('unanswered (error "voxmacs: the parser did not answer"))
-                    (`(error . ,message) (error "voxmacs: the parser could not parse: %s" message))
-                    ('none nil)
-                    (_ answer))))
-              ids))))
+        (accept-process-output (jsonrpc--process conn) 0.05 nil t))
+      (unless (jsonrpc-running-p conn) (voxmacs-parse--refused "it exited"))
+      (mapcar (lambda (answer)
+                (pcase answer
+                  ('unanswered (error "voxmacs: the parser did not answer"))
+                  (`(error . ,message) (error "voxmacs: the parser could not parse: %s" message))
+                  (_ answer)))
+              answers))))
 
 (defun voxmacs-parse-said (text vocabulary)
   "The commands of TEXT, parsed by the helper in VOCABULARY, as it sends

@@ -43,6 +43,18 @@
                 (when-let* ((dest (alist-get 'destination expect)))
                   (list :destination (voxmacs-test--expect->target dest))))))))
 
+(defun voxmacs-test--conformance-expected (case)
+  "What `voxmacs-parse' gives for CASE: its commands, then the command
+that sleeps or wakes here when the helper's state changes."
+  (let-alist case
+    (let ((commands (append (when .expect (list (voxmacs-test--expect->plist .expect)))
+                            (mapcar #'voxmacs-test--expect->plist .then)
+                            (pcase .state
+                              ("asleep" '((:command "sleep now")))
+                              ("awake" '((:command "wake")))))))
+      (when commands
+        (append (car commands) (when (cdr commands) (list :then (cdr commands))))))))
+
 (ert-deftest voxmacs-grammar-conformance ()
   (let* ((conf (json-parse-string
                 (with-temp-buffer (insert-file-contents voxmacs-test--conformance) (buffer-string))
@@ -61,8 +73,7 @@
                   (voxmacs-grammar-set-runtime-slot (symbol-name name) words))
                 (should (equal (list .vocabulary .input (voxmacs-parse .input (intern .vocabulary)))
                                (list .vocabulary .input
-                                     (append (voxmacs-test--expect->plist .expect)
-                                             (when .then (list :then (mapcar #'voxmacs-test--expect->plist .then)))))))
+                                     (voxmacs-test--conformance-expected c))))
                 (when .slots
                   (setq voxmacs-grammar--runtime-slots shared)
                   (voxmacs-grammar-set-runtime-slot "emacs" (cdr (assoc "emacs" shared))))))))
@@ -117,8 +128,6 @@ not taken for words that say nothing."
 (ert-deftest voxmacs-grammar-protocol-vocabulary-shape ()
   (let ((awake (json-parse-string (json-serialize (voxmacs-grammar-protocol-vocabulary 'awake))
                                   :object-type 'alist :array-type 'list))
-        (asleep (json-parse-string (json-serialize (voxmacs-grammar-protocol-vocabulary 'asleep))
-                                   :object-type 'alist :array-type 'list))
         (dictation (json-parse-string (json-serialize (voxmacs-grammar-protocol-vocabulary 'dictation))
                                       :object-type 'alist :array-type 'list))
         (template (lambda (vocabulary id)
@@ -126,7 +135,8 @@ not taken for words that say nothing."
     (should (equal (alist-get 'schema awake) 1))
     (should (equal (alist-get 'extensions awake) '("meanings/1")))
     (should (equal (funcall template awake "<action> <target>") '((id . "<action> <target>") (text . "<action> <target>"))))
-    (should (equal (alist-get 'chain (funcall template awake "{sleep now}")) "end"))
+    ;; The helper hears the sleep words itself.
+    (should-not (funcall template awake "{sleep now}"))
     (should (equal (alist-get 'chain (funcall template awake "cancel cancel")) "alone"))
     (should (member "[<chain>] <mark>" (alist-get 'primitive (alist-get 'rules awake))))
     (should (alist-get 'position (alist-get 'lists awake)))
@@ -136,10 +146,7 @@ not taken for words that say nothing."
     (dolist (base voxmacs-grammar-base-names)
       (should-not (assq (intern base) (alist-get 'lists awake)))
       (should-not (assq (intern base) (alist-get 'rules awake))))
-    (should-not (seq-some (lambda (tm) (not (equal (alist-get 'chain tm) "alone"))) (alist-get 'templates dictation)))
-    (should (equal (alist-get 'templates asleep) '(((id . "<wake>") (text . "<wake>") (chain . "alone")))))
-    (should (null (alist-get 'lists asleep)))
-    (should (null (alist-get 'rules asleep)))))
+    (should-not (seq-some (lambda (tm) (not (equal (alist-get 'chain tm) "alone"))) (alist-get 'templates dictation)))))
 
 (ert-deftest voxmacs-grammar-base-names-are-the-shipped-base ()
   (let ((base (json-parse-string (with-temp-buffer
@@ -183,12 +190,14 @@ not taken for words that say nothing."
                    '(:command "dictate" :formatter "say" :text "air remove")))
     (let* ((awake (voxmacs-grammar-protocol-vocabulary 'awake))
            (template (lambda (id) (seq-find (lambda (tm) (equal (alist-get 'id tm) id)) (alist-get 'templates awake)))))
-      (should (equal (alist-get 'rename (voxmacs-grammar-base-change)) '((air . "alpha") (cap . "charlie"))))
+      (should (equal (alist-get 'rename (voxmacs-grammar-base-change))
+                     '((sleep\ now . "nap time") (air . "alpha") (cap . "charlie"))))
+      (should (equal (voxmacs-parse "nap time" 'awake) '(:command "sleep now")))
+      (should-not (voxmacs-parse "sleep now" 'awake))
       (should (seq-contains-p (alist-get 'modifier (alist-get 'lists awake))
                               '((words . "beginning of") (value . "start of"))))
       (should (seq-contains-p (alist-get 'action (alist-get 'lists awake)) '((words . "remove") (value . "chuck"))))
-      (should (equal (alist-get 'text (funcall template "{scratch that}")) "{undo that}"))
-      (should (equal (funcall template "{sleep now}") '((id . "{sleep now}") (text . "{nap time}") (chain . "end")))))))
+      (should (equal (alist-get 'text (funcall template "{scratch that}")) "{undo that}")))))
 
 (ert-deftest voxmacs-grammar-chain-words-are-as-said ()
   (let ((voxmacs-spoken-forms '(("air" . "alpha") ("chuck" . "remove") ("scratch that" . "undo that"))))

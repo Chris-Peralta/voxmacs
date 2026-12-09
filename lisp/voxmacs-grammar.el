@@ -792,14 +792,14 @@ and the drop phrase are, and the chain's ends end it."
                                                     literals)))))))))
 
 (defun voxmacs-grammar-base-change ()
-  "The user's change to the helper's base vocabulary, as a `set_base'
-message carries it, or nil: the wake phrase `voxmacs-wake-phrase' sets,
-and the words of the base's lists `voxmacs-spoken-forms' renames.  The
-drop phrase and the chain's words are not renamed, as Emacs's own parse
-does not rename them."
-  (let* ((words (mapcan (lambda (slot)
-                          (and (member (car slot) voxmacs-grammar-base-names) (copy-sequence (cdr slot))))
-                        (voxmacs-grammar-slots)))
+  "The user's change to the helper's base vocabulary, as `setBase'
+carries it, or nil: the wake phrase `voxmacs-wake-phrase' sets, and the
+sleep words and the words of the base's lists `voxmacs-spoken-forms'
+renames.  The drop phrase and the chain's words are not renamed."
+  (let* ((words (cons (voxmacs-grammar--get 'sleep)
+                      (mapcan (lambda (slot)
+                                (and (member (car slot) voxmacs-grammar-base-names) (copy-sequence (cdr slot))))
+                              (voxmacs-grammar-slots))))
          (rename (seq-keep (lambda (word)
                              (let ((spoken (voxmacs-grammar-normalize (voxmacs-grammar--spoken word))))
                                (unless (equal spoken word) (cons (intern word) spoken))))

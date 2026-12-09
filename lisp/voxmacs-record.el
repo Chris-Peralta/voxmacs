@@ -4,9 +4,9 @@
 
 ;;; Commentary:
 
-;; `voxmacs-record-session' restarts the helper so it also writes what it
-;; hears to a WAV file, and saves alongside it the helper's events, the
-;; buffer before and after, and the hats at the start.  A failure the
+;; `voxmacs-record-session' has the helper also write what it hears to a
+;; WAV file, and saves alongside it the helper's events, the buffer
+;; before and after, and the hats at the start.  A failure the
 ;; author reports this way can be replayed with `voiced -input'.
 
 ;;; Code:
@@ -55,24 +55,21 @@ being the color, then the shape unless plain."
       (let ((dir (plist-get voxmacs--recording :dir)))
         (with-current-buffer (plist-get voxmacs--recording :buffer)
           (voxmacs--write dir "after.txt" (buffer-string)))
-        (voxmacs--stop)
+        (voxmacs--request "record" '((path . "")))
         (remove-hook 'voxmacs-event-functions #'voxmacs--record-event)
-        (setq voxmacs-helper-args (plist-get voxmacs--recording :args)
-              voxmacs--recording nil)
+        (setq voxmacs--recording nil)
         (message "voxmacs: recording saved in %s" dir))
-    (let* ((dir (file-name-as-directory
-                 (expand-file-name (format-time-string "%Y%m%d-%H%M%S") voxmacs-record-directory)))
-           (args voxmacs-helper-args))
+    (let ((dir (file-name-as-directory
+                (expand-file-name (format-time-string "%Y%m%d-%H%M%S") voxmacs-record-directory))))
       (make-directory dir t)
       (voxmacs--write dir "before.txt" (buffer-string))
       (voxmacs--write dir "hats.json" (json-serialize (vconcat (mapcar #'vconcat (voxmacs--hat-map)))))
       (voxmacs--write dir "point.txt" (number-to-string (point)))
-      (voxmacs--stop)
-      (setq voxmacs--recording (list :dir dir :buffer (current-buffer) :args args :start (float-time))
-            voxmacs-helper-args (append args (list "-record" (expand-file-name "audio.wav" dir))))
-      (add-hook 'voxmacs-event-functions #'voxmacs--record-event)
       (unless voxmacs-mode (voxmacs-mode 1))
-      (voxmacs--start)
+      (unless (voxmacs-running-p) (voxmacs--start))
+      (setq voxmacs--recording (list :dir dir :buffer (current-buffer) :start (float-time)))
+      (voxmacs--request "record" `((path . ,(expand-file-name "audio.wav" dir))))
+      (add-hook 'voxmacs-event-functions #'voxmacs--record-event)
       (message "voxmacs: recording to %s; run this command again to stop" dir))))
 
 (provide 'voxmacs-record)

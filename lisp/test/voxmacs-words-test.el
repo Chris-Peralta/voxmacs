@@ -8,12 +8,12 @@
 
 (defun voxmacs-test--meant (kind)
   "The names the vocabulary gives the actions, or with KIND `commands'
-the commands, its {literals} among them, with \"wake\" for the wake
-phrase and the drop phrase."
+the commands, its {literals} among them, with the drop phrase, the
+sleep words and \"wake\" for the wake phrase."
   (delete-dups
    (if (eq kind 'actions)
        (mapcan (lambda (slot) (voxmacs-test--slot slot)) (voxmacs-grammar--get 'meanings 'actions))
-     (append (list "wake" (voxmacs-grammar--get 'drop))
+     (append (list "wake" (voxmacs-grammar--get 'drop) (voxmacs-grammar--get 'sleep))
              (mapcan (lambda (m)
                        (if (string-empty-p (cdr m)) (voxmacs-test--slot (symbol-name (car m))) (list (cdr m))))
                      (voxmacs-grammar--get 'meanings 'commands))

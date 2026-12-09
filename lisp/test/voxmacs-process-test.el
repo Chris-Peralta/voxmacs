@@ -5,27 +5,40 @@
 (defconst voxmacs-test--fake
   (expand-file-name "fake-voiced.py" (file-name-directory (or load-file-name buffer-file-name))))
 
-(defconst voxmacs-test--hello '((emit . ((type . "hello") (protocol . 2) (recognizer . "fake") (mode . "fake")))))
-(defconst voxmacs-test--ready '((emit . ((type . "ready")))))
+(defun voxmacs-test--phrase (text)
+  "A phrase request for TEXT, whose commands voxmacs parses itself."
+  `((phrase . ((text . ,text) (commands . [])))))
 
-(defun voxmacs-test--phrase (text &optional seq)
-  `((emit . ((type . "phrase") (text . ,text) (seq . ,(or seq "current"))))))
+(defun voxmacs-test--state (&rest state)
+  `((emit . ((method . "state")
+             (params . ((listening . ,(or (plist-get state :listening) "awake"))
+                        (muted . ,(if (plist-get state :muted) t :false))
+                        (pushToTalk . :false) (held . :false) (microphone . "")))))))
+
+(defconst voxmacs-test--listening '((wait_for . "setContext")))
+
+(defun voxmacs-test--received (file)
+  "The messages the fake helper replaying FILE got, oldest first."
+  (with-temp-buffer
+    (when (file-exists-p (concat file ".received"))
+      (insert-file-contents (concat file ".received")))
+    (mapcar (lambda (l) (json-parse-string l :object-type 'alist :null-object nil :false-object nil))
+            (split-string (buffer-string) "\n" t))))
 
 (defmacro voxmacs-test-with-helper (scenario &rest body)
   "Run BODY with the fake helper replaying SCENARIO in a pinned test buffer.
-Inside BODY, `received' returns the messages the helper got."
+Inside BODY, (sent METHOD) returns the params of each message METHOD the
+helper got, and `received' all of them."
   (declare (indent 1))
   `(let* ((file (make-temp-file "voxmacs-scenario" nil ".json"
                                 (json-serialize (vconcat ,scenario))))
           (voxmacs-helper-program voxmacs-test--fake)
           (voxmacs-helper-args (list file))
-          (voxmacs--seq 0)
-          (received (lambda ()
-                      (with-temp-buffer
-                        (when (file-exists-p (concat file ".received"))
-                          (insert-file-contents (concat file ".received")))
-                        (mapcar (lambda (l) (json-parse-string l :object-type 'alist))
-                                (split-string (buffer-string) "\n" t))))))
+          (received (lambda () (voxmacs-test--received file)))
+          (sent (lambda (method)
+                  (mapcar (lambda (m) (alist-get 'params m))
+                          (seq-filter (lambda (m) (equal (alist-get 'method m) method)) (funcall received))))))
+     (ignore sent)
      (unwind-protect
          (voxmacs-test-with-buffer "alpha beta gamma\n" '(("default" ?a 1) ("blue" ?b 7) ("default" ?g 12))
            (add-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
@@ -34,8 +47,7 @@ Inside BODY, `received' returns the messages the helper got."
            ,@body)
        (remove-hook 'voxmacs-state-change-functions #'voxmacs--on-state-change)
        (remove-hook 'post-command-hook #'voxmacs--after-command)
-       (when voxmacs--process (delete-process voxmacs--process))
-       (setq voxmacs--process nil)
+       (voxmacs--stop)
        (delete-file file)
        (ignore-errors (delete-file (concat file ".received"))))))
 
@@ -49,38 +61,111 @@ Inside BODY, `received' returns the messages the helper got."
 
 (defun voxmacs-test--settle () (dotimes (_ 10) (accept-process-output nil 0.02)))
 
-(ert-deftest voxmacs-bridge-starts-awake-and-executes-phrases ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                                  (voxmacs-test--phrase "chuck blue bomb"))
-    (voxmacs-test--wait (lambda () (equal (buffer-string) "alpha gamma\n")))
+(defun voxmacs-test--contexts (sent)
+  "The vocabularies the helper was told to listen with, by SENT."
+  (mapcar (lambda (p) (aref (alist-get 'grammars p) 0)) (funcall sent "setContext")))
+
+(defun voxmacs-test--answers (received)
+  "The client's answers in RECEIVED, each (ID RESULT ERROR-MESSAGE)."
+  (mapcar (lambda (m) (list (alist-get 'id m) (alist-get 'result m) (alist-get 'message (alist-get 'error m))))
+          (seq-remove (lambda (m) (alist-get 'method m)) (funcall received))))
+
+(ert-deftest voxmacs-bridge-starts-awake-and-answers-phrases-once-they-ran ()
+  (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--phrase "chuck blue bomb")
+                                  (voxmacs-test--phrase "chuck blue air"))
+    (voxmacs-test--wait (lambda () (= 2 (length (voxmacs-test--answers received)))))
+    (should (equal (buffer-string) "alpha gamma\n"))
     (should (eq (voxmacs-status) 'awake))
-    (let ((vocab (car (funcall received))))
-      (should (equal (alist-get 'type vocab) "set_vocabulary"))
-      (should (equal (alist-get 'name vocab) "awake")))))
+    (let ((init (car (funcall sent "initialize"))))
+      (should (equal (alist-get 'protocolVersion init) 3))
+      (should (eq (alist-get 'answer init) t)))
+    (should (equal (alist-get 'name (car (funcall sent "setGrammar"))) "awake"))
+    (should (equal (voxmacs-test--contexts sent) '("awake")))
+    (pcase-let ((`((,_ ,handled nil) (,_ nil ,refusal))
+                 (sort (voxmacs-test--answers received) :key #'car)))
+      (should (equal handled '((handled . t))))
+      (should (string-match-p "air" refusal)))))
+
+;; Errors when run, from the command loop.
+(defun voxmacs-test-refuses () (interactive) (user-error "Nothing to refuse"))
+
+(ert-deftest voxmacs-bridge-answers-a-command-run-from-the-command-loop-once-it-ran ()
+  (unwind-protect
+      (progn
+        (voxmacs-define-commands 'voxmacs-test '(("refuse now" voxmacs-test-refuses) ("stay put" ignore)))
+        (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--phrase "refuse now")
+                                        (voxmacs-test--phrase "stay put"))
+          ;; The command loop reports the error, as Emacs's would.
+          (while (condition-case nil
+                     (progn (voxmacs-test--wait (lambda () (= 2 (length (voxmacs-test--answers received))))) nil)
+                   (user-error t)))
+          (pcase-let ((`((,_ nil ,refusal) (,_ ,handled nil))
+                       (sort (voxmacs-test--answers received) :key #'car)))
+            (should (equal refusal "Nothing to refuse"))
+            (should (equal handled '((handled . t)))))))
+    (voxmacs-define-commands 'voxmacs-test nil)))
+
+(ert-deftest voxmacs-bridge-drops-phrases-heard-before-it-listened-otherwise ()
+  (voxmacs-test-with-helper (list voxmacs-test--listening '((wait_for . "sleep"))
+                                  `((phrase . ((text . "chuck blue bomb")
+                                               (commands . [((words . "chuck blue bomb")
+                                                             (command . ((grammar . "awake"))))])))))
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+    (voxmacs-sleep)
+    (voxmacs-test--wait (lambda () (voxmacs-test--answers received)))
+    (should (string-match-p "dropped" (nth 2 (car (voxmacs-test--answers received)))))
+    (should (equal (buffer-string) "alpha beta gamma\n"))))
 
 (ert-deftest voxmacs-bridge-listens-for-emacs-command-names ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+  (voxmacs-test-with-helper (list voxmacs-test--listening)
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
-    (let* ((grammar (alist-get 'grammar (car (funcall received))))
+    (let* ((grammar (alist-get 'grammar (car (funcall sent "setGrammar"))))
            (names (alist-get 'emacs (alist-get 'lists grammar))))
       (should (seq-some (lambda (tm) (equal (alist-get 'text tm) "{run} <emacs>")) (alist-get 'templates grammar)))
       (should (seq-contains-p names "save buffer"))
       (should-not (seq-contains-p names "voxmacs test internal")))))
 
+(ert-deftest voxmacs-bridge-sends-a-changed-runtime-slot-alone ()
+  (voxmacs-test-with-helper (list voxmacs-test--listening)
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+    ;; Whatever earlier tests changed goes first.
+    (voxmacs--send-vocabulary)
+    (voxmacs-test--settle)
+    (let ((grammars (length (funcall sent "setGrammar")))
+          (lists (length (funcall sent "setList"))))
+      (unwind-protect
+          (progn
+            (voxmacs-define-commands 'voxmacs-test-slot-commands '(("shout here" ignore)))
+            (voxmacs--send-vocabulary)
+            (voxmacs-test--wait (lambda () (> (length (funcall sent "setList")) lists)))
+            (let ((change (car (last (funcall sent "setList")))))
+              (should (equal (alist-get 'grammar change) "awake"))
+              (should (equal (alist-get 'list change) "customcommand"))
+              (should (seq-contains-p (alist-get 'entries change) "shout here")))
+            (should (= grammars (length (funcall sent "setGrammar"))))
+            ;; Each setList compiles: two lists changed go as one grammar.
+            (let ((voxmacs-grammar-change-hook nil))
+              (voxmacs-define-commands 'voxmacs-test-slot-commands '(("whisper here" ignore)))
+              (voxmacs-define-actions 'voxmacs-test-slot-actions '(("spread" upcase-region))))
+            (voxmacs--send-vocabulary)
+            (voxmacs-test--wait (lambda () (> (length (funcall sent "setGrammar")) grammars)))
+            (should (= (1+ lists) (length (funcall sent "setList")))))
+        (voxmacs-define-commands 'voxmacs-test-slot-commands nil)
+        (voxmacs-define-actions 'voxmacs-test-slot-actions nil)))))
+
 (ert-deftest voxmacs-bridge-builds-ahead-the-words-of-a-mode-that-is-off ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+  (voxmacs-test-with-helper (list voxmacs-test--listening)
     (voxmacs-test--wait (lambda () voxmacs--listening))
     (unwind-protect
         (progn
           (voxmacs-define-commands 'voxmacs-test '(("shout here" ignore)) :when 'voxmacs-test-warm-mode)
           (voxmacs--warm)
-          (voxmacs-test--wait
-           (lambda ()
-             (seq-some (lambda (m)
-                         (and (equal (alist-get 'type m) "warm_vocabulary")
-                              (seq-contains-p (alist-get 'customcommand (alist-get 'lists (alist-get 'grammar m)))
-                                              "shout here")))
-                       (funcall received))))
+          (voxmacs-test--wait (lambda () (funcall sent "warmContext")))
+          (let* ((warmed (aref (aref (alist-get 'contexts (car (funcall sent "warmContext"))) 0) 0))
+                 (grammar (seq-find (lambda (p) (equal (alist-get 'name p) warmed)) (funcall sent "setGrammar"))))
+            (should (seq-contains-p (alist-get 'customcommand (alist-get 'lists (alist-get 'grammar grammar)))
+                                    "shout here")))
+          (should (equal (voxmacs-test--contexts sent) '("awake")))
           (should-not (member "shout here" (cdr (assoc "customcommand" voxmacs-grammar--runtime-slots)))))
       (voxmacs-define-commands 'voxmacs-test nil))))
 
@@ -89,7 +174,7 @@ Inside BODY, `received' returns the messages the helper got."
 (defun voxmacs-test-warm-later () (interactive))
 
 (ert-deftest voxmacs-bridge-builds-ahead-a-family-but-reads-its-keymap-when-its-mode-is-on ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+  (voxmacs-test-with-helper (list voxmacs-test--listening)
     (voxmacs-test--wait (lambda () voxmacs--listening))
     (define-key voxmacs-test-warm-mode-map "a" #'voxmacs-test-warm-hello)
     (unwind-protect
@@ -98,10 +183,10 @@ Inside BODY, `received' returns the messages the helper got."
           (let ((voxmacs-warm-count 100)) (voxmacs--warm))
           (voxmacs-test--wait
            (lambda ()
-             (seq-some (lambda (m)
-                         (seq-contains-p (alist-get 'customcommand (alist-get 'lists (alist-get 'grammar m)))
+             (seq-some (lambda (p)
+                         (seq-contains-p (alist-get 'customcommand (alist-get 'lists (alist-get 'grammar p)))
                                          "warming hello"))
-                       (funcall received))))
+                       (funcall sent "setGrammar"))))
           (define-key voxmacs-test-warm-mode-map "b" #'voxmacs-test-warm-later)
           (with-temp-buffer
             (set-window-buffer nil (current-buffer))
@@ -112,41 +197,54 @@ Inside BODY, `received' returns the messages the helper got."
       (voxmacs-define-family "warming" 'voxmacs-test-warm-mode "voxmacs-test-warm-")
       (setq voxmacs--families (assq-delete-all 'voxmacs-test-warm-mode voxmacs--families)))))
 
-(ert-deftest voxmacs-bridge-refuses-other-protocol-versions ()
-  (voxmacs-test-with-helper '(((emit . ((type . "hello") (protocol . 1)))) ((emit . ((type . "ready")))))
-    (voxmacs-test--wait (lambda () (not (voxmacs-running-p))))
+(ert-deftest voxmacs-bridge-stops-a-helper-that-refuses-its-versions ()
+  (voxmacs-test-with-helper '(((initialize_error . "this engine speaks protocol 4")))
+    (let ((messages (voxmacs-test-messages
+                     (voxmacs-test--wait (lambda () (not (voxmacs-running-p)))))))
+      (should (seq-find (lambda (m) (string-search "protocol 4" m)) messages)))
     (should (eq (voxmacs-status) 'off))
-    (should-not (seq-find (lambda (m) (equal (alist-get 'type m) "set_vocabulary")) (funcall received)))))
+    (should-not (funcall sent "setGrammar"))))
 
-(ert-deftest voxmacs-bridge-drops-stale-results-even-with-reused-names ()
-  ;; awake (seq 1), drowse -> asleep (seq 2), wake -> awake (seq 3).
-  ;; A phrase stamped with seq 1 is stale even though seq 3 is also "awake".
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                                  (voxmacs-test--phrase "sleep now") '((wait_vocab . 2))
-                                  (voxmacs-test--phrase "wake up") '((wait_vocab . 3))
-                                  (voxmacs-test--phrase "chuck blue bomb" 1)
-                                  (voxmacs-test--phrase "chuck air" 2)
-                                  '((emit . ((type . "partial") (text . "chuck gust") (seq . "current"))))
-                                  '((emit . ((type . "rejected") (text . "chuck gust please") (seq . "current"))))
-                                  '((emit . ((type . "marker")))))
-    (voxmacs-test--wait (lambda () (= 3 (length (funcall received)))))
-    (voxmacs-test--settle)
-    (should (eq voxmacs-state 'awake))
-    (should (equal (mapcar (lambda (m) (alist-get 'name m)) (funcall received)) '("awake" "asleep" "awake")))
-    (should (equal (buffer-string) "alpha beta gamma\n"))))
+(ert-deftest voxmacs-bridge-follows-the-helpers-sleep ()
+  (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--state :listening "asleep")
+                                  '((wait_for . "wake")) (voxmacs-test--state))
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'asleep)))
+    ;; The helper hears asleep with its own grammar.
+    (should (equal (voxmacs-test--contexts sent) '("awake")))
+    (should-not (funcall sent "sleep"))
+    (voxmacs-wake)
+    (voxmacs-test--wait (lambda () (funcall sent "wake")))
+    (voxmacs-sleep)
+    (voxmacs-test--wait (lambda () (funcall sent "sleep")))))
 
-(ert-deftest voxmacs-bridge-ignores-commands-while-asleep ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                                  (voxmacs-test--phrase "sleep now") '((wait_vocab . 2))
-                                  (voxmacs-test--phrase "chuck blue bomb"))
-    (voxmacs-test--wait (lambda () (= 2 (length (funcall received)))))
-    (voxmacs-test--settle)
-    (should (eq (voxmacs-status) 'asleep))
-    (should (equal (buffer-string) "alpha beta gamma\n"))))
+(ert-deftest voxmacs-bridge-shows-the-microphone-muted ()
+  (voxmacs-test-with-helper (list voxmacs-test--listening '((wait_for . "mute"))
+                                  (voxmacs-test--state :muted t))
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+    (voxmacs-toggle-mute)
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'muted)))
+    (voxmacs-hold)
+    (voxmacs-release)
+    (voxmacs-test--wait (lambda () (= 2 (length (funcall sent "listen")))))
+    (should (equal (mapcar (lambda (p) (alist-get 'action p)) (funcall sent "listen")) '("hold" "release")))))
+
+(ert-deftest voxmacs-select-microphone-asks-the-helper-and-sends-the-choice ()
+  (voxmacs-test-with-helper (list '((replies . ((listMicrophones . ((devices . [((id . "USB headset") (name . "USB headset"))
+                                                                                  ((id . "Built-in") (name . "Built-in") (default . t))])
+                                                                       (chosen . ""))))))
+                                  voxmacs-test--listening)
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+    (let (offered)
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (_prompt names &rest _) (setq offered names) "USB headset")))
+        (voxmacs-select-microphone))
+      (should (equal offered '("System default" "USB headset" "Built-in"))))
+    (voxmacs-test--wait (lambda () (funcall sent "setMicrophone")))
+    (should (equal (funcall sent "setMicrophone") '(((id . "USB headset")))))))
 
 (ert-deftest voxmacs-bridge-surfaces-helper-errors ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello
-                                  '((emit . ((type . "error") (code . "mic_unavailable") (message . "no device")))))
+  (voxmacs-test-with-helper (list '((emit . ((method . "log")
+                                             (params . ((level . "error") (code . "mic_unavailable") (message . "no device")))))))
     (let ((messages nil))
       (cl-letf (((symbol-function 'message)
                  (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
@@ -154,10 +252,10 @@ Inside BODY, `received' returns the messages the helper got."
 
 (defun voxmacs-test--level (&rest problems)
   "A startup report, or with a first argument of `check' a requested one."
-  `((emit . ((type . "audio_level")
-             ,@(when (eq (car problems) 'check) (pop problems) '((seq . "check")))
-             (level . ((peak_db . -3.0) (speech_db . -20.5) (noise_db . -61.0) (clipped . 0.0)
-                       (problems . ,(vconcat problems))))))))
+  `((emit . ((method . "audioLevel")
+             (params . ((requested . ,(if (eq (car problems) 'check) (progn (pop problems) t) :false))
+                        (peakDb . -3.0) (speechDb . -20.5) (noiseDb . -61.0) (clipped . 0.0)
+                        (problems . ,(vconcat problems))))))))
 
 (defmacro voxmacs-test-messages (&rest body)
   "Run BODY, then return the messages it showed, oldest first."
@@ -168,15 +266,13 @@ Inside BODY, `received' returns the messages the helper got."
      (nreverse messages)))
 
 (ert-deftest voxmacs-bridge-warns-of-a-poor-microphone-at-startup ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                                  (voxmacs-test--level "clipping" "no_speech"))
+  (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--level "clipping" "no_speech"))
     (should (member "voxmacs: microphone: it clips: lower the input volume (M-x voxmacs-check-microphone measures again)"
                     (voxmacs-test-messages
                      (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-search "clips" m)) messages))))))))
 
 (ert-deftest voxmacs-bridge-says-nothing-of-a-silent-start ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                                  (voxmacs-test--level "no_speech") '((stderr . "done")))
+  (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--level "no_speech") '((stderr . "done")))
     (should-not (seq-find (lambda (m) (string-search "microphone" m))
                           (voxmacs-test-messages
                            (voxmacs-test--wait (lambda ()
@@ -184,9 +280,9 @@ Inside BODY, `received' returns the messages the helper got."
                                                    (string-search "stderr done" (buffer-string))))))))))
 
 (ert-deftest voxmacs-check-microphone-reports-what-the-helper-measured ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
+  (voxmacs-test-with-helper (list voxmacs-test--listening
                                   ;; The startup report crosses the request.
-                                  '((wait_for . "check_audio")) (voxmacs-test--level "no_speech")
+                                  '((wait_for . "checkAudio")) (voxmacs-test--level "no_speech")
                                   (voxmacs-test--level 'check))
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
     (should (member "voxmacs: microphone speech -20.5 dBFS, noise -61.0 dBFS: fine"
@@ -195,7 +291,7 @@ Inside BODY, `received' returns the messages the helper got."
                      (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-search "fine" m)) messages))))))))
 
 (ert-deftest voxmacs-check-microphone-gives-up-without-a-report ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+  (voxmacs-test-with-helper (list voxmacs-test--listening)
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
     (let ((voxmacs--level-timeout 0.2))
       (voxmacs-test-messages
@@ -204,18 +300,18 @@ Inside BODY, `received' returns the messages the helper got."
 
 (ert-deftest voxmacs-normalize-microphone-reaches-the-helper-and-restarts-it ()
   (let ((voxmacs-normalize-microphone t))
-    (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+    (voxmacs-test-with-helper (list voxmacs-test--listening)
       (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
       (voxmacs-sleep)
-      (let ((first voxmacs--process))
+      (let ((first (jsonrpc--process voxmacs--connection)))
         (should-not (member "-front-end" (process-command first)))
         (setopt voxmacs-normalize-microphone nil)
         (should-not (process-live-p first))
-        (should (equal (cadr (member "-front-end" (process-command voxmacs--process))) "none"))
+        (should (equal (cadr (member "-front-end" (process-command (jsonrpc--process voxmacs--connection)))) "none"))
         (should (eq voxmacs-state 'asleep))))))
 
 (ert-deftest voxmacs-bridge-reports-crashes ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)) '((exit . 3)))
+  (voxmacs-test-with-helper (list voxmacs-test--listening '((exit . 3)))
     (let ((messages nil))
       (cl-letf (((symbol-function 'message)
                  (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
@@ -249,20 +345,20 @@ Inside BODY, `received' returns the messages the helper got."
 
 (ert-deftest voxmacs-macos-refuses-an-app-without-the-microphone-key ()
   (voxmacs-test-with-macos-app voxmacs-test--plist-without-mic
-    (let ((err (should-error (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready) nil)
+    (let ((err (should-error (voxmacs-test-with-helper nil nil)
                              :type 'user-error)))
       (should (string-match-p "NSMicrophoneUsageDescription" (cadr err))))
     (should (eq (voxmacs-status) 'off))))
 
 (ert-deftest voxmacs-macos-starts-an-app-with-the-microphone-key ()
   (voxmacs-test-with-macos-app voxmacs-test--plist-with-mic
-    (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+    (voxmacs-test-with-helper (list voxmacs-test--listening)
       (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake))))))
 
 (ert-deftest voxmacs-macos-check-can-be-turned-off ()
   (voxmacs-test-with-macos-app voxmacs-test--plist-without-mic
     (let ((voxmacs-macos-check nil))
-      (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+      (voxmacs-test-with-helper (list voxmacs-test--listening)
         (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))))))
 
 (ert-deftest voxmacs-macos-warns-that-the-terminal-gets-the-microphone ()
@@ -271,7 +367,7 @@ Inside BODY, `received' returns the messages the helper got."
         (messages nil))
     (cl-letf (((symbol-function 'message)
                (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
-      (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+      (voxmacs-test-with-helper (list voxmacs-test--listening)
         (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))))
     (should (seq-find (lambda (m) (string-match-p "microphone to your terminal" m)) messages))))
 
@@ -280,7 +376,7 @@ Inside BODY, `received' returns the messages the helper got."
   (let ((messages nil))
     (cl-letf (((symbol-function 'message)
                (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
-      (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)) `((signal . ,signal)))
+      (voxmacs-test-with-helper (list voxmacs-test--listening `((signal . ,signal)))
         (voxmacs-test--wait (lambda () (not (voxmacs-running-p))))
         (voxmacs-test--settle)))
     messages))
@@ -298,28 +394,28 @@ Inside BODY, `received' returns the messages the helper got."
       (should (seq-find (lambda (m) (string-match-p "exited unexpectedly" m)) messages)))))
 
 (ert-deftest voxmacs-bridge-off-shuts-the-helper-down ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+  (voxmacs-test-with-helper (list voxmacs-test--listening)
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
     (voxmacs--stop)
     (should (eq (voxmacs-status) 'off))
-    (should (equal (alist-get 'type (car (last (funcall received)))) "shutdown"))))
+    (should (equal (alist-get 'method (car (last (funcall received)))) "shutdown"))))
 
 (ert-deftest voxmacs-bridge-quitting-emacs-removes-hats-then-shuts-the-helper-down ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready)
+  (voxmacs-test-with-helper (list voxmacs-test--listening)
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
     (voxmacs-mode 1)
     (let (hats-at-shutdown)
-      (cl-letf* ((send (symbol-function 'voxmacs--send))
-                 ((symbol-function 'voxmacs--send)
-                  (lambda (msg)
-                    (when (equal (alist-get 'type msg) "shutdown")
+      (cl-letf* ((request (symbol-function 'jsonrpc-async-request))
+                 ((symbol-function 'jsonrpc-async-request)
+                  (lambda (conn method &rest args)
+                    (when (equal method "shutdown")
                       (setq hats-at-shutdown (list global-hatty-mode)))
-                    (funcall send msg))))
+                    (apply request conn method args))))
         (unwind-protect (run-hooks 'kill-emacs-hook)
           (voxmacs-mode -1)))
       (should (equal hats-at-shutdown '(nil))))
     (should (eq (voxmacs-status) 'off))
-    (should (equal (alist-get 'type (car (last (funcall received)))) "shutdown"))))
+    (should (equal (alist-get 'method (car (last (funcall received)))) "shutdown"))))
 
 (ert-deftest voxmacs-quitting-emacs-removes-hats-without-the-helper ()
   (cl-letf (((symbol-function 'voxmacs--stop) #'ignore))
@@ -334,21 +430,9 @@ Inside BODY, `received' returns the messages the helper got."
         (voxmacs-mode -1)
         (kill-buffer "*voxmacs tutorial*")))))
 
-(ert-deftest voxmacs-bridge-handles-split-and-joined-lines ()
-  (with-temp-buffer
-    (let ((proc (make-pipe-process :name "dummy" :noquery t))
-          (seen nil))
-      (unwind-protect
-          (let ((voxmacs-event-functions (list (lambda (m) (push (alist-get 'type m) seen)))))
-            (voxmacs--filter proc "{\"type\":\"a\"}\n{\"ty")
-            (voxmacs--filter proc "pe\":\"b\"}\nnot json\n{\"type\":\"c\",\"extra\":1}\n")
-            (should (equal (nreverse seen) '("a" "b" "c"))))
-        (delete-process proc)))))
-
 (ert-deftest voxmacs-record-session-keeps-the-running-mode ()
   (let* ((voxmacs-record-directory (make-temp-file "voxmacs-rec" t))
-         (file (make-temp-file "voxmacs-scenario" nil ".json"
-                               (json-serialize (vector voxmacs-test--hello voxmacs-test--ready))))
+         (file (make-temp-file "voxmacs-scenario" nil ".json" "[]"))
          (voxmacs-helper-program voxmacs-test--fake)
          (voxmacs-helper-args (list file))
          (shapes hatty-shapes))
@@ -365,8 +449,7 @@ Inside BODY, `received' returns the messages the helper got."
 
 (ert-deftest voxmacs-record-session-saves-before-after-and-events ()
   (let* ((voxmacs-record-directory (make-temp-file "voxmacs-rec" t))
-         (scenario (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                         (voxmacs-test--phrase "chuck blue bomb")))
+         (scenario (list '((wait_for . "record")) (voxmacs-test--phrase "chuck blue bomb")))
          (file (make-temp-file "voxmacs-scenario" nil ".json" (json-serialize (vconcat scenario))))
          (voxmacs-helper-program voxmacs-test--fake)
          (voxmacs-helper-args (list file)))
@@ -379,6 +462,12 @@ Inside BODY, `received' returns the messages the helper got."
             (voxmacs-test--wait (lambda () (equal (buffer-string) "alpha gamma\n")))
             (voxmacs-record-session))
           (let ((dir (car (directory-files voxmacs-record-directory t "^[0-9]"))))
+            (voxmacs-test--wait (lambda () (= 2 (length (seq-filter (lambda (m) (equal (alist-get 'method m) "record"))
+                                                                     (voxmacs-test--received file))))))
+            (should (equal (mapcar (lambda (m) (alist-get 'path (alist-get 'params m)))
+                                   (seq-filter (lambda (m) (equal (alist-get 'method m) "record"))
+                                               (voxmacs-test--received file)))
+                           (list (expand-file-name "audio.wav" dir) "")))
             (should (equal (with-temp-buffer (insert-file-contents (expand-file-name "before.txt" dir)) (buffer-string))
                            "alpha beta gamma\n"))
             (should (equal (with-temp-buffer (insert-file-contents (expand-file-name "after.txt" dir)) (buffer-string))
@@ -387,8 +476,8 @@ Inside BODY, `received' returns the messages the helper got."
                                     (with-temp-buffer (insert-file-contents (expand-file-name "events.jsonl" dir)) (buffer-string))))
             (should (length= (with-temp-buffer (insert-file-contents (expand-file-name "hats.json" dir))
                                                (json-parse-buffer))
-                             3))
-            (should (equal voxmacs-helper-args (list file)))))
+                             3))))
+      (voxmacs--stop)
       (delete-directory voxmacs-record-directory t))))
 
 ;;;; Log
@@ -400,18 +489,18 @@ Inside BODY, `received' returns the messages the helper got."
   `(progn (when (get-buffer "*voxmacs-log*") (kill-buffer "*voxmacs-log*"))
           ,@body))
 
-(ert-deftest voxmacs-log-summarizes-vocabularies ()
+(ert-deftest voxmacs-log-summarizes-grammars ()
   (voxmacs-test-with-fresh-log
-   (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+   (voxmacs-test-with-helper (list voxmacs-test--listening)
      (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
-     (let ((line (seq-find (lambda (l) (string-search "set_vocabulary" l))
+     (let ((line (seq-find (lambda (l) (string-search "setGrammar" l))
                            (split-string (voxmacs-test--log) "\n"))))
-       (should (string-match-p "\"name\":\"awake\".*grammar: [0-9]+ bytes" line))
+       (should (string-match-p "setGrammar awake (grammar)" line))
        (should-not (string-search "<emacs>" line))))))
 
 (ert-deftest voxmacs-log-keeps-the-helper-stderr ()
   (voxmacs-test-with-fresh-log
-   (voxmacs-test-with-helper (list voxmacs-test--hello '((stderr . "model failed to load")) '((exit . 1)))
+   (voxmacs-test-with-helper (list '((stderr . "model failed to load")) '((exit . 1)))
      ;; stderr is its own pipe, so it can be read after the exit.
      (voxmacs-test--wait (lambda () (and (not (voxmacs-running-p))
                                          (string-search "model failed to load" (voxmacs-test--log))))))))
@@ -420,8 +509,7 @@ Inside BODY, `received' returns the messages the helper got."
   (voxmacs-test-with-fresh-log
    (let ((voxmacs-log-max-size 2000))
      (voxmacs-test-with-helper
-         (append (list voxmacs-test--hello)
-                 (mapcar (lambda (i) `((stderr . ,(format "line %03d %s" i (make-string 40 ?x)))))
+         (append (mapcar (lambda (i) `((stderr . ,(format "line %03d %s" i (make-string 40 ?x)))))
                          (number-sequence 1 200))
                  '(((exit . 0))))
        (voxmacs-test--wait (lambda () (string-search "line 200" (voxmacs-test--log))))
@@ -431,42 +519,43 @@ Inside BODY, `received' returns the messages the helper got."
          (should (string-match-p "\\`[0-9:.]+ " log)))))))
 
 (ert-deftest voxmacs-bridge-switches-the-vocabulary-with-the-speech-mode ()
-  (voxmacs-test-with-helper (list '((emit . ((type . "hello") (protocol . 2) (dictation . t))))
-                                  voxmacs-test--ready '((wait_vocab . 1))
-                                  (voxmacs-test--phrase "dictation mode") '((wait_vocab . 2))
+  (voxmacs-test-with-helper (list '((initialize . ((capabilities . ((dictation . t))))))
+                                  voxmacs-test--listening
+                                  (voxmacs-test--phrase "dictation mode") '((wait_for . "setContext") (count . 2))
                                   (voxmacs-test--phrase "see you") (voxmacs-test--phrase "command mode")
-                                  '((wait_vocab . 3)) (voxmacs-test--phrase "hello again"))
+                                  '((wait_for . "setContext") (count . 3)) (voxmacs-test--phrase "hello again"))
     (goto-char (point-max))
-    (voxmacs-test--wait (lambda () (= 3 (length (funcall received)))))
-    (voxmacs-test--settle)
-    (should (equal (mapcar (lambda (m) (alist-get 'name m)) (funcall received)) '("awake" "dictation" "awake")))
+    (voxmacs-test--wait (lambda () (= 4 (length (voxmacs-test--answers received)))))
+    (should (equal (voxmacs-test--contexts sent) '("awake" "dictation" "awake")))
+    ;; Each grammar is sent once, and listened with again by name.
+    (should (equal (mapcar (lambda (p) (alist-get 'name p)) (funcall sent "setGrammar")) '("awake" "dictation")))
     (should (equal (buffer-string) "alpha beta gamma\nsee you"))))
 
 (ert-deftest voxmacs-bridge-switches-the-vocabulary-when-a-command-changes-the-mode ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 2)))
-    (voxmacs-test--wait (lambda () (= 1 (length (funcall received)))))
+  (voxmacs-test-with-helper (list voxmacs-test--listening)
+    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
     (let ((overriding-terminal-local-map (define-keymap "<voxmacs-test-elisp>" #'emacs-lisp-mode)))
       (execute-kbd-macro [voxmacs-test-elisp]))
-    (voxmacs-test--wait (lambda () (= 2 (length (funcall received)))))
-    (should (equal (mapcar (lambda (m) (alist-get 'name m)) (funcall received)) '("awake" "code")))))
+    (voxmacs-test--wait (lambda () (= 2 (length (funcall sent "setContext")))))
+    (should (equal (voxmacs-test--contexts sent) '("awake" "code")))))
 
 (ert-deftest voxmacs-bridge-sends-the-vocabulary-once-when-ready ()
   "Even when a slot's words change as the helper starts."
   (let ((voxmacs--slot-providers (cons (cons "voxmacs-test-slot" (lambda () '("frob"))) voxmacs--slot-providers)))
     (unwind-protect
-        (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1)))
+        (voxmacs-test-with-helper (list voxmacs-test--listening)
           (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
           (voxmacs-test--settle)
-          (should (= 1 (length (funcall received)))))
+          (should (= 1 (length (funcall sent "setGrammar"))))
+          (should-not (funcall sent "setList")))
       (voxmacs-grammar-unset-runtime-slots '("voxmacs-test-slot")))))
 
 (ert-deftest voxmacs-bridge-refuses-dictation-without-the-model ()
-  (voxmacs-test-with-helper (list voxmacs-test--hello voxmacs-test--ready '((wait_vocab . 1))
-                                  (voxmacs-test--phrase "dictation mode") '((emit . ((type . "marker")))))
-    (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
-    (voxmacs-test--settle)
+  (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--phrase "dictation mode"))
+    (voxmacs-test--wait (lambda () (voxmacs-test--answers received)))
     (should (eq voxmacs-speech-mode 'command))
-    (should (= 1 (length (funcall received))))))
+    (should (equal (voxmacs-test--contexts sent) '("awake")))
+    (should (nth 2 (car (voxmacs-test--answers received))))))
 
 (ert-deftest voxmacs-loading-changes-nothing-until-the-mode-is-on ()
   (let* ((check "(progn (require 'voxmacs)

@@ -4,18 +4,26 @@
 
 ;;; Commentary:
 
-;; Runs the voiced helper and speaks its JSON-lines protocol.  Recognized
-;; phrases go to `voxmacs-execute'; state changes switch the helper's
-;; vocabulary.
+;; Runs the voiced helper and speaks its protocol, JSON-RPC 2.0 framed
+;; as LSP's, through `jsonrpc.el'.  voxmacs sends each vocabulary it
+;; listens with as a grammar, `setGrammar', and listens with it,
+;; `setContext'; a runtime slot that changes is sent alone, `setList'.
+;; Recognized phrases come as requests, which voxmacs answers once
+;; their commands have run or been refused.  The helper hears the
+;; sleep words and the wake phrase itself and reports its state.
 
 ;;; Code:
 
 (require 'cl-lib)
 (require 'json)
+(require 'jsonrpc)
 (require 'voxmacs-grammar)
 (require 'voxmacs-actions)
 
-(defconst voxmacs-protocol-version 2)
+(defconst voxmacs-protocol-version 3)
+
+(defconst voxmacs-schema-version 1
+  "The grammar schema voxmacs sends.")
 
 (defconst voxmacs--root
   (expand-file-name ".." (file-name-directory (or load-file-name buffer-file-name))))
@@ -48,6 +56,13 @@ over -10; this changes nothing for speech between.  Setting it with
                (voxmacs--restart)))))
   :group 'voxmacs)
 
+(defcustom voxmacs-explain-rejections nil
+  "Non-nil to have the helper say, for speech that is no command, the
+command it came closest to and the first word that did not fit, in
+*voxmacs-log*.  It costs the helper a walk of every command for each."
+  :type 'boolean
+  :group 'voxmacs)
+
 (defcustom voxmacs-start-timeout 30
   "Seconds to wait for the helper to report its vocabulary set."
   :type 'number
@@ -63,15 +78,22 @@ over -10; this changes nothing for speech between.  Setting it with
   :type 'boolean
   :group 'voxmacs)
 
-(defvar voxmacs--process nil)
-(defvar voxmacs--seq 0 "Seq of the last vocabulary sent; results with any other seq are dropped.")
-(defvar voxmacs--sent-vocabulary nil
-  "The `voxmacs-grammar-protocol-key' of the vocabulary last sent.")
+(defvar voxmacs--connection nil "The helper's `jsonrpc' connection.")
+(defvar voxmacs--sent nil
+  "Alist from each vocabulary sent to (KEY GRAMMAR HASH): its
+`voxmacs-grammar-protocol-key' and the grammar sent for it.")
+(defvar voxmacs--context nil "The vocabulary the helper listens with.")
 (defvar voxmacs--sent-base nil
-  "The base change last sent, as `voxmacs-grammar-base-change' gives it.")
-(defvar voxmacs--listening nil "Non-nil once the helper confirmed the first vocabulary.")
+  "A list of the base change last sent, as `voxmacs-grammar-base-change'
+gives it, or nil before one is.")
+(defvar voxmacs--listening nil "Non-nil once the helper listens with the first vocabulary.")
+(defvar voxmacs--muted nil "Non-nil while the helper's microphone is closed.")
+(defvar voxmacs--held nil
+  "Non-nil with push-to-talk: `hold' while the helper hears, `released'
+while it does not.")
 (defvar voxmacs-event-functions nil
-  "Functions called with each message from the helper, as an alist.")
+  "Functions called with each message from the helper, as an alist of its
+`method' and `params'.")
 
 (defun voxmacs--log (fmt &rest args)
   (with-current-buffer (get-buffer-create "*voxmacs-log*")
@@ -94,48 +116,151 @@ over -10; this changes nothing for speech between.  Setting it with
     (process-put proc 'pending (substring pending start))))
 
 (defun voxmacs-running-p ()
-  (and voxmacs--process (process-live-p voxmacs--process)))
+  (and voxmacs--connection (jsonrpc-running-p voxmacs--connection)))
 
 (defun voxmacs-status ()
-  "One of `off', `starting', `asleep' or `awake'."
+  "One of `off', `starting', `muted', `asleep' or `awake'."
   (cond ((not (voxmacs-running-p)) 'off)
         ((not voxmacs--listening) 'starting)
+        (voxmacs--muted 'muted)
         (t voxmacs-state)))
+
+;;;; The connection
+
+(defclass voxmacs-connection (jsonrpc-process-connection)
+  ((log :initarg :log :initform nil
+        :documentation "Function called with each message's direction and text, or nil."))
+  "A connection to the helper.  Messages are read as alists, and a
+`phrase' request reaches the notification dispatcher with its id as
+`answer' in its params, to be answered once its commands have run.")
+
+(defun voxmacs--alist (value)
+  "VALUE, read by `jsonrpc' with objects as plists, with them as alists."
+  (cond ((and (consp value) (keywordp (car value)))
+         (cl-loop for (k v) on value by #'cddr
+                  collect (cons (intern (substring (symbol-name k) 1)) (voxmacs--alist v))))
+        ((vectorp value) (vconcat (mapcar #'voxmacs--alist value)))
+        ((eq value :json-false) nil)
+        (t value)))
+
+(cl-defmethod jsonrpc-convert-from-endpoint ((conn voxmacs-connection) remote)
+  (let ((message (cl-call-next-method)))
+    (when-let* ((log (slot-value conn 'log)))
+      (funcall log "<-" (or (plist-get remote :jsonrpc-json) (prin1-to-string message))))
+    (dolist (key '(:params :result))
+      (when (plist-member message key)
+        (setq message (plist-put message key (voxmacs--alist (plist-get message key))))))
+    (when (and (equal (plist-get message :method) "phrase") (plist-get message :id))
+      (let ((id (plist-get message :id)))
+        (cl-remf message :id)
+        (setq message (plist-put message :params (cons (cons 'answer id) (plist-get message :params))))))
+    message))
+
+(cl-defmethod jsonrpc-convert-to-endpoint ((conn voxmacs-connection) message subtype)
+  (when-let* ((log (slot-value conn 'log)))
+    (funcall log "->" (format "%s %s%s" subtype (or (plist-get message :method) "")
+                              (let ((params (plist-get message :params)))
+                                (if (assq 'grammar params)
+                                    (format " %s (grammar)" (alist-get 'name params))
+                                  (let ((print-length 8)) (format " %S" (or params (plist-get message :id)))))))))
+  (cl-call-next-method))
+
+(defun voxmacs-connect (name command &rest args)
+  "A `voxmacs-connection' to the helper run as COMMAND, named NAME.
+ARGS are more initargs.  Its standard error goes to *voxmacs-log*."
+  (apply #'make-instance 'voxmacs-connection
+         :name name
+         :process (make-process :name name
+                                :command command
+                                :connection-type 'pipe
+                                :coding 'binary
+                                :noquery t
+                                :stderr (make-pipe-process :name (concat name "-stderr")
+                                                           :noquery t
+                                                           :filter #'voxmacs--stderr-filter))
+         (append (when (fboundp 'jsonrpc--events-buffer-config) '(:events-buffer-config (:size 0)))
+                 args)))
+
+(defun voxmacs-initialize-params (&rest more)
+  "The params of `initialize', and MORE."
+  `((protocolVersion . ,voxmacs-protocol-version)
+    (schemaVersion . ,voxmacs-schema-version)
+    (clientName . "voxmacs")
+    ,@more))
+
+(defun voxmacs--request (method params &optional then)
+  "Ask the helper METHOD with PARAMS, calling THEN with the result.  An
+error is reported."
+  (when (voxmacs-running-p)
+    (jsonrpc-async-request voxmacs--connection method params
+                           :success-fn (or then #'ignore)
+                           :error-fn (lambda (err)
+                                       (message "voxmacs: helper refused %s: %s" method (plist-get err :message)))
+                           :timeout-fn #'ignore
+                           :timeout 120)))
 
 ;;;; Sending
 
-(defun voxmacs--send (msg)
-  (when (voxmacs-running-p)
-    (let ((line (json-serialize msg)))
-      (voxmacs--log "-> %s" (if (assq 'grammar msg)
-                                (format "%s (grammar: %d bytes)"
-                                        (json-serialize (assq-delete-all 'grammar (copy-alist msg)))
-                                        (string-bytes line))
-                              line))
-      (condition-case err
-          (process-send-string voxmacs--process (concat line "\n"))
-        (error (voxmacs--log "send failed: %s" (error-message-string err)))))))
+(defun voxmacs--grammar-hash (grammar)
+  (secure-hash 'sha256 (json-serialize grammar)))
+
+(defun voxmacs--changed-lists (old new)
+  "The lists NEW, a grammar, changes from OLD when nothing else changed,
+as an alist of (NAME . ENTRIES), or t when more changed."
+  (let ((rest (lambda (g) (assq-delete-all 'lists (copy-alist g)))))
+    (if (not (equal (funcall rest old) (funcall rest new)))
+        t
+      (let ((old-lists (alist-get 'lists old))
+            (new-lists (alist-get 'lists new)))
+        (if (not (equal (mapcar #'car old-lists) (mapcar #'car new-lists)))
+            t
+          (seq-remove (lambda (l) (equal (cdr l) (alist-get (car l) old-lists))) new-lists))))))
+
+(defun voxmacs--send-grammar (vocab)
+  "Send VOCAB's grammar unless the helper has it as it is now: alone, or
+only the runtime slots that changed."
+  (let ((key (voxmacs-grammar-protocol-key vocab))
+        (sent (alist-get vocab voxmacs--sent)))
+    (unless (equal key (car sent))
+      (let* ((grammar (voxmacs-grammar-protocol-vocabulary vocab))
+             (hash (voxmacs--grammar-hash grammar))
+             (lists (if sent (voxmacs--changed-lists (nth 1 sent) grammar) t))
+             (name (symbol-name vocab)))
+        (setf (alist-get vocab voxmacs--sent) (list key grammar hash))
+        (cond ((null lists))
+              ;; Each setList compiles the grammar: several lists are sent at once.
+              ((or (eq lists t) (cdr lists))
+               (voxmacs--request "setGrammar" `((name . ,name) (hash . ,hash) (grammar . ,grammar))))
+              (t
+               (pcase-dolist (`(,list . ,entries) lists)
+                 (voxmacs--request "setList" `((grammar . ,name) (list . ,(symbol-name list))
+                                               (entries . ,entries) (hash . ,hash))))))))))
+
+(defun voxmacs-context-vocabulary ()
+  "The vocabulary the helper listens with awake: asleep it hears only the
+wake phrase, whatever it is."
+  (let ((voxmacs-state 'awake)) (voxmacs-listening-vocabulary)))
 
 (defun voxmacs--send-vocabulary (&optional force)
-  (let ((seq voxmacs--seq))
-    (voxmacs--update-slots)
-    ;; A slot that changed sent the vocabulary already.
-    (when (/= seq voxmacs--seq) (setq force nil)))
+  "Give the helper the vocabulary voxmacs listens with now, if it changed.
+FORCE sends it even while a chain waits."
+  (voxmacs--update-slots)
   (let ((base (voxmacs-grammar-base-change)))
-    (unless (equal base voxmacs--sent-base)
-      (setq voxmacs--sent-base base force t)
-      (voxmacs--send `((type . "set_base") (base . ,(or base (make-hash-table)))))))
-  (let* ((vocab (voxmacs-listening-vocabulary))
-         (key (voxmacs-grammar-protocol-key vocab)))
-    (when (or force (and (not (equal key voxmacs--sent-vocabulary))
-                         ;; A chain is heard with one vocabulary.
-                         (not (voxmacs--chain-waiting-p))))
-      (setq voxmacs--seq (1+ voxmacs--seq)
-            voxmacs--sent-vocabulary key)
-      (voxmacs--send `((type . "set_vocabulary")
-                       (seq . ,voxmacs--seq)
-                       (name . ,(symbol-name vocab))
-                       (grammar . ,(voxmacs-grammar-protocol-vocabulary vocab)))))))
+    (unless (equal (list base) voxmacs--sent-base)
+      (setq voxmacs--sent-base (list base))
+      (voxmacs--request "setBase" `((change . ,(or base (make-hash-table)))))))
+  (let ((vocab (voxmacs-context-vocabulary)))
+    ;; A chain is heard with one vocabulary.
+    (when (or force (not (voxmacs--chain-waiting-p)))
+      (voxmacs--send-grammar vocab)
+      (unless (eq vocab voxmacs--context)
+        (setq voxmacs--context vocab)
+        (voxmacs--request "setContext" `((grammars . ,(vector (symbol-name vocab))))
+                          (lambda (_)
+                            (unless voxmacs--listening
+                              (setq voxmacs--listening t)
+                              (message "voxmacs: listening")
+                              (force-mode-line-update t))))))))
 
 (defcustom voxmacs-warm-count 3
   "How many recognizers the helper builds ahead, while Emacs is idle, for
@@ -161,13 +286,16 @@ timer `voxmacs--start' sets runs it."
         (setq voxmacs--warm-timer nil))
     (when voxmacs--listening
       (with-current-buffer (window-buffer (selected-window))
-        (let* ((vocab (voxmacs-listening-vocabulary))
+        (let* ((vocab (voxmacs-context-vocabulary))
                (candidates (take voxmacs-warm-count (voxmacs--warm-candidates)))
                (key (list vocab voxmacs-grammar--runtime-tick (mapcar #'car candidates))))
           (unless (equal voxmacs--warmed key)
             (setq voxmacs--warmed key)
-            (dolist (candidate candidates)
-              (voxmacs--warm-one vocab candidate))))))))
+            (let ((names (seq-map-indexed (lambda (candidate i) (voxmacs--warm-one vocab candidate i))
+                                          candidates)))
+              (when names
+                (voxmacs--request "warmContext"
+                                  `((contexts . ,(vconcat (mapcar #'vector names)))))))))))))
 
 (defun voxmacs--warm-candidates ()
   "The conditional tables not heard here, as (TABLE . FAMILY): FAMILY is
@@ -182,22 +310,31 @@ the entry of `voxmacs--families' of a family not read yet."
                       (or (eq source t) (consp source) (boundp source)))
             collect (cons (car family) family))))
 
-(defun voxmacs--warm-one (vocab candidate)
-  "Have the helper build VOCAB as heard once CANDIDATE's table turns on.
-A family not read yet is read without registering it."
+(defun voxmacs--warm-one (vocab candidate i)
+  "Send the helper VOCAB as heard once CANDIDATE's table turns on, as
+the grammar named for VOCAB and I, and return its name.  A family not
+read yet is read without registering it."
   (pcase-let* ((`(,table . ,family) candidate)
                (rows (voxmacs--conditional-words (lambda (tb c) (or (eq tb table) (voxmacs--holds-p c)))))
-               (commands (assq 'commands rows)))
+               (commands (assq 'commands rows))
+               (name (format "%s~%d" vocab i)))
     (when family
       (setcdr commands (sort (append (mapcar #'car (voxmacs--family-rows family)) (cdr commands)) #'string<)))
-    (let ((voxmacs-grammar--runtime-slots (append (voxmacs--row-slot-words rows) voxmacs-grammar--runtime-slots)))
-      (voxmacs--send `((type . "warm_vocabulary")
-                       (seq . ,voxmacs--seq)
-                       (name . ,(symbol-name vocab))
-                       (grammar . ,(voxmacs-grammar-protocol-vocabulary vocab)))))))
+    (let* ((voxmacs-grammar--runtime-slots (append (voxmacs--row-slot-words rows) voxmacs-grammar--runtime-slots))
+           (grammar (voxmacs-grammar-protocol-vocabulary vocab)))
+      (voxmacs--request "setGrammar" `((name . ,name) (hash . ,(voxmacs--grammar-hash grammar))
+                                       (grammar . ,grammar))))
+    name))
 
-(defun voxmacs--on-state-change (_state)
-  (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
+(defvar voxmacs--engine-asleep nil
+  "Whether the helper, as it last said, is asleep.")
+
+(defun voxmacs--on-state-change (state)
+  (when (voxmacs-running-p)
+    (unless (eq (eq state 'asleep) voxmacs--engine-asleep)
+      (setq voxmacs--engine-asleep (eq state 'asleep))
+      (voxmacs--request (if voxmacs--engine-asleep "sleep" "wake") nil))
+    (voxmacs--send-vocabulary)))
 
 (defun voxmacs--on-grammar-change ()
   (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
@@ -211,46 +348,86 @@ a major or minor mode, a parser, a forced language."
 
 ;;;; Receiving
 
-(defun voxmacs--filter (proc chunk)
-  (voxmacs--lines proc chunk #'voxmacs--handle-line))
-
 (defun voxmacs--stderr-filter (proc chunk)
   (voxmacs--lines proc chunk (lambda (line) (voxmacs--log "stderr %s" line))))
 
-(defun voxmacs--handle-line (line)
-  (voxmacs--log "<- %s" line)
-  (let ((msg (condition-case nil
-                 (json-parse-string line :object-type 'alist :null-object nil)
-               (json-parse-error nil))))
-    (when msg
-      (run-hook-with-args 'voxmacs-event-functions msg)
-      (let-alist msg
-        (pcase .type
-          ("hello"
-           (setq voxmacs-dictation-available (eq .dictation t))
-           (unless (equal .protocol voxmacs-protocol-version)
-             (message "voxmacs: helper speaks protocol %s, this Emacs package needs %s; stopping it"
-                      .protocol voxmacs-protocol-version)
-             (voxmacs--stop t)))
-          ("ready" (voxmacs--send-vocabulary t))
-          ("vocabulary_set"
-           (when (and (eql .seq voxmacs--seq) (not voxmacs--listening))
-             (setq voxmacs--listening t)
-             (message "voxmacs: listening")
-             (force-mode-line-update t)))
-          ("phrase"
-           (when (eql .seq voxmacs--seq)
-             (voxmacs-execute .text (voxmacs-parse-lists .commands))))
-          ("audio_level" (voxmacs--report-level msg))
-          ("error"
-           (message "voxmacs: helper error %s: %s" .code .message)))))))
+(defvar voxmacs--phrases nil "Phrases heard and not run yet, oldest first.")
+(defvar voxmacs--running-phrases nil)
+
+(defun voxmacs--notification (_conn method params)
+  "Handle METHOD, a notification or a phrase to answer, with PARAMS."
+  (let ((method (if (symbolp method) (symbol-name method) method)))
+    (run-hook-with-args 'voxmacs-event-functions `((method . ,method) (params . ,params)))
+    (let-alist params
+      (pcase method
+        ("phrase"
+         (setq voxmacs--phrases (append voxmacs--phrases (list params)))
+         (run-at-time 0 nil #'voxmacs--run-phrases))
+        ("state" (voxmacs--engine-state params))
+        ("audioLevel" (voxmacs--report-level params))
+        ("log"
+         (message "voxmacs: helper %s%s: %s" .level (if .code (format " %s" .code) "") .message))))))
+
+(defun voxmacs--run-phrases ()
+  "Run the phrases heard, in order.  They run outside the process filter,
+where a command could not wait for another process's output."
+  (unless voxmacs--running-phrases
+    (let ((voxmacs--running-phrases t))
+      (while voxmacs--phrases
+        (let-alist (pop voxmacs--phrases)
+          (let ((answer (when .answer (list .answer (max 1 (length .commands))))))
+            (if (voxmacs--stale-p .commands)
+                (progn (voxmacs--log "dropped %S, heard before voxmacs listened otherwise" .text)
+                       (voxmacs--answer answer 'rejected "dropped: heard before voxmacs listened otherwise"))
+              ;; No commands leaves the parse to voxmacs.
+              (voxmacs-execute .text (and (length> .commands 0) (voxmacs-parse-lists .commands))
+                               answer))))))))
+
+(defun voxmacs--stale-p (commands)
+  "Whether COMMANDS, a phrase's, were heard before voxmacs went to sleep
+or listened with another vocabulary since."
+  (or (eq voxmacs-state 'asleep)
+      (seq-some (lambda (c)
+                  (let ((grammar (alist-get 'grammar (alist-get 'command c))))
+                    (and grammar (not (equal grammar "")) voxmacs--context
+                         (not (equal grammar (symbol-name voxmacs--context))))))
+                commands)))
+
+(defun voxmacs--request-dispatcher (_conn method _params)
+  (jsonrpc-error :code -32601 :message (format "voxmacs answers no %s" method)))
+
+(defun voxmacs--engine-state (state &optional starting)
+  "Take the helper's STATE, as its `state' notification says it.
+STARTING, from `initialize', keeps voxmacs's sleep, which it has asked
+the helper for."
+  (let-alist state
+    (setq voxmacs--muted .muted
+          voxmacs--held (and .pushToTalk (if .held 'hold 'released)))
+    (unless starting
+      (setq voxmacs--engine-asleep (equal .listening "asleep"))
+      (voxmacs-set-state (if voxmacs--engine-asleep 'asleep 'awake)))
+    (force-mode-line-update t)))
+
+(defun voxmacs--answer (answer result message)
+  "Answer the helper's phrase ANSWER, (ID REMAINING), once its commands
+have run: refused at the first that is RESULT `failed' or `rejected',
+saying MESSAGE."
+  (when (and (car answer) (voxmacs-running-p))
+    (let ((id (car answer)))
+      (cond ((memq result '(failed rejected))
+             (setcar answer nil)
+             (jsonrpc-connection-send voxmacs--connection :id id
+                                      :error `(:code 1 :message ,(or message (symbol-name result)))))
+            ((<= (cl-decf (cadr answer)) 0)
+             (setcar answer nil)
+             (jsonrpc-connection-send voxmacs--connection :id id :result '(:handled t)))))))
+
+(setq voxmacs--answer-function #'voxmacs--answer)
 
 ;;;; Microphone level
 
 (defvar voxmacs--level-requested nil
-  "The seq of the check `voxmacs-check-microphone' waits for, or nil.")
-
-(defvar voxmacs--level-seq 0)
+  "Non-nil while `voxmacs-check-microphone' waits for its report.")
 
 (defvar voxmacs--level-timeout 15
   "Seconds `voxmacs-check-microphone' waits for its report.")
@@ -267,43 +444,102 @@ The helper also measures its first five seconds when it starts, and
 reports only problems then."
   (interactive)
   (unless (voxmacs-running-p) (user-error "voxmacs is off"))
-  (let ((seq (setq voxmacs--level-seq (1+ voxmacs--level-seq))))
-    (setq voxmacs--level-requested seq)
-    (voxmacs--send `((type . "check_audio") (seq . ,seq)))
+  (let ((token (list 'check)))
+    (setq voxmacs--level-requested token)
+    (voxmacs--request "checkAudio" nil)
     (run-at-time voxmacs--level-timeout nil
                  (lambda ()
-                   (when (eql voxmacs--level-requested seq)
+                   (when (eq voxmacs--level-requested token)
                      (setq voxmacs--level-requested nil)
                      (message "voxmacs: the microphone check got too little audio; see *voxmacs-log*")))))
   (message "voxmacs: measuring the microphone; say something for five seconds"))
 
-(defun voxmacs--report-level (msg)
-  (let-alist msg
-    (let* ((requested (and .seq (eql .seq voxmacs--level-requested)))
+(defun voxmacs--report-level (level)
+  (let-alist level
+    (let* ((requested (and .requested voxmacs--level-requested))
            (problems (if requested
-                         (append .level.problems nil)
-                       (remove "no_speech" (append .level.problems nil))))
+                         (append .problems nil)
+                       (remove "no_speech" (append .problems nil))))
            (advice (mapconcat (lambda (p) (alist-get p voxmacs--level-advice p nil #'equal))
                               problems "; ")))
       (cond (requested
              (setq voxmacs--level-requested nil)
              (message "voxmacs: microphone speech %s dBFS, noise %s dBFS: %s"
-                      .level.speech_db .level.noise_db (if problems advice "fine")))
+                      .speechDb .noiseDb (if problems advice "fine")))
             (problems
              (message "voxmacs: microphone: %s (M-x voxmacs-check-microphone measures again)"
                       advice))))))
 
-(defun voxmacs--sentinel (proc event)
-  (voxmacs--log "process %s" (string-trim event))
-  (unless (process-live-p proc)
-    (when (and (eq proc voxmacs--process) (not (process-get proc 'stopping)))
+;;;; Microphone, mute and push-to-talk
+
+(defun voxmacs--running-or-error ()
+  (unless (voxmacs-running-p) (user-error "voxmacs is off")))
+
+(defun voxmacs-mute ()
+  "Close the microphone until `voxmacs-unmute': nothing is heard, not even
+the wake phrase."
+  (interactive)
+  (voxmacs--running-or-error)
+  (voxmacs--request "mute" nil))
+
+(defun voxmacs-unmute ()
+  "Open the microphone `voxmacs-mute' closed."
+  (interactive)
+  (voxmacs--running-or-error)
+  (voxmacs--request "unmute" nil))
+
+(defun voxmacs-toggle-mute ()
+  "Close the microphone, or open it again."
+  (interactive)
+  (if voxmacs--muted (voxmacs-unmute) (voxmacs-mute)))
+
+(defun voxmacs-hold ()
+  "Push to talk: hear from now until `voxmacs-release'.  Once held, the
+helper hears only while held, until `voxmacs-listen-always'."
+  (interactive)
+  (voxmacs--running-or-error)
+  (voxmacs--request "listen" '((action . "hold"))))
+
+(defun voxmacs-release ()
+  "Stop hearing, ending what was said at once."
+  (interactive)
+  (voxmacs--running-or-error)
+  (voxmacs--request "listen" '((action . "release"))))
+
+(defun voxmacs-listen-always ()
+  "Hear without holding again, after `voxmacs-hold'."
+  (interactive)
+  (voxmacs--running-or-error)
+  (voxmacs--request "listen" '((action . "open"))))
+
+(defun voxmacs-select-microphone ()
+  "Choose the microphone the helper listens to.  The helper keeps the
+choice, for every later start."
+  (interactive)
+  (voxmacs--running-or-error)
+  (let-alist (voxmacs--alist (jsonrpc-request voxmacs--connection "listMicrophones" nil))
+    (let* ((default "System default")
+           (names (cons default (mapcar (lambda (d) (alist-get 'name d)) .devices)))
+           (choice (completing-read (format "Microphone (now %s): " (if (equal .chosen "") default .chosen))
+                                    names nil t)))
+      (voxmacs--request "setMicrophone" `((id . ,(if (equal choice default) "" choice)))
+                        (lambda (_) (message "voxmacs: listening to %s" choice))))))
+
+(defvar voxmacs--missing-key-message)
+
+(defun voxmacs--on-shutdown (conn)
+  (let ((proc (jsonrpc--process conn)))
+    (voxmacs--log "process exited: %s %s" (process-status proc) (process-exit-status proc))
+    (when (and (eq conn voxmacs--connection) (not (process-get proc 'stopping)))
       (if (and (eq (process-status proc) 'signal) (eql (process-exit-status proc) 6)
                (voxmacs--app-lacks-mic-key-p))
           (message "%s; see *voxmacs-log*" voxmacs--missing-key-message)
-        (message "voxmacs: helper exited unexpectedly (%s); see *voxmacs-log*" (string-trim event))))
-    (when (eq proc voxmacs--process)
-      (setq voxmacs--process nil voxmacs--listening nil voxmacs--sent-vocabulary nil
-            voxmacs--sent-base nil voxmacs--level-requested nil voxmacs-dictation-available t))
+        (message "voxmacs: helper exited unexpectedly (status %s); see *voxmacs-log*"
+                 (process-exit-status proc))))
+    (when (eq conn voxmacs--connection)
+      (setq voxmacs--connection nil voxmacs--listening nil voxmacs--sent nil voxmacs--context nil voxmacs--phrases nil
+            voxmacs--sent-base nil voxmacs--level-requested nil voxmacs--muted nil voxmacs--held nil
+            voxmacs-dictation-available t))
     (force-mode-line-update t)))
 
 ;;;; macOS microphone permission
@@ -364,24 +600,38 @@ which lets every program run from it record")))))
                 voxmacs-helper-program))
   (voxmacs--macos-check)
   (voxmacs-commands-ensure)
-  (setq voxmacs--listening nil voxmacs--sent-vocabulary nil voxmacs--sent-base nil voxmacs--warmed nil)
+  (setq voxmacs--listening nil voxmacs--sent nil voxmacs--context nil voxmacs--sent-base nil
+        voxmacs--warmed nil voxmacs--muted nil voxmacs--held nil voxmacs--engine-asleep nil)
   (voxmacs-set-state 'awake)
   (unless (timerp voxmacs--warm-timer)
     (setq voxmacs--warm-timer (run-with-idle-timer 2 t #'voxmacs--warm)))
-  (setq voxmacs--process
-        (make-process :name "voiced"
-                      :command `(,voxmacs-helper-program
-                                 ;; Older helpers lack the flag; pass it only when needed.
-                                 ,@(unless voxmacs-normalize-microphone '("-front-end" "none"))
-                                 ,@voxmacs-helper-args)
-                      :connection-type 'pipe
-                      :coding 'utf-8
-                      :noquery t
-                      :stderr (make-pipe-process :name "voiced-stderr"
-                                                 :noquery t
-                                                 :filter #'voxmacs--stderr-filter)
-                      :filter #'voxmacs--filter
-                      :sentinel #'voxmacs--sentinel)))
+  (setq voxmacs--connection
+        (voxmacs-connect "voiced"
+                         `(,voxmacs-helper-program
+                           ;; Older helpers lack the flag; pass it only when needed.
+                           ,@(unless voxmacs-normalize-microphone '("-front-end" "none"))
+                           ,@voxmacs-helper-args)
+                         :log (lambda (dir text) (voxmacs--log "%s %s" dir text))
+                         :notification-dispatcher #'voxmacs--notification
+                         :request-dispatcher #'voxmacs--request-dispatcher
+                         :on-shutdown #'voxmacs--on-shutdown))
+  (let ((conn voxmacs--connection))
+    (jsonrpc-async-request
+     conn "initialize"
+     (voxmacs-initialize-params '(role . "owner") '(answer . t)
+                                `(debug . ,(if voxmacs-explain-rejections t :json-false)))
+     :success-fn (lambda (result)
+                   (let-alist result
+                     (setq voxmacs-dictation-available (eq .capabilities.dictation t))
+                     (when (eq conn voxmacs--connection)
+                       (voxmacs--engine-state .state t)
+                       (voxmacs--send-vocabulary t))))
+     :error-fn (lambda (err)
+                 (message "voxmacs: the helper refused to start: %s; stopping it" (plist-get err :message))
+                 (when (eq conn voxmacs--connection) (voxmacs--stop t)))
+     :timeout voxmacs-start-timeout
+     :timeout-fn (lambda ()
+                   (message "voxmacs: the helper did not answer; if it is old, M-x voxmacs-install-helper updates it")))))
 
 (defun voxmacs--restart ()
   "Restart the helper, keeping the sleep state."
@@ -394,14 +644,18 @@ which lets every program run from it record")))))
   "Ask the helper to shut down, killing it if it is still alive after 2 s.
 With NO-WAIT, as from inside the process filter, return at once."
   (when (voxmacs-running-p)
-    (let ((proc voxmacs--process))
+    (let* ((conn voxmacs--connection)
+           (proc (jsonrpc--process conn)))
       (process-put proc 'stopping t)
-      (voxmacs--send '((type . "shutdown")))
+      (ignore-errors (jsonrpc-async-request conn "shutdown" nil :success-fn #'ignore :error-fn #'ignore
+                                            :timeout-fn #'ignore))
       (if no-wait
           (run-at-time 2 nil (lambda () (when (process-live-p proc) (delete-process proc))))
         (with-timeout (2 (delete-process proc))
           (while (process-live-p proc)
-            (accept-process-output proc 0.05)))))))
+            (accept-process-output proc 0.05)))
+        ;; The sentinel cleans up when Emacs next reads process output.
+        (accept-process-output nil 0)))))
 
 (provide 'voxmacs-process)
 ;;; voxmacs-process.el ends here

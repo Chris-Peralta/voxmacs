@@ -11,4 +11,4 @@ out=$(realpath -m "$1")
   --eval "(with-temp-file \"$out\"
             (insert (let ((voxmacs-grammar--runtime-slots nil)) (json-serialize
                      (mapcar (lambda (v) (cons v (voxmacs-grammar-protocol-vocabulary v)))
-                             '(asleep awake code dictation mixed mixed-code))))))"
+                             '(awake code dictation mixed mixed-code))))))"
