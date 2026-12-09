@@ -7,7 +7,9 @@
 ;; `voxmacs-record-session' has the helper also write what it hears to a
 ;; WAV file, and saves alongside it the helper's events, the buffer
 ;; before and after, and the hats at the start.  A failure the
-;; author reports this way can be replayed with `voiced -input'.
+;; author reports this way can be replayed with `incant stdio -input'.
+;; While a password is read, Incant records silence and the events say
+;; so, without the words heard.
 
 ;;; Code:
 
@@ -23,7 +25,9 @@
 (defvar voxmacs-mode)
 
 (defun voxmacs--record-event (msg)
-  (when voxmacs--recording
+  (when (and voxmacs--recording
+             (not (and voxmacs--sensitive
+                       (member (alist-get 'method msg) '("phrase" "partial" "rejected")))))
     (with-temp-buffer
       (insert (json-serialize `((t_ms . ,(round (* 1000 (- (float-time) (plist-get voxmacs--recording :start)))))
                                 (event . ,msg)))
@@ -61,7 +65,8 @@ being the color, then the shape unless plain."
         (message "voxmacs: recording saved in %s" dir))
     (let ((dir (file-name-as-directory
                 (expand-file-name (format-time-string "%Y%m%d-%H%M%S") voxmacs-record-directory))))
-      (make-directory dir t)
+      ;; The user's only: a recording may hold anything said.
+      (with-file-modes #o700 (make-directory dir t))
       (voxmacs--write dir "before.txt" (buffer-string))
       (voxmacs--write dir "hats.json" (json-serialize (vconcat (mapcar #'vconcat (voxmacs--hat-map)))))
       (voxmacs--write dir "point.txt" (number-to-string (point)))

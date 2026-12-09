@@ -187,7 +187,7 @@ the grammar last sent for it, or the grammar itself when it was given.")
       (require 'voxmacs-process)
       (setq voxmacs-parse--sent nil
             voxmacs-parse--base nil
-            voxmacs-parse--connection (voxmacs-connect "voiced-parse" (list program "-parse-only")))
+            voxmacs-parse--connection (voxmacs-connect "incant-parse" (list program "stdio" "-parse-only")))
       (let ((result (condition-case err
                         (jsonrpc-request voxmacs-parse--connection "initialize" (voxmacs-initialize-params)
                                          :timeout voxmacs-parse-timeout)

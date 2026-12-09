@@ -4,8 +4,12 @@
 
 ;;; Commentary:
 
-;; Runs the voiced helper and speaks its protocol, JSON-RPC 2.0 framed
-;; as LSP's, through `jsonrpc.el'.  voxmacs sends each vocabulary it
+;; Runs Incant, the speech engine, and speaks its protocol, JSON-RPC 2.0
+;; framed as LSP's, through `jsonrpc.el'.  voxmacs reaches Incant's
+;; daemon through `incant connect', which starts it if none runs (on
+;; macOS, Incant.app), so the models and grammars stay loaded across
+;; Emacs restarts; with `voxmacs-helper-transport' `stdio' it runs
+;; `incant stdio' as its own process.  voxmacs sends each vocabulary it
 ;; listens with as a grammar, `setGrammar', and listens with it,
 ;; `setContext'; runtime slots that change are sent alone, `setLists'.
 ;; Recognized phrases come as requests, which voxmacs answers once
@@ -20,7 +24,7 @@
 (require 'voxmacs-grammar)
 (require 'voxmacs-actions)
 
-(defconst voxmacs-protocol-version 3)
+(defconst voxmacs-protocol-version 4)
 
 (defconst voxmacs-schema-version 1
   "The grammar schema voxmacs sends.")
@@ -28,12 +32,31 @@
 (defconst voxmacs--root
   (expand-file-name ".." (file-name-directory (or load-file-name buffer-file-name))))
 
+(defconst voxmacs--helper-file
+  (if (eq system-type 'darwin) "Incant.app/Contents/MacOS/incant" "incant")
+  "Where incant is in dist/ and in a release archive: on macOS inside
+Incant.app, the app the microphone permission is Incant's through.")
+
 (defcustom voxmacs-helper-program
-  (let ((dev (expand-file-name "dist/voiced" voxmacs--root)))
-    (if (file-exists-p dev) dev (locate-user-emacs-file "voxmacs-helper/voiced")))
-  "Path to the voiced helper: a development build in dist/, otherwise a
-release archive unpacked into `user-emacs-directory'."
+  (let ((dev (expand-file-name (concat "dist/" voxmacs--helper-file) voxmacs--root)))
+    (if (file-exists-p dev) dev (locate-user-emacs-file (concat "voxmacs-helper/" voxmacs--helper-file))))
+  "Path to incant, the speech engine: a development build in dist/,
+otherwise a release archive unpacked into `user-emacs-directory'."
   :type 'file
+  :group 'voxmacs)
+
+(defcustom voxmacs-helper-transport (if (memq system-type '(gnu/linux darwin)) 'daemon 'stdio)
+  "How voxmacs runs Incant.
+`daemon': Incant's daemon, shared with other clients and kept running
+across Emacs restarts, so its models and grammars stay loaded; voxmacs
+runs `incant connect', which starts it if none runs.  `stdio': a
+process of this Emacs's own, `incant stdio', which exits with it.
+Only Linux and macOS have `daemon' so far: Incant reads which program
+a client is there only.  On macOS the daemon is Incant.app, which holds
+the microphone permission itself; with `stdio' this Emacs's app does,
+which many Emacs builds cannot hold, so `stdio' is not recommended on
+macOS."
+  :type '(choice (const daemon) (const stdio))
   :group 'voxmacs)
 
 (defcustom voxmacs-helper-args nil
@@ -82,6 +105,10 @@ command it came closest to and the first word that did not fit, in
 (defvar voxmacs--sent nil
   "Alist from each vocabulary sent to (KEY GRAMMAR HASH): its
 `voxmacs-grammar-protocol-key' and the grammar sent for it.")
+(defvar voxmacs--grammars-sent nil
+  "The vocabularies sent on this connection.  Incant may still hear one
+whose `voxmacs--sent' entry a refusal forgot; a phrase of any other is
+refused.")
 (defvar voxmacs--context nil "The vocabulary the helper listens with.")
 (defvar voxmacs--sent-base nil
   "A list of the base change last sent, as `voxmacs-grammar-base-change'
@@ -95,6 +122,11 @@ as the helper would refuse it again.")
 (defvar voxmacs--held nil
   "Non-nil with push-to-talk: `hold' while the helper hears, `released'
 while it does not.")
+(defvar voxmacs--approved t
+  "Nil while Incant has not approved this Emacs, as its state last said.")
+(defvar voxmacs--sensitive nil
+  "Non-nil while a password is read: what is heard stays out of the
+log and recordings.")
 (defvar voxmacs-event-functions nil
   "Functions called with each message from the helper, as an alist of its
 `method' and `params'.")
@@ -150,7 +182,8 @@ while it does not.")
 (cl-defmethod jsonrpc-convert-from-endpoint ((conn voxmacs-connection) remote)
   (let ((message (cl-call-next-method)))
     (when-let* ((log (slot-value conn 'log)))
-      (funcall log "<-" (or (plist-get remote :jsonrpc-json) (prin1-to-string message))))
+      (funcall log "<-" (or (plist-get remote :jsonrpc-json) (prin1-to-string message))
+               (plist-get message :method)))
     (dolist (key '(:params :result))
       (when (plist-member message key)
         (setq message (plist-put message key (voxmacs--alist (plist-get message key))))))
@@ -194,15 +227,15 @@ ARGS are more initargs.  Its standard error goes to *voxmacs-log*."
 
 (defun voxmacs--request (method params &optional then refused)
   "Ask the helper METHOD with PARAMS, calling THEN with the result.  An
-error is reported, after calling REFUSED with it."
+error is reported, after calling REFUSED with it.  The reply may take
+as long as a first start's model download, so it has no deadline."
   (when (voxmacs-running-p)
     (jsonrpc-async-request voxmacs--connection method params
                            :success-fn (or then #'ignore)
                            :error-fn (lambda (err)
                                        (when refused (funcall refused err))
                                        (message "voxmacs: helper refused %s: %s" method (plist-get err :message)))
-                           :timeout-fn #'ignore
-                           :timeout 120)))
+                           :timeout nil)))
 
 ;;;; Sending
 
@@ -233,6 +266,7 @@ refuses it."
              (lists (if sent (voxmacs--changed-lists (nth 1 sent) grammar) t))
              (name (symbol-name vocab)))
         (setf (alist-get vocab voxmacs--sent) (list key grammar hash))
+        (cl-pushnew vocab voxmacs--grammars-sent)
         (cond ((null lists))
               ((eq lists t)
                (voxmacs--request "setGrammar" `((name . ,name) (hash . ,hash) (grammar . ,grammar))
@@ -249,12 +283,20 @@ could not build: the change itself may be sent again.")
   "The helper refused, with ERR, a request sent in STATE: it forgets the
 changes waiting with it, so everything goes again, whole: soon when the
 change was only taken back with another, else once STATE changes."
+  (if (eql (plist-get err :code) voxmacs--taken-back)
+      (voxmacs--send-again)
+    (setq voxmacs--sent nil
+          voxmacs--context nil
+          voxmacs--sent-base nil
+          voxmacs--refused state)))
+
+(defun voxmacs--send-again ()
+  "Forget what was sent and refused, and send it all again, whole, soon."
   (setq voxmacs--sent nil
         voxmacs--context nil
-        voxmacs--sent-base nil)
-  (if (eql (plist-get err :code) voxmacs--taken-back)
-      (run-at-time 0 nil (lambda () (when (voxmacs-running-p) (voxmacs--send-vocabulary))))
-    (setq voxmacs--refused state)))
+        voxmacs--sent-base nil
+        voxmacs--refused nil)
+  (run-at-time 0 nil (lambda () (when (voxmacs-running-p) (voxmacs--send-vocabulary)))))
 
 (defun voxmacs-context-vocabulary ()
   "The vocabulary the helper listens with awake: asleep it hears only the
@@ -390,7 +432,29 @@ a major or minor mode, a parser, a forced language."
         ("state" (voxmacs--engine-state params))
         ("audioLevel" (voxmacs--report-level params))
         ("log"
-         (message "voxmacs: helper %s%s: %s" .level (if .code (format " %s" .code) "") .message))))))
+         (if (equal .level "info")
+             (message "voxmacs: Incant: %s" .message)
+           (message "voxmacs: helper %s%s: %s" .level (if .code (format " %s" .code) "") .message)))))))
+
+(defun voxmacs--log-message (direction text &optional method)
+  "Log a message to or from the helper, TEXT, in DIRECTION, without the
+words heard while a password is read.  METHOD is a received message's."
+  (voxmacs--log "%s %s" direction
+                (if (and voxmacs--sensitive (member method '("phrase" "partial" "rejected")))
+                    (format "%s (words not logged: a password is read)" method)
+                  text)))
+
+;;;; Sensitive input
+
+(defun voxmacs--send-sensitive ()
+  "Tell Incant whether a password is read, so it keeps what it hears out
+of its log, its observers and recordings.  `read-passwd-mode-hook' runs
+it; a prompt in a terminal (`term', `vterm') it cannot tell apart."
+  (let ((on (and (bound-and-true-p read-passwd-mode) t)))
+    (setq voxmacs--sensitive on)
+    (run-hook-with-args 'voxmacs-event-functions `((method . "sensitive") (params . ((on . ,on)))))
+    (when (voxmacs-running-p)
+      (voxmacs--request "setSensitive" `((on . ,(or on :json-false)))))))
 
 (defun voxmacs--run-phrases ()
   "Run the phrases heard, in order.  They run outside the process filter,
@@ -399,13 +463,29 @@ where a command could not wait for another process's output."
     (let ((voxmacs--running-phrases t))
       (while voxmacs--phrases
         (let-alist (pop voxmacs--phrases)
-          (let ((answer (when .answer (list .answer (max 1 (length .commands))))))
-            (if (voxmacs--stale-p .commands)
-                (progn (voxmacs--log "dropped %S, heard before voxmacs listened otherwise" .text)
-                       (voxmacs--answer answer 'rejected "dropped: heard before voxmacs listened otherwise"))
-              ;; No commands leaves the parse to voxmacs.
-              (voxmacs-execute .text (and (length> .commands 0) (voxmacs-parse-lists .commands))
-                               answer))))))))
+          (let ((answer (when .answer (list .answer (max 1 (length .commands)))))
+                (unsent (voxmacs--unsent-grammar .commands)))
+            (cond
+             (unsent
+              (voxmacs--log "refused a phrase of grammar %S, which voxmacs never sent" unsent)
+              (voxmacs--answer answer 'rejected (format "voxmacs sent no grammar %s" unsent)))
+             ((voxmacs--stale-p .commands)
+              (voxmacs--log "dropped %S, heard before voxmacs listened otherwise"
+                            (if voxmacs--sensitive "(words not logged)" .text))
+              (voxmacs--answer answer 'rejected "dropped: heard before voxmacs listened otherwise"))
+             ;; No commands leaves the parse to voxmacs.
+             (t (voxmacs-execute .text (and (length> .commands 0) (voxmacs-parse-lists .commands))
+                                 answer)))))))))
+
+(defun voxmacs--unsent-grammar (commands)
+  "The name of a grammar one of COMMANDS comes from that voxmacs never
+sent, or nil: voxmacs runs only what it sent."
+  (seq-some (lambda (c)
+              (let ((grammar (alist-get 'grammar (alist-get 'command c))))
+                (and grammar (not (equal grammar ""))
+                     (not (seq-some (lambda (sent) (equal grammar (symbol-name sent))) voxmacs--grammars-sent))
+                     grammar)))
+            commands))
 
 (defun voxmacs--stale-p (commands)
   "Whether COMMANDS, a phrase's, were heard before voxmacs went to sleep
@@ -418,7 +498,9 @@ or listened with another vocabulary since."
                 commands)))
 
 (defun voxmacs--request-dispatcher (_conn method _params)
-  (jsonrpc-error :code -32601 :message (format "voxmacs answers no %s" method)))
+  (if (eq method 'ping)
+      '(:alive t)
+    (jsonrpc-error :code -32601 :message (format "voxmacs answers no %s" method))))
 
 (defun voxmacs--engine-state (state &optional starting)
   "Take the helper's STATE, as its `state' notification says it.
@@ -427,6 +509,15 @@ the helper for."
   (let-alist state
     (setq voxmacs--muted .muted
           voxmacs--held (and .pushToTalk (if .held 'hold 'released)))
+    (pcase .changed
+      ("ownerLost" (message "voxmacs: another Emacs took over speech; M-x voxmacs-off, then M-x voxmacs-on, takes it back")))
+    (unless (eq (eq .approved t) voxmacs--approved)
+      (setq voxmacs--approved (eq .approved t))
+      ;; What Incant refused before is taken now.
+      (when (and voxmacs--approved (not starting))
+        (voxmacs--send-again))
+      (message (if voxmacs--approved "voxmacs: Incant approved this Emacs"
+                 "voxmacs: Incant has not approved this Emacs: run `incant allow' in a shell")))
     (unless starting
       (setq voxmacs--engine-asleep (equal .listening "asleep"))
       (voxmacs-set-state (if voxmacs--engine-asleep 'asleep 'awake)))
@@ -561,7 +652,8 @@ choice, for every later start."
         (message "voxmacs: helper exited unexpectedly (status %s); see *voxmacs-log*"
                  (process-exit-status proc))))
     (when (eq conn voxmacs--connection)
-      (setq voxmacs--connection nil voxmacs--listening nil voxmacs--sent nil voxmacs--context nil voxmacs--phrases nil
+      (setq voxmacs--connection nil voxmacs--listening nil voxmacs--sent nil voxmacs--grammars-sent nil
+            voxmacs--context nil voxmacs--phrases nil
             voxmacs--sent-base nil voxmacs--refused nil voxmacs--level-requested nil voxmacs--muted nil voxmacs--held nil
             voxmacs-dictation-available t))
     (force-mode-line-update t)))
@@ -602,7 +694,7 @@ see the README's macOS section")
 
 (defun voxmacs--macos-check ()
   "Refuse to start where macOS cannot grant the helper the microphone."
-  (when (and (eq system-type 'darwin) voxmacs-macos-check)
+  (when (and (eq system-type 'darwin) (eq voxmacs-helper-transport 'stdio) voxmacs-macos-check)
     (cond
      ((and (daemonp) (not (getenv "TERM")))
       (user-error "voxmacs: an Emacs daemon started by launchd has no app to hold \
@@ -619,23 +711,32 @@ which lets every program run from it record")))))
 ;;;; Commands
 
 (defun voxmacs--start ()
+  (when (eq system-type 'windows-nt)
+    (user-error "voxmacs: Incant runs on Linux and macOS, not Windows"))
+  (when (and (eq voxmacs-helper-transport 'daemon) (not (memq system-type '(gnu/linux darwin))))
+    (user-error "voxmacs: Incant's daemon runs on Linux and macOS only so far; set `voxmacs-helper-transport' to `stdio'"))
   (unless (file-executable-p voxmacs-helper-program)
     (user-error "voxmacs: helper not found at %s; M-x voxmacs-install-helper downloads it"
                 voxmacs-helper-program))
+  (when (and (eq system-type 'darwin) (eq voxmacs-helper-transport 'daemon)
+             (not (string-match-p "\\.app/Contents/MacOS/[^/]+\\'" (file-truename voxmacs-helper-program))))
+    (user-error "voxmacs: on macOS Incant's daemon is Incant.app, and %s is not in one; M-x voxmacs-install-helper installs it, or set `voxmacs-helper-transport' to `stdio'"
+                voxmacs-helper-program))
   (voxmacs--macos-check)
   (voxmacs-commands-ensure)
-  (setq voxmacs--listening nil voxmacs--sent nil voxmacs--context nil voxmacs--sent-base nil voxmacs--refused nil
-        voxmacs--warmed nil voxmacs--muted nil voxmacs--held nil voxmacs--engine-asleep nil)
+  (setq voxmacs--listening nil voxmacs--sent nil voxmacs--grammars-sent nil voxmacs--context nil
+        voxmacs--sent-base nil voxmacs--refused nil
+        voxmacs--warmed nil voxmacs--muted nil voxmacs--held nil voxmacs--engine-asleep nil voxmacs--approved t)
   (voxmacs-set-state 'awake)
   (unless (timerp voxmacs--warm-timer)
     (setq voxmacs--warm-timer (run-with-idle-timer 2 t #'voxmacs--warm)))
   (setq voxmacs--connection
-        (voxmacs-connect "voiced"
+        (voxmacs-connect "incant"
                          `(,voxmacs-helper-program
-                           ;; Older helpers lack the flag; pass it only when needed.
+                           ,(if (eq voxmacs-helper-transport 'daemon) "connect" "stdio")
                            ,@(unless voxmacs-normalize-microphone '("-front-end" "none"))
                            ,@voxmacs-helper-args)
-                         :log (lambda (dir text) (voxmacs--log "%s %s" dir text))
+                         :log #'voxmacs--log-message
                          :notification-dispatcher #'voxmacs--notification
                          :request-dispatcher #'voxmacs--request-dispatcher
                          :on-shutdown #'voxmacs--on-shutdown))
@@ -649,6 +750,7 @@ which lets every program run from it record")))))
                      (setq voxmacs-dictation-available (eq .capabilities.dictation t))
                      (when (eq conn voxmacs--connection)
                        (voxmacs--engine-state .state t)
+                       (when (bound-and-true-p read-passwd-mode) (voxmacs--send-sensitive))
                        (voxmacs--send-vocabulary t))))
      :error-fn (lambda (err)
                  (message "voxmacs: the helper refused to start: %s; stopping it" (plist-get err :message))
@@ -665,14 +767,18 @@ which lets every program run from it record")))))
     (voxmacs-set-state state)))
 
 (defun voxmacs--stop (&optional no-wait)
-  "Ask the helper to shut down, killing it if it is still alive after 2 s.
-With NO-WAIT, as from inside the process filter, return at once."
+  "Stop the helper, killing it if it is still alive after 2 s: leave
+Incant's daemon, which keeps running for the next start, or ask a
+process of voxmacs's own to shut down.  With NO-WAIT, as from inside the
+process filter, return at once."
   (when (voxmacs-running-p)
     (let* ((conn voxmacs--connection)
            (proc (jsonrpc--process conn)))
       (process-put proc 'stopping t)
-      (ignore-errors (jsonrpc-async-request conn "shutdown" nil :success-fn #'ignore :error-fn #'ignore
-                                            :timeout-fn #'ignore))
+      (if (member "connect" (process-command proc))
+          (ignore-errors (process-send-eof proc))
+        (ignore-errors (jsonrpc-async-request conn "shutdown" nil :success-fn #'ignore :error-fn #'ignore
+                                              :timeout-fn #'ignore)))
       (if no-wait
           (run-at-time 2 nil (lambda () (when (process-live-p proc) (delete-process proc))))
         (with-timeout (2 (delete-process proc))

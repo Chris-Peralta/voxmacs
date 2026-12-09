@@ -42,6 +42,8 @@ an idle interactive Emacs would."
   (setq voxmacs-hats-test-map
         (mapcar (pcase-lambda (`(,color ,char (,line ,col))) (list color (string-to-char char) (cons line col)))
                 (alist-get 'hats session)))
+  ;; A file and the test's own microphone are one run's, never a shared daemon's.
+  (setq voxmacs-helper-transport 'stdio)
   (setq voxmacs-helper-args
         (append (split-string (or (getenv "VOXMACS_HELPER_ARGS") ""))
                 (when (equal input "file") (list "-input" audio "-realtime"))))

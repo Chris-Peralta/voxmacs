@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stand-in for voiced that replays a scenario, for bridge tests.
+"""Stand-in for incant that replays a scenario, for bridge tests.
 
 Usage: fake-voiced.py [HELPER FLAGS] SCENARIO.json [HELPER FLAGS]
 It speaks the helper's protocol, JSON-RPC framed by Content-Length, and
@@ -11,6 +11,7 @@ is a list of steps:
   {"replies": {METHOD: RESULT}} results for those requests
   {"refuse": {METHOD: MESSAGE}} refuse those requests with MESSAGE
   {"refuse_once": {METHOD: CODE}} refuse the first of those with CODE
+  {"delay": {METHOD: SECONDS}} answer those requests that much later
   {"emit": {"method": M, "params": P}}  send a notification
   {"phrase": {...}}           send a phrase request, its params
   {"wait_for": METHOD, "count": N}  wait until N messages of METHOD came (default 1)
@@ -28,12 +29,15 @@ scenario = json.load(open(path))
 log = open(path + ".received", "w")
 counts, cond = {}, threading.Condition()
 write_lock = threading.Lock()
-init = {"result": {"engineVersion": "fake", "protocolVersion": 3, "schemaVersion": 1, "baseVersion": 1,
+init = {"result": {"engineVersion": "fake", "protocolVersion": 4, "schemaVersion": 1, "baseVersion": 1,
                    "capabilities": {"recognizer": "fake", "dictation": False, "parseOnly": False},
-                   "state": {"listening": "awake", "muted": False, "pushToTalk": False, "held": False, "microphone": ""}}}
+                   "approved": True,
+                   "state": {"listening": "awake", "muted": False, "pushToTalk": False, "held": False, "microphone": "",
+                             "approved": True, "owner": True}}}
 replies = {}
 refusals = {}
 once = {}
+delays = {}
 next_id = [1000]
 
 def send(msg):
@@ -74,6 +78,9 @@ def reader():
                 send({"id": msg["id"], "error": {"code": once.pop(method), "message": "refused once"}})
             elif method in refusals:
                 send({"id": msg["id"], "error": {"code": -32603, "message": refusals[method]}})
+            elif method in delays:
+                reply = {"id": msg["id"], "result": replies.get(method)}
+                threading.Timer(delays[method], send, [reply]).start()
             else:
                 send({"id": msg["id"], "result": replies.get(method)})
         with cond:
@@ -91,6 +98,8 @@ for step in scenario:
         refusals.update(step["refuse"])
     elif "refuse_once" in step:
         once.update(step["refuse_once"])
+    elif "delay" in step:
+        delays.update(step["delay"])
 
 threading.Thread(target=reader, daemon=True).start()
 for step in scenario:

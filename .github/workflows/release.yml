@@ -1,5 +1,5 @@
-# Publishes a release: per platform, the helper with its libraries and
-# models; once, the optional dictation model. Run it by hand to bump the
+# Publishes a release: per platform, incant with its libraries; incant
+# setup downloads the models. Run it by hand to bump the
 # version on the default branch, commit, tag and release, or push a tag
 # v* whose version is already in the files.
 name: release
@@ -38,10 +38,10 @@ jobs:
           esac
           sed -i "s/^;; Version: .*/;; Version: $new/" lisp/voxmacs.el
           sed -i "s/^(defconst voxmacs-version \".*\"/(defconst voxmacs-version \"$new\"/" lisp/voxmacs-install.el
-          sed -i "s/^var version = \".*\"/var version = \"$new\"/" helper/cmd/voiced/main.go
+          sed -i "s/^var version = \".*\"/var version = \"$new\"/" helper/cmd/incant/main.go
           grep -qxF ";; Version: $new" lisp/voxmacs.el
           grep -qxF "(defconst voxmacs-version \"$new\"" lisp/voxmacs-install.el
-          grep -qxF "var version = \"$new\"" helper/cmd/voiced/main.go
+          grep -qxF "var version = \"$new\"" helper/cmd/incant/main.go
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -qam "release v$new"
@@ -66,7 +66,7 @@ jobs:
         run: |
           for version in "$(sed -n 's/^;; Version: //p' lisp/voxmacs.el)" \
               "$(sed -n 's/^(defconst voxmacs-version "\(.*\)"/\1/p' lisp/voxmacs-install.el)" \
-              "$(sed -n 's/^var version = "\(.*\)"/\1/p' helper/cmd/voiced/main.go)"; do
+              "$(sed -n 's/^var version = "\(.*\)"/\1/p' helper/cmd/incant/main.go)"; do
             [ "$TAG" = "v$version" ] || { echo "tag $TAG but the files say $version"; exit 1; }
           done
       - uses: actions/setup-go@v5
@@ -80,10 +80,10 @@ jobs:
       # setup-emacs's Nix has no Intel macOS build.
       - if: runner.os == 'macOS'
         run: brew install emacs
-      - run: tools/fetch-testdata/fetch.sh models licenses $([ "$RUNNER_OS" = Linux ] && echo dictation)
+      - run: tools/fetch-testdata/fetch.sh models licenses
       - run: tools/deps.sh && tools/build-dist.sh
       - name: Package
-        run: OUT=out tools/package-release.sh $([ "$RUNNER_OS" = Linux ] && echo --dictation)
+        run: OUT=out tools/package-release.sh
       - name: The unpacked archive runs without the Go module cache
         run: |
           mkdir "$RUNNER_TEMP/hidden" "$RUNNER_TEMP/unpack"

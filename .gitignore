@@ -14,7 +14,7 @@
 *.tar.gz
 
 # Built helper and its shared libraries
-/helper/voiced
+/helper/incant
 /dist/
 *.so
 *.dylib

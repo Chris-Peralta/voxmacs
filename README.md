@@ -9,7 +9,7 @@ several cursors from [multiple-cursors.el](https://github.com/magnars/multiple-c
 the grammar is [phony.el](https://github.com/ErikPrantare/phony.el) rules.
 `M-x voxmacs-tutorial` to get started.
 
-Status: prototype. Runs on Linux and macOS (macOS not yet tried on a real Mac).
+Status: prototype. Runs on Linux and macOS (macOS not yet tried on a real Mac), not Windows.
 
 ## Who should use this?
 
@@ -18,14 +18,19 @@ Emacs native.
 
 ## How it works
 
-1. `voiced`, a Go helper, listens to the microphone and recognizes whole
-   commands with [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx), restricted to the grammar Emacs sends it.
+1. `incant`, the speech engine, in Go, listens to the microphone and
+   recognizes whole commands with
+   [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx), restricted to the
+   grammar Emacs sends it. It runs as a daemon (on macOS, Incant.app), started the
+   first time Emacs connects and kept running across Emacs restarts, so
+   its models and grammars stay loaded. It holds the microphone only
+   while Emacs is connected.
 2. It parses each phrase into commands: the template each matched, its
    words and values, and what the grammar's meanings make of them. It
-   sends them to Emacs over stdin/stdout with JSON-RPC, framed as LSP's,
-   which Emacs speaks with its own `jsonrpc.el`
-   (`helper/schema/protocol.md`). Emacs tells the helper when a phrase's
-   commands have run or been refused.
+   sends them to Emacs with JSON-RPC, framed as LSP's, which Emacs speaks
+   with its own `jsonrpc.el` (`helper/schema/protocol.md`), through
+   `incant connect`. Emacs tells it when a phrase's commands have run or
+   been refused.
 3. Emacs reads each command's targets, resolves the hats, and edits the
    buffer as one undo step. Each phrase runs as an Emacs command,
    `voxmacs-voice-command`, so command hooks run and keyboard macros
@@ -34,10 +39,10 @@ Emacs native.
    menu is open, the phrase runs right away instead.
 
 The grammar is phony.el rules in `lisp/voxmacs-vocabulary.el`. Emacs
-builds from them the grammar it sends the helper, which is the only
-parser. Words typed rather than said, as `M-x voxmacs-run-command` takes
-them, go to a second helper started with `-parse-only`, which loads no
-model. A user's own phony command is the exception: the helper names
+builds from them the grammar it sends Incant, which is the only parser.
+Words typed rather than said, as `M-x voxmacs-run-command` takes them,
+go to a second `incant stdio -parse-only`, which loads no model. A
+user's own phony command is the exception: Incant names
 the rule and its words, and phony parses those words against that rule
 alone. `tools/phony-export.sh` writes the same grammar to
 `grammar/vocabulary.json`, which the Go tests and the measurement tools
@@ -48,17 +53,18 @@ read; `grammar/conformance.json` holds the commands its phrases mean.
 `M-x voxmacs-tutorial` walks through everything below, with
 practice text.
 
-- `voxmacs-on`: start listening (awake). `voxmacs-off`: stop the helper
-  and close the microphone.
+- `voxmacs-on`: start listening (awake). `voxmacs-off`: disconnect from
+  Incant, which closes the microphone. The daemon exits after 30 minutes
+  with no client, and when you log out.
 - `voxmacs-sleep` / `voxmacs-wake`, or say "sleep now" and the wake phrase.
-  The helper hears both itself, so they work whatever Emacs is doing.
+  Incant hears both itself, so they work whatever Emacs is doing.
 - `voxmacs-mute` closes the microphone, so not even the wake phrase is
   heard, and `voxmacs-unmute` opens it again (`voxmacs-toggle-mute` does
   either).
 - Push to talk: bind `voxmacs-hold` and `voxmacs-release` to keys. Once
-  you hold, the helper hears only while held, and releasing ends what
+  you hold, Incant hears only while held, and releasing ends what
   you said at once. `voxmacs-listen-always` goes back to always hearing.
-- `voxmacs-select-microphone` picks the microphone. The helper keeps the
+- `voxmacs-select-microphone` picks the microphone. Incant keeps the
   choice for later starts.
 - With `voxmacs-explain-rejections` on, *voxmacs-log* names, for speech
   that was no command, the command it came closest to and the first
@@ -187,7 +193,7 @@ practice text.
 - `voxmacs-record-session`: record audio and events of a session, to turn a
   failure into a test clip.
 - `voxmacs-check-microphone`: measure speech level, background noise and
-  clipping while you talk for five seconds. The helper also measures its
+  clipping while you talk for five seconds. Incant also measures its
   first five seconds and says if the microphone is quiet, clips or is
   noisy. Quiet and clipping speech is brought to a normal level unless
   `voxmacs-normalize-microphone` is nil.
@@ -199,12 +205,14 @@ See [docs/voxmacs-differences.md](docs/voxmacs-differences.md).
 ## Layout
 
 - `lisp/`: the Emacs package. `lisp/test/`: ERT tests and a fake helper.
-- `helper/`: the Go module: `cmd/voiced` (the helper), `cmd/bakeoff`
+- `helper/`: the Go module: `cmd/incant` (the engine), `cmd/bakeoff`
   (recognizer measurements), `cmd/testaudio` (test-set generator).
 - `grammar/`: the shared vocabulary and conformance cases.
 - `tools/`: `check.sh` (the verification loop; `make check` runs it),
   `fetch-testdata/` (pinned downloads), `bakeoff/` (configs),
-  `e2e/` (end-to-end suite), `build-dist.sh`, `deps.sh`.
+  `e2e/` (end-to-end suite), `build-dist.sh`, `deps.sh`, `macos/`
+  (`Incant.app`'s Info.plist, the script that makes the app and the
+  check CI runs on it).
 - `testdata/`: the command script, session specs and the CI subset.
   Large downloads go to `testdata/external/` (gitignored).
 
@@ -253,47 +261,93 @@ first.
    (package-vc-install '(voxmacs :url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
    ```
 
-3. `M-x voxmacs-install-helper` downloads the helper with its libraries and
-   models for your platform (about 440 MB; Linux x86_64, macOS Apple
-   Silicon or Intel), checks it against the release's `SHA256SUMS` and
-   unpacks it into `~/.emacs.d/voxmacs-helper/`. It asks whether to add
-   the optional dictation model (470 MB, 1 GB of memory). It needs `curl`
+3. `M-x voxmacs-install-helper` downloads `incant` with its libraries for
+   your platform (Linux x86_64, macOS Apple Silicon or Intel), checks it
+   against the release's `SHA256SUMS` and unpacks it into
+   `~/.emacs.d/voxmacs-helper/`. Then it runs `incant setup`, which
+   downloads the models (about 440 MB) into Incant's data directory
+   (`~/.local/share/incant/`), each checked against a SHA-256 pinned in
+   `incant`, and approves this Emacs. It asks whether to add the
+   optional dictation model (470 MB, 1 GB of memory). It needs `curl`
    and `tar`, which Linux and macOS have. Run it again after updating
-   voxmacs to get the latest helper; voxmacs stops a helper that speaks
-   another protocol version.
+   voxmacs to get the latest `incant`: the next `voxmacs-on` restarts
+   the daemon on it, unless another client is connected.
 
 4. `M-x voxmacs-tutorial`.
 
+### Incant from the shell
+
+These change what Incant trusts or hears, so no voice command or client
+can run them:
+
+- `incant allow` approves the client waiting, or `incant allow PATH` an
+  executable. Incant hears for a client, and lets it record, mute or
+  sleep, only once you approve it. It knows a client by the executable
+  the OS names for it, not the name it gives. `incant setup` approves the
+  Emacs it was run for, so you need this only for another Emacs build or
+  program. `voxmacs-on` says when Incant has not approved this Emacs.
+- `incant revoke PATH` takes an approval back, and `incant clients` lists
+  approved and waiting clients.
+- `incant status` shows the daemon's state, version, clients and
+  grammars.
+- `incant base` shows the words every client shares: the wake phrase,
+  "sleep now", letters, numbers. `incant base wake hey computer` changes
+  the wake phrase, `incant base rename air arch` a word, `incant base
+  reset` goes back. `voxmacs-wake-phrase` and `voxmacs-spoken-forms`
+  change the same words from Emacs.
+- `incant setup -dictation` adds the dictation model later.
+
+Its config is `~/.config/incant/config.json`, its log
+`~/.cache/incant/daemon.log` (on macOS `~/Library/Application
+Support/incant/config.json` and `~/Library/Caches/incant/daemon.log`). The log holds no words heard unless
+`"debug": true` is set in the config. While Emacs reads a password,
+Incant keeps what it hears out of its log, `incant status`, other
+clients and recordings. A password prompt in `term` or `vterm` looks
+like any other text to Emacs, so it is not covered.
+
 ### Linux
 
-The helper records from the default input of PipeWire, PulseAudio or ALSA.
-It needs no permission. The Linux build needs glibc 2.35 or newer (Ubuntu
+Incant records from the default input of PipeWire, PulseAudio or ALSA.
+It needs no permission. It runs as a systemd user unit, `incant-daemon`,
+where there is a user manager, so it stops when you log out. The Linux build needs glibc 2.35 or newer (Ubuntu
 22.04, Debian 12, Fedora 36). Other platforms build from source (below).
 
 ### macOS
 
 `voxmacs-install-helper` downloads with `curl`, so Gatekeeper does not
-quarantine the helper.
+quarantine `incant`.
 
-macOS gives the microphone to the app that started the helper, not to the
-helper. That app needs `NSMicrophoneUsageDescription` in its Info.plist,
-or macOS kills the helper without asking. `voxmacs-on` checks this first.
+On macOS Incant's daemon is `Incant.app`, which the archive holds; voxmacs
+runs `Incant.app/Contents/MacOS/incant connect`, which starts the app
+through Launch Services. macOS asks once whether Incant may use the
+microphone, naming Incant, whichever Emacs you run. The app quits when
+you log out. An `incant` outside the app refuses to start a daemon,
+since it would hold no microphone permission. The app is signed ad hoc,
+so macOS asks again after each new build of it.
 
-| Emacs | Works? |
+With `voxmacs-helper-transport` set to `stdio`, each Emacs runs `incant
+stdio` of its own instead. macOS then gives the microphone to the app
+that started Emacs, not to `incant`. That app needs
+`NSMicrophoneUsageDescription` in its Info.plist, or macOS kills
+`incant` without asking; `voxmacs-on` checks this first. Many Emacs
+builds lack it, so `stdio` is not recommended on macOS.
+
+| Emacs, with `stdio` | Works? |
 |---|---|
 | emacs-plus | yes, as shipped |
 | GNU Emacs.app | only after adding the key and re-signing (`codesign --force --sign -`), outside `/Applications` |
 | `emacs -nw` in a terminal | yes, but the terminal holds the permission, so every program run from it can record |
 | Emacs daemon started by launchd | no: start it from a terminal |
 
-If you answered the prompt wrongly, `tccutil reset Microphone <bundle id>`
-asks again. A helper that hears only digital silence reports `mic_silent`.
+If you answered the prompt wrongly, `tccutil reset Microphone
+org.voxmacs.incant` (or the bundle id of Emacs's app, with `stdio`)
+asks again. Incant, hearing only digital silence, reports `mic_silent`.
 
 ## Building and testing
 
 ```sh
 tools/fetch-testdata/fetch.sh    # models and datasets, several GB
-tools/build-dist.sh              # dist/voiced plus its shared libraries
+tools/build-dist.sh              # dist/incant plus its shared libraries, and dist/Incant.app on macOS
 tools/check.sh                   # go vet/test, ERT, regression, end to end
 ```
 
@@ -302,9 +356,10 @@ tools/check.sh                   # go vet/test, ERT, regression, end to end
 words, with [uv](https://docs.astral.sh/uv/).
 
 Pushing a tag `v*` publishes a release (`.github/workflows/release.yml`).
-`tools/package-release.sh` builds the same archives locally, and
+`tools/package-release.sh` builds the same archive locally, and
 `tools/smoke-dist.sh` checks that `dist/` or an unpacked archive decodes a
-clip on its own.
+clip on its own. Tests run `incant stdio`, never the daemon, so they
+share nothing with the Incant you talk to.
 
 ## Dependencies
 
@@ -323,7 +378,8 @@ clip on its own.
 - [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
   (NVIDIA, CC BY 4.0; int8 export by sherpa-onnx),
   optional: transcribes dictation. About 480 MB to download and 1 GB of
-  memory. `voiced -dictation-model none` turns it off.
+  memory. `incant connect -dictation-model none` turns it off
+  (`voxmacs-helper-args`).
 - [Silero VAD](https://github.com/snakers4/silero-vad) model: endpointing for the open-vocabulary and CTC modes,
   whose own trailing-blank endpoints cut commands short.
 - [ffmpeg](https://ffmpeg.org/) (test tools only): decodes LibriSpeech FLAC.

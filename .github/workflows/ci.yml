@@ -62,3 +62,4 @@ jobs:
           mv "$lib" "$RUNNER_TEMP/hidden"
           trap 'mv "$RUNNER_TEMP/hidden" "$lib"' EXIT
           tools/smoke-dist.sh
+          tools/macos/check-app.sh
