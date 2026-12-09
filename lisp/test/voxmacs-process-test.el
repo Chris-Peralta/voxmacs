@@ -5,6 +5,9 @@
 (defconst voxmacs-test--fake
   (expand-file-name "fake-voiced.py" (file-name-directory (or load-file-name buffer-file-name))))
 
+;; The fake helper is no Incant.app, which macOS's daemon must be.
+(setq voxmacs-helper-transport 'stdio)
+
 (defun voxmacs-test--phrase (text)
   "A phrase request for TEXT, whose commands voxmacs parses itself."
   `((phrase . ((text . ,text) (commands . [])))))
@@ -384,21 +387,27 @@ helper got, and `received' all of them."
     (voxmacs-test-with-helper (list voxmacs-test--listening)
       (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake))))))
 
+(defmacro voxmacs-test-with-fake-app (&rest body)
+  "Run BODY with the fake helper inside an Incant.app, as macOS's daemon must be."
+  (declare (indent 0))
+  `(let* ((dir (make-temp-file "voxmacs-helper" t))
+          (fake voxmacs-test--fake)
+          (voxmacs-test--fake (expand-file-name "Incant.app/Contents/MacOS/incant" dir)))
+     (unwind-protect
+         (progn
+           (make-directory (file-name-directory voxmacs-test--fake) t)
+           (copy-file fake voxmacs-test--fake)
+           ,@body)
+       (delete-directory dir t))))
+
 (ert-deftest voxmacs-macos-daemon-needs-no-microphone-key-in-emacs ()
   "Incant.app holds the microphone permission, not this Emacs's app."
-  (let* ((dir (make-temp-file "voxmacs-helper" t))
-         (fake voxmacs-test--fake)
-         (voxmacs-test--fake (expand-file-name "Incant.app/Contents/MacOS/incant" dir)))
-    (unwind-protect
-        (progn
-          (make-directory (file-name-directory voxmacs-test--fake) t)
-          (copy-file fake voxmacs-test--fake)
-          (voxmacs-test-with-macos-app voxmacs-test--plist-without-mic
-            (let ((voxmacs-helper-transport 'daemon))
-              (voxmacs-test-with-helper (list voxmacs-test--listening)
-                (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
-                (should (equal (nth 1 (process-command (jsonrpc--process voxmacs--connection))) "connect"))))))
-      (delete-directory dir t))))
+  (voxmacs-test-with-fake-app
+    (voxmacs-test-with-macos-app voxmacs-test--plist-without-mic
+      (let ((voxmacs-helper-transport 'daemon))
+        (voxmacs-test-with-helper (list voxmacs-test--listening)
+          (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+          (should (equal (nth 1 (process-command (jsonrpc--process voxmacs--connection))) "connect")))))))
 
 (ert-deftest voxmacs-macos-check-can-be-turned-off ()
   (voxmacs-test-with-macos-app voxmacs-test--plist-without-mic
@@ -440,15 +449,16 @@ helper got, and `received' all of them."
       (should (seq-find (lambda (m) (string-match-p "exited unexpectedly" m)) messages)))))
 
 (ert-deftest voxmacs-bridge-off-leaves-the-daemon-running ()
-  (let ((voxmacs-helper-transport 'daemon))
-    (voxmacs-test-with-helper (list voxmacs-test--listening)
-      (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
-      (let ((relay (jsonrpc--process voxmacs--connection)))
-        (should (equal (nth 1 (process-command relay)) "connect"))
-        (voxmacs--stop)
-        (should-not (process-live-p relay)))
-      (should (eq (voxmacs-status) 'off))
-      (should-not (funcall sent "shutdown")))))
+  (voxmacs-test-with-fake-app
+    (let ((voxmacs-helper-transport 'daemon))
+      (voxmacs-test-with-helper (list voxmacs-test--listening)
+        (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+        (let ((relay (jsonrpc--process voxmacs--connection)))
+          (should (equal (nth 1 (process-command relay)) "connect"))
+          (voxmacs--stop)
+          (should-not (process-live-p relay)))
+        (should (eq (voxmacs-status) 'off))
+        (should-not (funcall sent "shutdown"))))))
 
 (ert-deftest voxmacs-bridge-off-shuts-its-own-helper-down ()
   (let ((voxmacs-helper-transport 'stdio))
