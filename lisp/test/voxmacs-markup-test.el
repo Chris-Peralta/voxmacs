@@ -132,7 +132,7 @@ end
             (should (eq (voxmacs-awake-vocabulary) 'awake))
             (set-window-buffer (split-window) code)
             (should (eq (voxmacs-awake-vocabulary) 'code))
-            (should (equal (voxmacs-grammar-parse "take funk" (voxmacs-awake-vocabulary))
+            (should (equal (voxmacs-parse "take funk" (voxmacs-awake-vocabulary))
                            '(:action "take" :modifiers ((:type "containing" :scope "funk")) :mark "this"))))
         (kill-buffer code)))))
 

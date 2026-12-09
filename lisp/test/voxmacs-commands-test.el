@@ -104,7 +104,7 @@
           (voxmacs-test-from-timer "visit blue bomb")
           (should (= (point) 7)))
       (customize-set-variable 'voxmacs-custom-actions nil))
-    (should-not (voxmacs-grammar-parse "shout blue bomb" 'awake))))
+    (should-not (voxmacs-parse "shout blue bomb" 'awake))))
 
 (ert-deftest voxmacs-scout-searches-for-the-target-text ()
   (voxmacs-test-with-buffer "alpha beta alpha beta" '(("blue" ?b 7))
@@ -154,7 +154,7 @@
             (voxmacs-test-from-timer "shout here"))
           (should (equal (buffer-string) "shoutwhisper")))
       (customize-set-variable 'voxmacs-custom-commands nil))
-    (should-not (voxmacs-grammar-parse "shout here" 'awake))))
+    (should-not (voxmacs-parse "shout here" 'awake))))
 
 (defun voxmacs-test-prefix (arg)
   (interactive "P")
@@ -351,7 +351,7 @@
 
 (ert-deftest voxmacs-family-says-the-commands-of-a-modes-keymap ()
   (voxmacs-test-with-buffer "<<<<<<< mine\nours\n=======\ntheirs\n>>>>>>> other\nafter\n" nil
-    (should-not (voxmacs-grammar-parse "merge keep lower" 'awake))
+    (should-not (voxmacs-parse "merge keep lower" 'awake))
     (smerge-mode 1)
     (goto-char (point-min))
     (voxmacs-test-from-timer "merge keep lower")

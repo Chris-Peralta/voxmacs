@@ -22,6 +22,7 @@
 (require 'cursorfree-core)
 (require 'multiple-cursors)
 (require 'voxmacs-grammar)
+(require 'voxmacs-parse)
 (require 'voxmacs-loop)
 (require 'voxmacs-commands)
 (require 'voxmacs-dictate)
@@ -141,31 +142,37 @@ takes the event; or a voice command runs."
            (not (and (fboundp 'transient-active-prefix) (transient-active-prefix)))
            (eq (key-binding [voxmacs-say] t) #'voxmacs-voice-command))))
 
-(defun voxmacs-execute (text)
-  "Run command TEXT in the selected window's buffer.
+(defun voxmacs-execute (text &optional said)
+  "Run command TEXT in the selected window's buffer.  SAID is its
+commands as the helper parsed them; without it, TEXT is parsed now.
 When Emacs is idle, TEXT runs as a command, `voxmacs-voice-command', so
 command hooks and keyboard macros see it.  Otherwise it runs now, so it
 can answer a running command's prompt."
   (voxmacs-loop--events)
-  (cond ((voxmacs--idle-p) (voxmacs--say-later text))
+  (cond ((voxmacs--idle-p) (voxmacs--say-later text said))
         ((and defining-kbd-macro (not executing-kbd-macro) (minibufferp (window-buffer (selected-window)))
-              (voxmacs--parse text))
+              (voxmacs--parse-chain text said))
          ;; Recorded as said, so playing the macro says it in the prompt;
          ;; the keys it presses stay out.
          (store-kbd-macro-event (list 'voxmacs-say text))
-         (let ((voxmacs-loop--queued 0)) (voxmacs--execute-now text)))
-        (t (voxmacs--execute-now text))))
+         (let ((voxmacs-loop--queued 0)) (voxmacs--execute-now text said)))
+        (t (voxmacs--execute-now text said))))
 
-(defun voxmacs--say-later (text)
-  "Queue TEXT for the command loop.  Text that is not a command is
-reported now instead, leaving `last-command' and any keyboard macro alone."
+(defun voxmacs--event (text said)
+  "The event that runs TEXT, whose commands the helper parsed as SAID."
+  (if said (list 'voxmacs-say text (list :said said)) (list 'voxmacs-say text)))
+
+(defun voxmacs--say-later (text &optional said)
+  "Queue TEXT, parsed as SAID, for the command loop.  Text that is not a
+command is reported now instead, leaving `last-command' and any keyboard
+macro alone."
   (voxmacs-loop--events)
-  (if (voxmacs--parse text)
-      (setq unread-command-events (append unread-command-events (list (list 'voxmacs-say text))))
-    (voxmacs--execute-now text)))
+  (if (voxmacs--parse-chain text said)
+      (setq unread-command-events (append unread-command-events (list (voxmacs--event text said))))
+    (voxmacs--execute-now text said)))
 
-(defun voxmacs--execute-now (text)
-  (setq voxmacs--queue (append voxmacs--queue (list text)))
+(defun voxmacs--execute-now (text &optional said)
+  (setq voxmacs--queue (append voxmacs--queue (list (if said (cons text (list :said said)) text))))
   (while voxmacs--queue
     (let ((next (pop voxmacs--queue)))
       (if (consp next) (voxmacs--run (car next) (cdr next)) (voxmacs--run next)))))
@@ -184,6 +191,10 @@ say again, as its `voxmacs-say-' command and its words.")
   "Run the voice command EVENT carries.  It counts as its `voxmacs-say-'
 command, so `last-command' and `repeat' see that."
   (interactive "e")
+  (when (and defining-kbd-macro (not executing-kbd-macro) (plist-get (nth 2 event) :said))
+    ;; A macro says its words again where it is played.
+    (cancel-kbd-macro-events)
+    (store-kbd-macro-event (list 'voxmacs-say (cadr event))))
   (let* ((text (cadr event))
          (fn (let ((voxmacs-loop--queued 0)) (voxmacs--run text (nth 2 event)))))
     (when (and fn (eq this-command 'voxmacs-voice-command))
@@ -510,13 +521,16 @@ condition holds, as an alist from each kind of `voxmacs-define-slot''s
   "TEXT parsed in the selected window's buffer, or nil."
   (car (voxmacs--parse-chain text)))
 
-(defun voxmacs--parse-chain (text)
-  "TEXT parsed in the selected window's buffer as a list of (WORDS
-. COMMAND), or nil."
-  (voxmacs-commands-ensure)
-  (voxmacs--update-slots)
-  (with-current-buffer (window-buffer (selected-window))
-    (voxmacs-grammar-parse-chain text (voxmacs-listening-vocabulary))))
+(defun voxmacs--parse-chain (text &optional said)
+  "TEXT as a list of (WORDS . COMMAND), as `voxmacs-parse-chain' reads
+it, or nil: read from SAID, its commands as the helper parsed them, or
+parsed now in the selected window's buffer."
+  (if said
+      (voxmacs-parse-commands said)
+    (voxmacs-commands-ensure)
+    (voxmacs--update-slots)
+    (with-current-buffer (window-buffer (selected-window))
+      (voxmacs-parse-chain text (voxmacs-listening-vocabulary)))))
 
 (defvar voxmacs--chain nil
   "The chain whose next command waits to run, or nil.  A chain is a plist:
@@ -587,12 +601,15 @@ that was refused.  Return the note for its report."
 
 (defun voxmacs--run (text &optional chain)
   "Run the voice command TEXT, or the next command of CHAIN, whose words
-are TEXT.  A chain's commands run one at a time: each queues the next
-once it succeeds, so a prompt it opens reads the rest, and a refusal
-drops the rest.  Return the `voxmacs-say-' command, or nil when TEXT is
-not a command."
+are TEXT.  CHAIN may instead be (:said SAID), TEXT's commands as the
+helper parsed them.  A chain's commands run one at a time: each queues
+the next once it succeeds, so a prompt it opens reads the rest, and a
+refusal drops the rest.  Return the `voxmacs-say-' command, or nil when
+TEXT is not a command."
   (with-current-buffer (window-buffer (selected-window))
-    (let ((commands (if chain (list (pop (plist-get chain :rest))) (voxmacs--parse-chain text))))
+    (let* ((said (plist-get chain :said))
+           (chain (unless said chain))
+           (commands (if chain (list (pop (plist-get chain :rest))) (voxmacs--parse-chain text said))))
       (when (and (not chain) (cdr commands))
         (setq chain (list :rest (cdr commands) :total (length commands)
                           :hats (voxmacs--snapshot-hats (mapcar #'cdr commands)))
@@ -603,6 +620,7 @@ not a command."
       (pcase-let* ((`(,words . ,cmd) (car commands))
                    (props (cond ((plist-get cmd :action) (voxmacs--action (plist-get cmd :action)))
                                 ((plist-get cmd :phony) '(:function voxmacs--run-phony :history nil))
+                                ((plist-get cmd :refused) '(:function voxmacs--refuse :history nil))
                                 (t (voxmacs--command (plist-get cmd :command)))))
                    (rest (plist-get chain :rest)))
         (if (null cmd)
@@ -619,12 +637,18 @@ not a command."
                   (chain (voxmacs--end-chain chain))))
           (plist-get props :command))))))
 
-(cl-defun voxmacs--run-phony (&key ast grammar &allow-other-keys)
-  "Run the user's phony rule matched by AST, as phony evaluates it, as one
-voice command.  An error in it refuses the command."
-  (condition-case err
-      (voxmacs--record-changes (lambda () (voxmacs-compat-evaluate-ast ast grammar)))
-    (error (user-error "%s" (error-message-string err))))
+(cl-defun voxmacs--refuse (&key message &allow-other-keys)
+  "Refuse a command whose words could not be read, saying MESSAGE."
+  (user-error "%s" message))
+
+(cl-defun voxmacs--run-phony (&key rule words &allow-other-keys)
+  "Run the user's phony RULE, said as WORDS, as phony evaluates it, as
+one voice command.  An error in it refuses the command."
+  (pcase-let ((`(,ast . ,grammar) (or (voxmacs-grammar-parse-user rule words (voxmacs-listening-vocabulary))
+                                      (user-error "`%s' does not take \"%s\"" rule words))))
+    (condition-case err
+        (voxmacs--record-changes (lambda () (voxmacs-compat-evaluate-ast ast grammar)))
+      (error (user-error "%s" (error-message-string err)))))
   nil)
 
 (defvar voxmacs--phony-evaluation-function #'phony-generate-event

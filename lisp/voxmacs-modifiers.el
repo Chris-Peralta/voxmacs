@@ -16,7 +16,7 @@
 (require 'voxmacs-scopes)
 
 (defun voxmacs-modifiers-apply (modifiers targets)
-  "TARGETS changed by MODIFIERS, plists from `voxmacs-grammar-parse'.
+  "TARGETS changed by MODIFIERS, plists from `voxmacs-parse-command'.
 \"head\" and \"tail\" followed by more modifiers extend each target
 through the start or end of what those modifiers make of it, as in
 Cursorless: \"head funk air\" runs from the function's start to air."

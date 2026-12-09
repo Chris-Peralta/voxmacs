@@ -121,6 +121,12 @@
       (voxmacs-execute "chuck gust")
       (should (equal (buffer-string) "beta\n")))))
 
+(ert-deftest voxmacs-phrases-run-the-commands-the-helper-heard ()
+  (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
+    (let ((this-command 'query-replace))
+      (voxmacs-execute "chuck air" (voxmacs-parse-said "chuck gust" 'awake))
+      (should (equal (buffer-string) "alpha beta\n")))))
+
 (ert-deftest voxmacs-phrases-under-a-transient-map-run-at-once ()
   (voxmacs-test-with-buffer voxmacs-test--text voxmacs-test--hats
     (let ((overriding-terminal-local-map (define-keymap "<t>" #'ignore)))

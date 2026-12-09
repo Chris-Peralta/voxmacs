@@ -19,6 +19,12 @@
     (voxmacs-test-from-timer "scratch that")
     (should (equal (buffer-string) "bravo charlie\n"))))
 
+(ert-deftest voxmacs-a-character-said-with-no-character-is-refused ()
+  (voxmacs-test-at "alpha bravo charlie\n" "charlie"
+    (should (equal (voxmacs-test--chain-results "chuck air then take car special then chuck blue bomb")
+                   '(("chuck air" executed) ("take car special" failed))))
+    (should (equal (buffer-string) "bravo charlie\n"))))
+
 (ert-deftest voxmacs-chain-joins-longer-commands-without-then ()
   (voxmacs-test-at "alpha bravo charlie\n" "charlie"
     (voxmacs-test-from-timer "chuck air chuck blue bomb")
@@ -95,7 +101,7 @@
   (voxmacs-test-at "alpha bravo\n" "bravo"
     (let* ((events nil)
            (record (lambda (text _result) (push text events)))
-           (voxmacs--sent-vocabulary (cons 'awake voxmacs-grammar--runtime-tick)))
+           (voxmacs--sent-vocabulary (voxmacs-grammar-protocol-key 'awake)))
       (cl-letf (((symbol-function 'voxmacs-running-p) (lambda () t))
                 ((symbol-function 'voxmacs--send)
                  (lambda (msg) (push (list 'sent (alist-get 'name msg)) events))))

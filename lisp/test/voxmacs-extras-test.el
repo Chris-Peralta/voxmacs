@@ -89,6 +89,17 @@ macro's, can record a keyboard macro.  A string is a phrase."
       (execute-kbd-macro (kbd "C-x e"))
       (should (equal (buffer-string) "x5y5y5y\n")))))
 
+(ert-deftest voxmacs-macros-record-the-words-heard ()
+  "A macro holds what was said, not the helper's reading of it, so it
+is said again where it is played, and saved as words."
+  (voxmacs-test-at "x\n" "\n"
+    (let ((last-kbd-macro nil) (kmacro-ring nil))
+      (voxmacs-test--live "macro record"
+                          (list 'voxmacs-say "number five" (list :said (voxmacs-parse-said "number five" 'awake)))
+                          "macro stop")
+      (should (equal (buffer-string) "x5\n"))
+      (should (equal (seq-filter #'consp last-kbd-macro) '((voxmacs-say "number five")))))))
+
 (ert-deftest voxmacs-macros-save-and-load ()
   (voxmacs-test-at "x\n" "\n"
     (let ((voxmacs--macros nil) (last-kbd-macro nil) (kmacro-ring nil)
@@ -98,7 +109,7 @@ macro's, can record a keyboard macro.  A string is a phrase."
             (voxmacs-test--live "macro record" "number five" "macro stop"
                                 "macro save as twice over" "number one" "macro play twice over")
             (should (equal (buffer-string) "x515\n"))
-            (should-not (voxmacs-grammar-parse "macro play other" 'awake))
+            (should-not (voxmacs-parse "macro play other" 'awake))
             (with-temp-file voxmacs-macros-file
               (prin1 (cons '("older" "spell air") voxmacs--macros) (current-buffer)))
             (setq voxmacs--macros nil)

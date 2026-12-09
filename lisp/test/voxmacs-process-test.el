@@ -5,7 +5,7 @@
 (defconst voxmacs-test--fake
   (expand-file-name "fake-voiced.py" (file-name-directory (or load-file-name buffer-file-name))))
 
-(defconst voxmacs-test--hello '((emit . ((type . "hello") (protocol . 1) (recognizer . "fake") (mode . "fake")))))
+(defconst voxmacs-test--hello '((emit . ((type . "hello") (protocol . 2) (recognizer . "fake") (mode . "fake")))))
 (defconst voxmacs-test--ready '((emit . ((type . "ready")))))
 
 (defun voxmacs-test--phrase (text &optional seq)
@@ -107,13 +107,13 @@ Inside BODY, `received' returns the messages the helper got."
             (set-window-buffer nil (current-buffer))
             (voxmacs-test-warm-mode 1)
             (voxmacs--update-slots)
-            (should (voxmacs-grammar-parse "warming later" 'awake))))
+            (should (voxmacs-parse "warming later" 'awake))))
       (setq voxmacs-test-warm-mode-map (make-sparse-keymap))
       (voxmacs-define-family "warming" 'voxmacs-test-warm-mode "voxmacs-test-warm-")
       (setq voxmacs--families (assq-delete-all 'voxmacs-test-warm-mode voxmacs--families)))))
 
 (ert-deftest voxmacs-bridge-refuses-other-protocol-versions ()
-  (voxmacs-test-with-helper '(((emit . ((type . "hello") (protocol . 2)))) ((emit . ((type . "ready")))))
+  (voxmacs-test-with-helper '(((emit . ((type . "hello") (protocol . 1)))) ((emit . ((type . "ready")))))
     (voxmacs-test--wait (lambda () (not (voxmacs-running-p))))
     (should (eq (voxmacs-status) 'off))
     (should-not (seq-find (lambda (m) (equal (alist-get 'type m) "set_vocabulary")) (funcall received)))))
@@ -431,7 +431,7 @@ Inside BODY, `received' returns the messages the helper got."
          (should (string-match-p "\\`[0-9:.]+ " log)))))))
 
 (ert-deftest voxmacs-bridge-switches-the-vocabulary-with-the-speech-mode ()
-  (voxmacs-test-with-helper (list '((emit . ((type . "hello") (protocol . 1) (dictation . t))))
+  (voxmacs-test-with-helper (list '((emit . ((type . "hello") (protocol . 2) (dictation . t))))
                                   voxmacs-test--ready '((wait_vocab . 1))
                                   (voxmacs-test--phrase "dictation mode") '((wait_vocab . 2))
                                   (voxmacs-test--phrase "see you") (voxmacs-test--phrase "command mode")

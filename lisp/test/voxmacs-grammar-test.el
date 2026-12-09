@@ -1,7 +1,7 @@
 ;;; voxmacs-grammar-test.el --- Parser tests -*- lexical-binding: t -*-
 
 (require 'ert)
-(require 'voxmacs-grammar)
+(require 'voxmacs-test-helpers)
 
 (defconst voxmacs-test--conformance
   (expand-file-name "../grammar/conformance.json" voxmacs-grammar--lisp-dir))
@@ -59,7 +59,7 @@
               (let ((shared (copy-alist voxmacs-grammar--runtime-slots)))
                 (pcase-dolist (`(,name . ,words) .slots)
                   (voxmacs-grammar-set-runtime-slot (symbol-name name) words))
-                (should (equal (list .vocabulary .input (voxmacs-grammar-parse .input (intern .vocabulary)))
+                (should (equal (list .vocabulary .input (voxmacs-parse .input (intern .vocabulary)))
                                (list .vocabulary .input
                                      (append (voxmacs-test--expect->plist .expect)
                                              (when .then (list :then (mapcar #'voxmacs-test--expect->plist .then)))))))
@@ -77,27 +77,37 @@
                                       (buffer-string))
                                     :object-type 'alist :array-type 'list))))
 
+(ert-deftest voxmacs-grammar-typed-text-is-emacs-s-now ()
+  (let ((voxmacs-typed (cons '("arrow" . "~>") voxmacs-typed)))
+    (should (equal (voxmacs-parse "arrow" 'awake) '(:command "typed" :text "~>")))))
+
+(ert-deftest voxmacs-grammar-a-refused-grammar-refuses-each-parse ()
+  "A grammar the parser refuses is reported each time it is parsed with,
+not taken for words that say nothing."
+  (dotimes (_ 2)
+    (should-error (voxmacs-parse--ask '("chuck air") 'voxmacs-test-refused '((schema . 99))))))
+
 (ert-deftest voxmacs-grammar-default-color ()
-  (should (equal (voxmacs-grammar-parse "take bomb" 'awake)
+  (should (equal (voxmacs-parse "take bomb" 'awake)
                  '(:action "take" :modifiers nil :color "default" :letter "bomb"))))
 
 (ert-deftest voxmacs-grammar-rejects-partial-and-extra-words ()
   (dolist (s '("chuck blue" "chuck blue air please" "please chuck blue air" "chuck blue air air"))
-    (should-not (voxmacs-grammar-parse s 'awake))))
+    (should-not (voxmacs-parse s 'awake))))
 
 (ert-deftest voxmacs-grammar-ambiguous-input-is-rejected ()
-  (should-not (voxmacs-grammar-parse "chuck blue green air" 'awake))
-  (should-not (voxmacs-grammar-parse "chuck take air" 'awake)))
+  (should-not (voxmacs-parse "chuck blue green air" 'awake))
+  (should-not (voxmacs-parse "chuck take air" 'awake)))
 
 (ert-deftest voxmacs-grammar-asleep-accepts-only-wake ()
-  (should (equal (voxmacs-grammar-parse "wake up" 'asleep) '(:command "wake")))
-  (should-not (voxmacs-grammar-parse "chuck air" 'asleep))
-  (should-not (voxmacs-grammar-parse "sleep now" 'asleep)))
+  (should (equal (voxmacs-parse "wake up" 'asleep) '(:command "wake")))
+  (should-not (voxmacs-parse "chuck air" 'asleep))
+  (should-not (voxmacs-parse "sleep now" 'asleep)))
 
 (ert-deftest voxmacs-grammar-custom-wake-phrase ()
   (let ((voxmacs-wake-phrase "hey voxmacs"))
-    (should (equal (voxmacs-grammar-parse "hey voxmacs" 'asleep) '(:command "wake")))
-    (should-not (voxmacs-grammar-parse "wake up" 'asleep))))
+    (should (equal (voxmacs-parse "hey voxmacs" 'asleep) '(:command "wake")))
+    (should-not (voxmacs-parse "wake up" 'asleep))))
 
 (ert-deftest voxmacs-grammar-letter-chars ()
   (should (eq (voxmacs-grammar-letter-char "air") ?a))
@@ -155,21 +165,21 @@
                  '("target" "spot" "place"))))
 
 (ert-deftest voxmacs-grammar-spoken-forms-rename-entries ()
-  (let* ((chuck-air (voxmacs-grammar-parse "chuck air" 'awake))
+  (let* ((chuck-air (voxmacs-parse "chuck air" 'awake))
          (voxmacs-spoken-forms '(("air" . "alpha") ("chuck" . "remove") ("cap" . "charlie")
                                  ("start of" . "beginning of") ("scratch that" . "undo that")
                                  ("split" . "window") ("sleep now" . "nap time"))))
-    (should (equal (voxmacs-grammar-parse "remove alpha" 'awake) chuck-air))
-    (should-not (voxmacs-grammar-parse "chuck alpha" 'awake))
-    (should-not (voxmacs-grammar-parse "remove air" 'awake))
-    (should (equal (plist-get (voxmacs-grammar-parse "take beginning of charlie" 'awake) :modifiers)
+    (should (equal (voxmacs-parse "remove alpha" 'awake) chuck-air))
+    (should-not (voxmacs-parse "chuck alpha" 'awake))
+    (should-not (voxmacs-parse "remove air" 'awake))
+    (should (equal (plist-get (voxmacs-parse "take beginning of charlie" 'awake) :modifiers)
                    '((:type "start of"))))
-    (should (equal (voxmacs-grammar-parse "no cap" 'dictation) '(:command "no cap")))
-    (should (equal (voxmacs-grammar-parse "undo that" 'awake) '(:command "scratch that")))
-    (should-not (voxmacs-grammar-parse "scratch that" 'awake))
-    (should (equal (voxmacs-grammar-parse "window right" 'awake) '(:command "split right")))
-    (should (equal (plist-get (voxmacs-grammar-parse "take this window two" 'awake) :window) 2))
-    (should (equal (voxmacs-grammar-parse "say air remove" 'awake)
+    (should (equal (voxmacs-parse "no cap" 'dictation) '(:command "no cap")))
+    (should (equal (voxmacs-parse "undo that" 'awake) '(:command "scratch that")))
+    (should-not (voxmacs-parse "scratch that" 'awake))
+    (should (equal (voxmacs-parse "window right" 'awake) '(:command "split right")))
+    (should (equal (plist-get (voxmacs-parse "take this window two" 'awake) :window) 2))
+    (should (equal (voxmacs-parse "say air remove" 'awake)
                    '(:command "dictate" :formatter "say" :text "air remove")))
     (let* ((awake (voxmacs-grammar-protocol-vocabulary 'awake))
            (template (lambda (id) (seq-find (lambda (tm) (equal (alist-get 'id tm) id)) (alist-get 'templates awake)))))
@@ -182,18 +192,18 @@
 
 (ert-deftest voxmacs-grammar-chain-words-are-as-said ()
   (let ((voxmacs-spoken-forms '(("air" . "alpha") ("chuck" . "remove") ("scratch that" . "undo that"))))
-    (should (equal (mapcar #'car (voxmacs-grammar-parse-chain "remove alpha then undo that" 'awake))
+    (should (equal (mapcar #'car (voxmacs-parse-chain "remove alpha then undo that" 'awake))
                    '("remove alpha" "undo that")))))
 
 (ert-deftest voxmacs-grammar-drop-phrase-drops-the-chain ()
   (dolist (text '("say hello cancel cancel" "chuck air cancel cancel" "say hello over chuck air cancel cancel"))
-    (should (equal (voxmacs-grammar-parse-chain text 'awake) (list (list text :command "cancel cancel"))))))
+    (should (equal (voxmacs-parse-chain text 'awake) (list (list text :command "cancel cancel"))))))
 
 (ert-deftest voxmacs-sayings-list-only-templates-that-name-the-command ()
   (should (member "<formatter> paste" (voxmacs-grammar-sayings "dictate")))
   (let ((voxmacs-spoken-forms '(("paste" . "yank"))))
     (should (member "<formatter> yank" (voxmacs-grammar-sayings "dictate")))
-    (should (equal (voxmacs-grammar-parse "snake yank" 'awake) '(:command "dictate" :formatter "snake"))))
+    (should (equal (voxmacs-parse "snake yank" 'awake) '(:command "dictate" :formatter "snake"))))
   (should-not (member "spell that [<formatter>] <letters>" (voxmacs-grammar-sayings "dictate")))
   (should-not (member "<reformat> <formatter> at <target>" (voxmacs-grammar-sayings "dictate")))
   (should (member "<pair> wrap <target>" (voxmacs-grammar-sayings "wrap")))

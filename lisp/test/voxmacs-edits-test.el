@@ -329,7 +329,7 @@
     (unwind-protect
         (progn
           (voxmacs-define-actions 'voxmacs-test '(("shout here" upcase-region :edits t)) :when 'voxmacs-test-hunks-mode)
-          (should-not (voxmacs-grammar-parse "shout here line" 'awake))
+          (should-not (voxmacs-parse "shout here line" 'awake))
           (voxmacs-test-hunks-mode 1)
           (voxmacs-test-from-timer "shout here line")
           (should (equal (buffer-string) "ONE TWO\n"))

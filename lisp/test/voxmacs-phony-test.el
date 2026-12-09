@@ -150,7 +150,7 @@ vocabulary's templates, rules and slots that the user's rules add."
 
 (ert-deftest voxmacs-user-phony-rules-chain-together ()
   (voxmacs-test-with-user-rules
-    (should (equal (mapcar #'car (voxmacs-grammar-parse-chain "greet bob then greet sue ellen" 'awake))
+    (should (equal (mapcar #'car (voxmacs-parse-chain "greet bob then greet sue ellen" 'awake))
                    '("greet bob" "greet sue ellen")))
     (voxmacs-test-at "alpha bravo\n" "bravo"
       (voxmacs-test-from-timer "greet bob greet sue ellen")
@@ -170,8 +170,8 @@ vocabulary's templates, rules and slots that the user's rules add."
 (ert-deftest voxmacs-user-phony-rule-only-runs-awake ()
   (voxmacs-test-with-user-rules
     (with-temp-buffer
-      (should-not (voxmacs-grammar-parse "greet sue ellen" 'asleep))
-      (should (equal (voxmacs-grammar-parse "greet sue ellen" 'dictation)
+      (should-not (voxmacs-parse "greet sue ellen" 'asleep))
+      (should (equal (voxmacs-parse "greet sue ellen" 'dictation)
                      '(:command "prose" :text "greet sue ellen")))
       (should (equal (buffer-string) "")))))
 
@@ -228,9 +228,9 @@ vocabulary's templates, rules and slots that the user's rules add."
           (voxmacs-grammar--refresh-user grammar)
           (should-not (seq-some (lambda (tm) (string-prefix-p "loop" tm))
                                 (voxmacs-test-sent-templates 'awake)))
-          (should (equal (plist-get (voxmacs-grammar-parse "chuck air" 'awake) :action) "chuck"))
+          (should (equal (plist-get (voxmacs-parse "chuck air" 'awake) :action) "chuck"))
           (should (seq-some (lambda (m) (string-search "voxmacs-test-loop" m))
-                            (voxmacs-grammar-user-warnings grammar)))))
+                            (voxmacs-parse-user-warnings grammar)))))
     (phony-remove-rule 'voxmacs-test-loop)
     (voxmacs-grammar-set-user-commands nil)))
 
@@ -258,7 +258,7 @@ vocabulary's templates, rules and slots that the user's rules add."
           (phony-defun voxmacs-test-take ("take" (| "air" "bat")) :interactive t t)
           (let ((start (float-time)))
             (should (seq-some (lambda (m) (string-search "voxmacs-test-take" m))
-                              (voxmacs-grammar-user-warnings (voxmacs-compat-grammar))))
+                              (voxmacs-parse-user-warnings (voxmacs-compat-grammar))))
             (should (< (- (float-time) start) 6))))
       (mapc #'phony-remove-rule (cons 'voxmacs-test-take rules))
       (voxmacs-grammar-set-user-commands nil))))
@@ -427,8 +427,8 @@ after."
             (should (equal (buffer-string) "alpha b12bravo\n"))
             (should (seq-contains-p (voxmacs-test-sent-templates 'awake)
                                     "monogram <letter>"))))
-        (should (voxmacs-compat-parse "monogram bat" (voxmacs-compat-grammar)))
-        (should-not (voxmacs-compat-parse "monogram bomb" (voxmacs-compat-grammar))))
+        (should (voxmacs-compat-parse-rule '("monogram" "bat") 'voxmacs-test-spell (voxmacs-compat-grammar)))
+        (should-not (voxmacs-compat-parse-rule '("monogram" "bomb") 'voxmacs-test-spell (voxmacs-compat-grammar))))
     (phony-remove-rule 'voxmacs-test-spell)
     (phony-remove-rule 'voxmacs-test-rank)))
 
@@ -441,7 +441,7 @@ after."
           (voxmacs-test-at "alpha bravo\n" "bravo"
             (voxmacs-test-from-timer "monogram alef")
             (should (equal (buffer-string) "alpha abravo\n"))
-            (should-not (voxmacs-grammar-parse "monogram air" 'awake)))))
+            (should-not (voxmacs-parse "monogram air" 'awake)))))
     (phony-remove-rule 'voxmacs-test-spell)
     (phony-remove-rule 'voxmacs-test-letters)))
 
@@ -471,7 +471,7 @@ dictionary is heard on the next sync."
 
 (ert-deftest voxmacs-user-rules-chain-with-free-words ()
   (voxmacs-test-with-user-rules
-    (should (equal (mapcar #'car (voxmacs-grammar-parse-chain "greet bob hunt the cat backward" 'awake))
+    (should (equal (mapcar #'car (voxmacs-parse-chain "greet bob hunt the cat backward" 'awake))
                    '("greet bob" "hunt the cat backward")))
     (voxmacs-test-at "alpha bravo\n" "bravo"
       (voxmacs-test-from-timer "greet bob hunt the cat backward")
@@ -496,17 +496,48 @@ dictionary is heard on the next sync."
       (mapc #'phony-remove-rule names)
       (voxmacs-grammar-set-user-commands nil))))
 
+(ert-deftest voxmacs-user-rules-with-the-same-words-run-in-their-modes ()
+  (unwind-protect
+      (progn
+        (phony-defun voxmacs-test-text-run "zork run" :interactive text-mode (insert "text"))
+        (phony-defun voxmacs-test-prog-run "zork run" :interactive prog-mode (insert "prog"))
+        (voxmacs-grammar-sync-user (voxmacs-compat-grammar))
+        (voxmacs-test-at "x\n" "\n"
+          (prog-mode)
+          (voxmacs-test-from-timer "zork run")
+          (text-mode)
+          (voxmacs-test-from-timer "zork run")
+          (should (equal (buffer-string) "xprogtext\n"))))
+    (phony-remove-rule 'voxmacs-test-text-run)
+    (phony-remove-rule 'voxmacs-test-prog-run)
+    (voxmacs-grammar-set-user-commands nil)))
+
+(ert-deftest voxmacs-user-rule-warnings-without-the-helper-are-quick ()
+  "With no user rule to check, or no helper to check with, the warnings
+need no parse."
+  (let ((start (float-time)))
+    (should-not (voxmacs-parse-user-overlaps nil))
+    (should (< (- (float-time) start) 1)))
+  (unwind-protect
+      (progn
+        (phony-defun voxmacs-test-hail "hail chuck air" :interactive t t)
+        (let ((voxmacs-parse-program "/nonexistent/voiced")
+              (voxmacs-helper-program nil))
+          (should-not (voxmacs-parse-user-warnings (voxmacs-compat-grammar)))))
+    (phony-remove-rule 'voxmacs-test-hail)
+    (voxmacs-grammar-set-user-commands nil)))
+
 (ert-deftest voxmacs-user-rule-follows-mode-changes ()
   (unwind-protect
       (with-temp-buffer
         (phony-defun voxmacs-test-prose "zork prose" :interactive text-mode (insert "prose"))
         (text-mode)
         (voxmacs-grammar-sync-user (voxmacs-compat-grammar))
-        (should (plist-get (voxmacs-grammar-parse "zork prose" 'awake) :phony))
+        (should (plist-get (voxmacs-parse "zork prose" 'awake) :phony))
         (fundamental-mode)
-        (should-not (plist-get (voxmacs-grammar-parse "zork prose" 'awake) :phony))
+        (should-not (plist-get (voxmacs-parse "zork prose" 'awake) :phony))
         (text-mode)
-        (should (plist-get (voxmacs-grammar-parse "zork prose" 'awake) :phony)))
+        (should (plist-get (voxmacs-parse "zork prose" 'awake) :phony)))
     (phony-remove-rule 'voxmacs-test-prose)
     (voxmacs-grammar-set-user-commands nil)))
 
@@ -527,9 +558,9 @@ dictionary is heard on the next sync."
         (phony-remove-rule 'voxmacs-test-pal)
         (voxmacs-test-with-mode
           (voxmacs-test-phony-idle)
-          (should (voxmacs-grammar-parse "chuck air" 'awake))
+          (should (voxmacs-parse "chuck air" 'awake))
           (should (seq-find (lambda (warning) (string-search "voxmacs-test-pal" warning))
-                            (voxmacs-grammar-user-warnings (voxmacs-compat-grammar))))))
+                            (voxmacs-parse-user-warnings (voxmacs-compat-grammar))))))
     (phony-remove-rule 'voxmacs-test-hail)
     (voxmacs-grammar-set-user-commands nil)))
 
@@ -538,11 +569,22 @@ dictionary is heard on the next sync."
       (progn
         (phony-defun voxmacs-test-end "zork end" :interactive t :anchor-end t t)
         (voxmacs-grammar-sync-user (voxmacs-compat-grammar))
-        (should (equal (mapcar #'car (voxmacs-grammar-parse-chain "chuck air zork end" 'awake))
+        (should (equal (mapcar #'car (voxmacs-parse-chain "chuck air zork end" 'awake))
                        '("chuck air" "zork end")))
-        (should-not (equal (mapcar #'car (voxmacs-grammar-parse-chain "say hello there zork end" 'awake))
+        (should-not (equal (mapcar #'car (voxmacs-parse-chain "say hello there zork end" 'awake))
                            '("say hello there" "zork end"))))
     (phony-remove-rule 'voxmacs-test-end)
+    (voxmacs-grammar-set-user-commands nil)))
+
+(ert-deftest voxmacs-user-rule-anchored-at-the-beginning-only-starts-a-chain ()
+  (unwind-protect
+      (progn
+        (phony-defun voxmacs-test-begin "zork begin" :interactive t :anchor-beginning t t)
+        (voxmacs-grammar-sync-user (voxmacs-compat-grammar))
+        (should (equal (mapcar #'car (voxmacs-parse-chain "zork begin chuck air" 'awake))
+                       '("zork begin" "chuck air")))
+        (should-not (voxmacs-parse-chain "chuck air zork begin" 'awake)))
+    (phony-remove-rule 'voxmacs-test-begin)
     (voxmacs-grammar-set-user-commands nil)))
 
 (ert-deftest voxmacs-parsing-leaves-phonys-own-parsing-as-it-was ()
@@ -554,7 +596,7 @@ in another case match either way they were first parsed."
       (with-temp-buffer
         (phony-evaluate "greet Bob")
         (should (equal (buffer-string) "hello Bob")))
-      (should (equal (mapcar #'car (voxmacs-grammar-parse-chain "greet bob" 'awake)) '("greet bob")))
+      (should (equal (mapcar #'car (voxmacs-parse-chain "greet bob" 'awake)) '("greet bob")))
       (with-temp-buffer
         (should-not (phony-evaluate "greet bob"))
         (should (equal (buffer-string) ""))))))

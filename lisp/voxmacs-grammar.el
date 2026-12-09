@@ -4,9 +4,11 @@
 
 ;;; Commentary:
 
-;; Parses command text into plists with phony, against the rules of
-;; `voxmacs-vocabulary.el', and builds from them the vocabulary the
-;; helper is sent, with its words and meanings.  No buffer access.
+;; Builds the vocabulary the helper is sent from the rules of
+;; `voxmacs-vocabulary.el', with its words and meanings, and reads the
+;; targets of the commands the helper parses by the vocabulary's roles.
+;; A user's phony rule is parsed with phony, from the words the helper
+;; gives it.  No buffer access.
 
 ;;; Code:
 
@@ -115,13 +117,17 @@ makes \"split right\" \"window right\"."
 
 (defvar voxmacs-grammar--user-commands nil
   "Alist of (RULE . TEMPLATES): the user's phony rules said in the awake
-vocabulary.")
+vocabulary where they are interactive.")
 
 (defvar voxmacs-grammar--user-rules nil
   "Alist of (NAME-STRING . ALTERNATIVES): the rules the user's rules use.")
 
 (defvar voxmacs-grammar--user-slots nil
   "Alist of (NAME-STRING . WORDS): the dictionaries the user's rules say.")
+
+(defvar voxmacs-grammar--user-marks nil
+  "Alist of (TEMPLATE . MARK): the chain mark of each template of the
+user's rules anchored by phony, \"start\", \"end\" or \"alone\".")
 
 (defun voxmacs-grammar-set-user-commands (commands)
   "Say the user's phony rules COMMANDS, an alist of (RULE . EXPORT) as
@@ -134,12 +140,19 @@ words their dictionaries have now."
                                 (delete-dups (mapcar (lambda (entry) (voxmacs-grammar-normalize (car entry)))
                                                      (phony-dictionary-alist dictionary)))))
                         (funcall of :dictionaries)))
+         (marks (mapcan (lambda (c)
+                          (when-let* ((mark (pcase (plist-get (cdr c) :anchors)
+                                              ('(t . t) "alone") ('(t . nil) "start") ('(nil . t) "end"))))
+                            (mapcar (lambda (template) (cons template mark)) (plist-get (cdr c) :templates))))
+                        commands))
          (commands (mapcar (lambda (c) (cons (car c) (plist-get (cdr c) :templates))) commands)))
-    (unless (equal (list commands rules slots)
-                   (list voxmacs-grammar--user-commands voxmacs-grammar--user-rules voxmacs-grammar--user-slots))
+    (unless (equal (list commands rules slots marks)
+                   (list voxmacs-grammar--user-commands voxmacs-grammar--user-rules voxmacs-grammar--user-slots
+                         voxmacs-grammar--user-marks))
       (setq voxmacs-grammar--user-commands commands
             voxmacs-grammar--user-rules rules
             voxmacs-grammar--user-slots slots
+            voxmacs-grammar--user-marks marks
             voxmacs-grammar--runtime-tick (1+ voxmacs-grammar--runtime-tick))
       (run-hooks 'voxmacs-grammar-change-hook))))
 
@@ -174,24 +187,6 @@ user's rules follow."
 (defun voxmacs-grammar-chained-p (vocabulary)
   "Whether an utterance in VOCABULARY may be several commands."
   (member (symbol-name vocabulary) (voxmacs-grammar--get 'chain 'vocabularies)))
-
-(defun voxmacs-grammar-templates (vocabulary)
-  "Templates of VOCABULARY (a symbol such as `awake'), with <wake> filled
-in.  Commands, or a chain of them, may end with the drop phrase
-\(\"cancel cancel\"), which throws the utterance away."
-  (let ((wake (voxmacs-grammar-wake-phrase))
-        (drop (voxmacs-grammar--get 'drop)))
-    (mapcar (lambda (tm)
-              (string-replace "<wake>" wake
-                              (if (or (not drop) (voxmacs-grammar-chained-p vocabulary)
-                                      (equal tm drop) (string-search "<wake>" tm)
-                                      (string-search "<text>" tm))
-                                  tm
-                                (format "%s [%s]" tm drop))))
-            (delete-dups (append (mapcan (lambda (part) (copy-sequence (voxmacs-grammar--get 'templates part)))
-                                         (voxmacs-grammar--parts vocabulary))
-                                 (when (memq 'awake (voxmacs-grammar--parts vocabulary))
-                                   (mapcan (lambda (c) (copy-sequence (cdr c))) voxmacs-grammar--user-commands)))))))
 
 (defun voxmacs-grammar-chain-ends ()
   "The templates that end a chain."
@@ -344,67 +339,7 @@ rules the user's rules use follow in the awake vocabulary."
             (when (memq 'awake (voxmacs-grammar--parts vocabulary))
               voxmacs-grammar--user-rules))))
 
-(defun voxmacs-grammar--min-words (nodes rules slots memo)
-  "The length of the shortest phrase of NODES, or nil when there is none.
-MEMO, a hash table, keeps the length for each rule and slot."
-  (catch 'none
-    (let ((n 0))
-      (dolist (node nodes n)
-        (setq n (+ n (pcase node
-                       (`(:word ,_) 1)
-                       (`(:literal ,l) (length (split-string (voxmacs-grammar--spoken l))))
-                       (`(:optional ,_) 0)
-                       (`(:repeat ,node) (or (voxmacs-grammar--min-words (list node) rules slots memo)
-                                             (throw 'none nil)))
-                       ((or '(:slot "text") '(:slot "word")) 1)
-                       (`(:slot ,name)
-                        (or (voxmacs-grammar--min-words-of name rules slots memo) (throw 'none nil))))))))))
-
-(defun voxmacs-grammar--min-words-of (name rules slots memo)
-  "The length of the shortest phrase of the rule or slot NAME, or nil."
-  (pcase (gethash name memo 'unknown)
-    ('unknown
-     (let ((lengths (if-let* ((alts (cdr (assoc name rules))))
-                        (delq nil (mapcar (lambda (a) (voxmacs-grammar--min-words a rules slots memo)) alts))
-                      (delq 0 (mapcar (lambda (e) (length (car e))) (cdr (assoc name slots)))))))
-       (puthash name (and lengths (apply #'min lengths)) memo)))
-    (n n)))
-
-(defun voxmacs-grammar--chain-roles (vocabulary templates rules slots)
-  "For a chained VOCABULARY, the role of each of TEMPLATES, given as
-\(TEXT . NODES): `alone' for the whole utterance, `end' for one that
-ends a chain, `link' for one another command may follow, `short' for one
-that can be one word and so joins only through the separator, or
-`short-end'."
-  (when (voxmacs-grammar-chained-p vocabulary)
-    (let ((ends (voxmacs-grammar-chain-ends))
-          (drop (voxmacs-grammar--get 'drop))
-          (memo (make-hash-table :test #'equal)))
-      (mapcar (pcase-lambda (`(,tm . ,nodes))
-                (let ((short (eql 1 (voxmacs-grammar--min-words nodes rules slots memo)))
-                      (end (or (member tm ends) (equal (car (last nodes)) '(:slot "text")))))
-                  (cond ((member tm (list "<text>" drop)) 'alone)
-                        (short (if end 'short-end 'short))
-                        (end 'end)
-                        (t 'link))))
-              templates))))
-
-(defun voxmacs-grammar--template-roles (vocabulary)
-  "Alist from VOCABULARY's templates to their roles in a chain, nil when
-it is not chained."
-  (when (voxmacs-grammar-chained-p vocabulary)
-    (let ((slots (mapcar (lambda (s)
-                           (cons (car s) (mapcar (lambda (e) (cons (split-string (voxmacs-grammar--spoken e)) e))
-                                                 (cdr s))))
-                         (voxmacs-grammar-slots)))
-          (rules (mapcar (lambda (r) (cons (car r) (mapcar #'voxmacs-grammar--parse-template (cdr r))))
-                         (voxmacs-grammar-rules vocabulary)))
-          (templates (mapcar (lambda (tm) (cons tm (voxmacs-grammar--parse-template tm)))
-                             (voxmacs-grammar-templates vocabulary))))
-      (cl-mapcar #'cons (mapcar #'car templates)
-                 (voxmacs-grammar--chain-roles vocabulary templates rules slots)))))
-
-;;; Parsing with phony
+;;; Parsing user rules with phony
 
 (defvar voxmacs-grammar--synced nil
   "What the phony dictionaries were last made from.")
@@ -436,197 +371,41 @@ what they were made from."
       (setq voxmacs-grammar--synced key))
     key))
 
-(defun voxmacs-grammar--roles (vocabulary grammar)
-  "A table from the rules of VOCABULARY's commands in GRAMMAR to plists:
-:role, as `voxmacs-grammar--chain-roles' has it in a chained vocabulary
-or `separator' and `ender' for those words, :text when it ends with free
-words, :wake when it says the wake phrase and :user for the user's
-rules.  A user's rule with several templates takes the role that allows
-the least after any of them."
-  (let ((parts (voxmacs-grammar--parts vocabulary))
-        (roles (voxmacs-grammar--template-roles vocabulary))
-        (wake (voxmacs-grammar-wake-phrase))
-        (table (make-hash-table :test #'eq)))
-    (dolist (name (voxmacs-compat-rule-names grammar) table)
-      (let ((props (and (eq (voxmacs-compat-rule-module name grammar) 'voxmacs)
-                        (voxmacs-compat-rule-properties name grammar))))
-        (cond
-         ((plist-get props :chain)
-          (puthash name (list :role (plist-get props :chain)) table))
-         ((and (memq 'awake parts) (assq name voxmacs-grammar--user-commands))
-          (let* ((templates (cdr (assq name voxmacs-grammar--user-commands)))
-                 (of (mapcar (lambda (tm) (cdr (assoc tm roles))) templates))
-                 (short (seq-some (lambda (r) (memq r '(short short-end))) of))
-                 (end (seq-some (lambda (r) (memq r '(end short-end))) of)))
-            (puthash name (list :role (cond ((memq 'alone of) 'alone)
-                                            ((and short end) 'short-end)
-                                            (short 'short)
-                                            (end 'end)
-                                            ((seq-some #'identity of) 'link))
-                                :text (seq-some (lambda (tm) (string-suffix-p "<text>" tm)) templates)
-                                :user t)
-                     table)))
-         ((memq (plist-get props :part) parts)
-          (let ((template (voxmacs-phony--render (voxmacs-compat-rule-pattern name grammar) grammar
-                                                 (plist-get props :plain))))
-            (puthash name (list :role (cdr (assoc (string-replace "<wake>" wake template) roles))
-                                :text (string-suffix-p "<text>" template)
-                                :wake (string-search "<wake>" template))
-                     table))))))))
+(defun voxmacs-grammar--modes (vocabulary grammar)
+  "The modes under which phony parses VOCABULARY's rules in GRAMMAR: its
+parts' and the versions of rules whose first part it has."
+  (let ((parts (voxmacs-grammar--parts vocabulary)))
+    (append
+     (when (voxmacs-grammar-chained-p vocabulary) '(voxmacs-chain))
+     (mapcar (lambda (part) (intern (format "voxmacs-vocabulary-%s" part))) parts)
+     (seq-keep
+      (lambda (name)
+        (when (plist-get (voxmacs-compat-rule-properties name grammar) :dispatch)
+          (let ((versions (voxmacs-compat-rule-alternatives name grammar)))
+            (seq-some (lambda (part)
+                        (car (memq (intern (format "%s@%s" name part)) versions)))
+                      parts))))
+      (voxmacs-compat-rule-names grammar)))))
 
-(defun voxmacs-grammar--follows-p (roles previous next)
-  "Whether the command of rule NEXT may follow one of PREVIOUS in a chain,
-ROLES from `voxmacs-grammar--roles'.  A command ending with free words
-is followed by the ender, a `short' one, which can be one word, by the
-separator, and a `link' by either or by a command that is not short.
-After the ender commands are joined as after a link.  A rule ROLES lacks
-follows nothing."
-  (let* ((before (and previous (gethash previous roles)))
-         (role (plist-get before :role))
-         (after (and next (plist-get (gethash next roles) :role))))
-    (cond
-     ((and next (not (gethash next roles))) nil)
-     ((null previous) (not (memq after '(separator ender))))
-     ((eq after 'alone) nil)
-     ((eq role 'alone) (null next))
-     ((eq role 'separator) (memq after '(link short end short-end)))
-     ((eq role 'ender) (memq after '(link end)))
-     ((plist-get before :text) (memq after '(ender nil)))
-     ((memq role '(end short-end)) (null next))
-     ((eq role 'short) (memq after '(separator nil)))
-     (t (memq after '(separator nil link end))))))
+(defun voxmacs-grammar-parse-user (rule words vocabulary)
+  "The AST of WORDS, a string, said as the user's phony RULE in
+VOCABULARY, and the grammar it is of, as (AST . GRAMMAR), or nil."
+  (voxmacs-grammar--sync)
+  (let* ((grammar (voxmacs-compat-grammar '(voxmacs)))
+         (global-minor-modes (append (voxmacs-grammar--modes vocabulary grammar) global-minor-modes)))
+    (when-let* ((ast (voxmacs-compat-parse-rule (split-string words) rule grammar #'downcase)))
+      (cons ast grammar))))
 
-(defvar voxmacs-grammar--setups nil
-  "Alist from (VOCABULARY GRAMMAR SYNCED) to `voxmacs-grammar--setup's.")
-
-(defun voxmacs-grammar--setup (vocabulary grammar synced)
-  "How to parse VOCABULARY in GRAMMAR, as a plist: :modes to turn on,
-:follows for `voxmacs-compat-parse' and :roles.  The modes are
-its parts' and the versions of rules whose first part it has."
-  (let ((key (list vocabulary grammar synced)))
-    (or (cdr (assoc key voxmacs-grammar--setups))
-        (let* ((parts (voxmacs-grammar--parts vocabulary))
-               (chained (voxmacs-grammar-chained-p vocabulary))
-               (roles (voxmacs-grammar--roles vocabulary grammar))
-               (setup
-                (list :roles roles
-                      :follows (if chained
-                                   (lambda (previous next) (voxmacs-grammar--follows-p roles previous next))
-                                 (lambda (previous next)
-                                   (and (or (null previous) (null next))
-                                        (or (null next) (gethash next roles)))))
-                      :modes
-                      (append
-                       (when chained '(voxmacs-chain))
-                       (mapcar (lambda (part) (intern (format "voxmacs-vocabulary-%s" part))) parts)
-                       (seq-keep
-                        (lambda (name)
-                          (when (plist-get (voxmacs-compat-rule-properties name grammar) :dispatch)
-                            (let ((versions (voxmacs-compat-rule-alternatives name grammar)))
-                              (seq-some (lambda (part)
-                                          (car (memq (intern (format "%s@%s" name part)) versions)))
-                                        parts))))
-                        (voxmacs-compat-rule-names grammar))))))
-          (setq voxmacs-grammar--setups
-                (cons (cons key setup) (seq-take voxmacs-grammar--setups 7)))
-          setup))))
-
-(defun voxmacs-grammar--order (a b grammar)
-  "Negative when the AST A comes before B, as the parse tries them, positive
-after, zero when neither does: a rule defined earlier first, then the
-earlier alternative, an optional part before its absence, a slot's
-earlier word, and longer free words."
-  (cond
-   ((equal a b) 0)
-   ((null a) 1)
-   ((null b) -1)
-   ((and (stringp a) (stringp b)) (- (length b) (length a)))
-   ((not (and (consp a) (consp b))) 0)
-   ((not (eq (car a) (car b)))
-    (let ((names (voxmacs-compat-rule-names grammar)))
-      (- (or (seq-position names (car a)) 0) (or (seq-position names (car b)) 0))))
-   ((eq (voxmacs-compat-rule-type (car a) grammar) 'dictionary)
-    (let ((keys (mapcar #'car (phony-dictionary-alist (car a)))))
-      (- (or (seq-position keys (cadr a)) 0) (or (seq-position keys (cadr b)) 0))))
-   (t (or (seq-some (lambda (pair)
-                      (let ((order (voxmacs-grammar--order (car pair) (cdr pair) grammar)))
-                        (and (/= order 0) order)))
-                    (cl-mapcar #'cons (cdr a) (cdr b)))
-          0))))
-
-(defun voxmacs-grammar--parse-order (a b grammar roles)
-  "`voxmacs-grammar--order' for the parses A and B, command by command,
-except that a user's rule, as ROLES has it, comes before voxmacs's."
-  (let ((user (lambda (ast) (plist-get (gethash (voxmacs-compat-ast-rule ast grammar) roles) :user))))
-    (or (seq-some (pcase-lambda (`(,x . ,y))
-                    (let ((order (cond ((and (funcall user x) (not (funcall user y))) -1)
-                                       ((and (funcall user y) (not (funcall user x))) 1)
-                                       (t (voxmacs-grammar--order (cadr x) (cadr y) grammar)))))
-                      (and (/= order 0) order)))
-                  (cl-mapcar #'cons a b))
-        0)))
-
-(defun voxmacs-grammar--evaluate (parse grammar roles)
-  "The commands of PARSE, from `voxmacs-compat-parse', each (BINDINGS
-. WORDS), leaving out the separator and ender, or nil when it has a rule
-ROLES lacks.  A user's rule is not evaluated, since that runs it: it
-binds \"phony\" to \(RULE AST GRAMMAR)."
-  (catch 'none
-    (cl-loop for (ast words) in parse
-             for rule = (voxmacs-compat-ast-rule ast grammar)
-             for info = (or (gethash rule roles) (throw 'none nil))
-             unless (memq (plist-get info :role) '(separator ender))
-             collect (cons (if (plist-get info :user)
-                               (list (cons "phony" (list rule ast grammar)))
-                             (voxmacs-compat-evaluate-ast ast grammar))
-                           words))))
-
-(defun voxmacs-grammar--best (text grammar setup dropped)
-  "The best parse of TEXT in GRAMMAR, as SETUP has it, as a list of
-commands, or nil.  When DROPPED, the drop phrase followed TEXT, which
-then may not end with free words or the wake phrase."
-  (let ((global-minor-modes (append (plist-get setup :modes) global-minor-modes))
-        (roles (plist-get setup :roles))
-        best best-rank best-parse)
-    (pcase-dolist (`(,parse . ,cost) (voxmacs-compat-parse text grammar (plist-get setup :follows) #'downcase))
-      (when-let* ((commands (voxmacs-grammar--evaluate parse grammar roles))
-                  (rank (cons cost (length commands)))
-                  (asts (mapcar #'car parse)))
-        (when (and (or (null best-rank) (< (car rank) (car best-rank))
-                       (and (= (car rank) (car best-rank))
-                            (or (< (cdr rank) (cdr best-rank))
-                                (and (= (cdr rank) (cdr best-rank))
-                                     (< (voxmacs-grammar--parse-order asts best-parse grammar roles) 0)))))
-                   (or (not dropped)
-                       (pcase-let ((`(,ast ,_ ,last-cost) (car (last parse))))
-                         (and (zerop last-cost)
-                              (not (plist-get (gethash (voxmacs-compat-ast-rule ast grammar) roles) :wake))))))
-          (setq best commands best-rank rank best-parse asts))))
-    best))
-
-(defun voxmacs-grammar--commands (text vocabulary)
-  "The best full parse of TEXT: a list of commands, each (BINDINGS
-. WORDS), bindings in order, or nil.  A parse without free words beats
-one with them, then the one with the fewest free words, then the one
-with the fewest commands.  Commands, or a chain of them, may end with
-the drop phrase (\"cancel cancel\"), which throws the utterance away."
-  (let* ((synced (voxmacs-grammar--sync))
-         (grammar (voxmacs-compat-grammar '(voxmacs)))
-         (setup (voxmacs-grammar--setup vocabulary grammar synced))
-         (words (split-string text))
-         (drop (split-string (or (voxmacs-grammar--get 'drop) ""))))
-    (or (voxmacs-grammar--best text grammar setup nil)
-        (and drop (> (length words) (length drop)) (equal (last words (length drop)) drop)
-             (voxmacs-grammar--best (string-join (butlast words (length drop)) " ") grammar setup t)))))
-
-;;;; Parsing
+;;;; Reading targets
 
 (defun voxmacs-grammar--digits (binding)
   "The digits a small or number rule's BINDING says: \"twenty three\" is
-\"23\", \"one two\" is \"12\", \"one hundred five\" is \"105\"."
+\"23\", \"one two\" is \"12\", \"one hundred five\" is \"105\".  The
+helper gives the value of either, which is read as it is."
   (let ((value (lambda (w) (alist-get (intern w) (voxmacs-grammar--get 'numbers))))
         (sub (cdr binding)))
     (cond
+     ((atom sub) (format "%s" sub))
      ((equal (car binding) "small")
       (number-to-string (apply #'+ (mapcar (lambda (b) (funcall value (cdr b))) sub))))
      ((equal (caar sub) "unit")
@@ -758,7 +537,9 @@ spoken, and a numbered window (\"this split two\") adds :window."
                 (append
                  (cond
                  ((funcall get "literal-character")
-                  (list :literal (string (voxmacs-grammar-letter-char (cdar (funcall get "character"))))))
+                  (let ((word (cdar (funcall get "character"))))
+                    (list :literal (string (or (voxmacs-grammar-letter-char word)
+                                               (user-error "\"%s\" names no character" word))))))
                  ((funcall get "literal-number") (list :literal (voxmacs-grammar--digits (assoc "number" bindings))))
                  ((funcall get "register") (list :mark "register" :letter (cdr (assoc "letter" bindings))))
                  ((funcall get "hat")
@@ -828,79 +609,6 @@ spelled, a typed symbol's text, keys, or the words themselves."
        (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters))) (cdr binding) ""))
       ((guard (equal (voxmacs-grammar--role name) "typed")) (cdr (assoc (cdr binding) voxmacs-typed)))
       (_ (cdr binding)))))
-
-(defun voxmacs-grammar-parse (text vocabulary)
-  "Parse TEXT as a complete command in VOCABULARY, or return nil.
-The vocabulary's meanings say what each binding means.  An action is
-\(:action A :modifiers MODS :color C :letter L) for a hat, or (:action A
-:modifiers MODS :mark M) for \"this\" or \"that\", where MODS apply from
-the last to the first (see `voxmacs-grammar--modifier'); a range adds
-:range R :end TARGET, a list is (:action A :items TARGETS), and text
-searched for is (:action A :modifiers MODS :search TEXT), with
-:backward t for \"seek back\".  The meanings' targets name the rules
-that are targets, and the slot whose words a target searches for.  A second target follows as :destination TARGET.  Anything else is
-\(:command C), C the words that name it, such as \"scratch that\" or
-\"scroll up\".  Either has the fields its other words fill, in the order
-of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3).  In a
-chain the commands after the first follow as :then COMMANDS."
-  (when-let* ((chain (voxmacs-grammar-parse-chain text vocabulary)))
-    (append (cdar chain) (when (cdr chain) (list :then (mapcar #'cdr (cdr chain)))))))
-
-(defun voxmacs-grammar-parse-chain (text vocabulary)
-  "Parse TEXT as one or more commands in VOCABULARY, or return nil.
-Return a list of (WORDS . COMMAND): each command's own words, and the
-command as `voxmacs-grammar-parse' returns one."
-  (let* ((text (voxmacs-grammar-normalize text))
-         (commands (voxmacs-grammar--commands text vocabulary))
-         (drop (voxmacs-grammar--get 'drop)))
-    (cond
-     ((null commands) nil)
-     ((or (equal text drop) (string-suffix-p (concat " " drop) text)) (list (list text :command drop)))
-     ((and (null (cdr commands)) (equal (cdr (assoc "text" (caar commands))) text))
-      (list (list text :command "prose" :text text)))
-     (t (catch 'none
-          (mapcar (lambda (c)
-                    (let ((words (string-join (cdr c) " ")))
-                      (cons words (or (voxmacs-grammar--command (car c) words) (throw 'none nil)))))
-                  commands))))))
-
-(defun voxmacs-grammar--command (bindings text)
-  "The command BINDINGS, parsed from TEXT, mean, or nil.  One of the
-user's phony rules is (:phony RULE :ast AST :grammar GRAMMAR)."
-  (if-let* ((user (cdr (assoc "phony" bindings))))
-      (list :phony (nth 0 user) :ast (nth 1 user) :grammar (nth 2 user))
-    (voxmacs-grammar--meaning bindings text)))
-
-(defun voxmacs-grammar--meaning (bindings text)
-  "The command BINDINGS, parsed from TEXT, mean by the vocabulary's
-meanings, or nil."
-  (let ((meanings (voxmacs-grammar--get 'meanings))
-        action command fields targets taken)
-    (pcase-dolist ((and b `(,name . ,value)) bindings)
-      (let ((slot (intern name)))
-        (when-let* ((takes (alist-get slot (alist-get 'targets meanings))))
-          (push (if (equal takes "") (voxmacs-grammar--target b)
-                  (voxmacs-grammar--found value (cdr (assoc takes bindings))))
-                targets)
-          (unless (equal takes "") (push takes taken)))
-        (when (and (not action) (member name (alist-get 'actions meanings))) (setq action value))
-        (when-let* ((head (and (not command)
-                               (if (string-prefix-p "{" name) "" (alist-get slot (alist-get 'commands meanings))))))
-          (setq command (if (equal head "") value head)))
-        (when-let* ((field (and (not (member name taken)) (alist-get slot (alist-get 'fields meanings)))))
-          (let ((key (intern (concat ":" field))))
-            (setf (plist-get fields key) (voxmacs-grammar--value key b))))))
-    (setq targets (nreverse targets)
-          fields (mapcan (lambda (k) (when (plist-get fields k) (list k (plist-get fields k))))
-                         voxmacs-grammar--fields))
-    (cond
-     (action (append (list :action action)
-                     ;; "drag up" alone drags the line at the cursor.
-                     (or (car targets) '(:modifiers nil :mark "this"))
-                     fields
-                     (when (cdr targets) (list :destination (cadr targets)))))
-     (command (cons :command (cons command fields)))
-     ((equal text (voxmacs-grammar-wake-phrase)) (list :command "wake")))))
 
 (defun voxmacs-grammar-sayings (name)
   "How to say the action or command NAME: each template with a slot that
@@ -1001,12 +709,47 @@ ENTRY when said otherwise."
   (let ((spoken (voxmacs-grammar--spoken entry)))
     (if (equal spoken entry) entry `((words . ,spoken) (value . ,entry)))))
 
+(defun voxmacs-grammar--user-active ()
+  "The user's rules said, as `voxmacs-grammar--user-commands', that are
+interactive in the current buffer."
+  (let ((grammar (voxmacs-compat-grammar)))
+    (seq-filter (lambda (c) (voxmacs-compat-rule-interactive-p (car c) grammar))
+                voxmacs-grammar--user-commands)))
+
+(defun voxmacs-grammar-protocol-key (vocabulary)
+  "A value that is `equal' while what `voxmacs-grammar-protocol-vocabulary'
+gives for VOCABULARY stays the same."
+  (list vocabulary voxmacs-grammar--runtime-tick voxmacs-compat-definitions-tick voxmacs-spoken-forms
+        (and voxmacs-grammar--user-commands (memq 'awake (voxmacs-grammar--parts vocabulary))
+             (mapcar #'car (voxmacs-grammar--user-active)))))
+
 (defun voxmacs-grammar--sent-templates (vocabulary)
-  "Templates of VOCABULARY as written, each once, the user's last."
-  (delete-dups (append (mapcan (lambda (part) (copy-sequence (voxmacs-grammar--get 'templates part)))
-                               (voxmacs-grammar--parts vocabulary))
-                       (when (memq 'awake (voxmacs-grammar--parts vocabulary))
-                         (mapcan (lambda (c) (copy-sequence (cdr c))) voxmacs-grammar--user-commands)))))
+  "Templates of VOCABULARY as written, each once, the user's first, so
+a user's command wins a tie with voxmacs's on the same words."
+  (delete-dups (append (when (memq 'awake (voxmacs-grammar--parts vocabulary))
+                         (mapcan (lambda (c) (copy-sequence (cdr c))) (voxmacs-grammar--user-active)))
+                       (mapcan (lambda (part) (copy-sequence (voxmacs-grammar--get 'templates part)))
+                               (voxmacs-grammar--parts vocabulary)))))
+
+(defvar voxmacs-grammar--literals nil
+  "Cons of what `voxmacs-grammar-literals' was made from and its value.")
+
+(defun voxmacs-grammar-literals ()
+  "Alist from each {literal} of the vocabulary renamed by
+`voxmacs-spoken-forms', as said, to the literal."
+  (let ((key (list (car voxmacs-grammar--cache) voxmacs-spoken-forms)))
+    (unless (equal key (car voxmacs-grammar--literals))
+      (let (literals)
+        (dolist (text (append (seq-mapcat #'cdr (voxmacs-grammar--get 'templates))
+                              (seq-mapcat #'cdr (seq-mapcat #'cdr (voxmacs-grammar--get 'rules)))))
+          (dolist (token (voxmacs-grammar--tokenize text))
+            (when (string-prefix-p "{" token)
+              (let* ((literal (substring token 1 -1))
+                     (said (voxmacs-grammar-normalize (voxmacs-grammar--spoken literal))))
+                (unless (or (equal said literal) (assoc said literals))
+                  (push (cons said literal) literals))))))
+        (setq voxmacs-grammar--literals (cons key (nreverse literals)))))
+    (cdr voxmacs-grammar--literals)))
 
 (defun voxmacs-grammar-protocol-vocabulary (vocabulary)
   "The grammar the helper is sent for VOCABULARY.  Each template's id is
@@ -1037,11 +780,16 @@ and the drop phrase are, and the chain's ends end it."
                                  (text . ,(voxmacs-grammar--said tm t))
                                  ,@(cond ((or (not chained) (equal tm "<text>") (equal tm drop))
                                           '((chain . "alone")))
-                                         ((member tm ends) '((chain . "end"))))))
+                                         ((member tm ends) '((chain . "end")))
+                                         ((assoc tm voxmacs-grammar--user-marks)
+                                          `((chain . ,(cdr (assoc tm voxmacs-grammar--user-marks))))))))
                              templates)))
       ,@(when lists `((lists . ,lists)))
       ,@(when sent-rules `((rules . ,sent-rules)))
-      (meanings . ,(voxmacs-grammar--sent-meanings)))))
+      (meanings . ,(append (voxmacs-grammar--sent-meanings)
+                           (when-let* ((literals (voxmacs-grammar-literals)))
+                             `((literals . ,(mapcar (pcase-lambda (`(,said . ,literal)) (cons (intern said) literal))
+                                                    literals)))))))))
 
 (defun voxmacs-grammar-base-change ()
   "The user's change to the helper's base vocabulary, as a `set_base'
@@ -1072,22 +820,22 @@ times each had changed then.")
           (delete-dups (mapcan (lambda (c) (copy-sequence (plist-get (cdr c) :dictionaries))) commands))))
 
 (defun voxmacs-grammar--refresh-user (grammar)
-  "Say the user's rules of GRAMMAR that voxmacs can say and that are
-interactive now, and return all of them, as `voxmacs-phony-user-rules'."
+  "Say the user's rules of GRAMMAR that voxmacs can say, where they are
+interactive, and return all of them, as `voxmacs-phony-user-rules'."
   (let ((commands (voxmacs-phony-user-rules grammar)))
     (setq voxmacs-grammar--user-generations (voxmacs-grammar--generations commands))
     (voxmacs-grammar-set-user-commands
-     (seq-filter (pcase-lambda (`(,name . ,export))
-                   (and (plist-get export :templates) (voxmacs-compat-rule-interactive-p name grammar)))
-                 commands))
+     (seq-filter (lambda (c) (plist-get (cdr c) :templates)) commands))
     commands))
+
+(declare-function voxmacs-parse-user-warnings "voxmacs-parse")
 
 (defun voxmacs-grammar-sync-user (grammar &optional warn)
   "Say the user's rules of GRAMMAR, the voxmacs engine's.  With WARN,
 warn of those voxmacs leaves out or that take its words."
   (let ((commands (voxmacs-grammar--refresh-user grammar)))
     (when warn
-      (dolist (message (voxmacs-grammar-user-warnings grammar commands))
+      (dolist (message (voxmacs-parse-user-warnings grammar commands))
         (display-warning 'voxmacs message)))))
 
 (defun voxmacs-grammar-sync-user-dictionaries (grammar)
@@ -1096,125 +844,6 @@ warn of those voxmacs leaves out or that take its words."
                          (eql generation (voxmacs-compat-dictionary-generation dictionary)))
                        voxmacs-grammar--user-generations)
     (voxmacs-grammar--refresh-user grammar)))
-
-;;;; Overlaps with the user's rules
-
-;; A user's command that takes the same words as one of voxmacs's runs
-;; instead of it (`voxmacs-grammar--parse-order').  The engine warns
-;; of it, from sample phrases of each user template.
-
-(defconst voxmacs-grammar--placeholder "xyzzy"
-  "A word no vocabulary has, said for free words in sample phrases.")
-
-(defconst voxmacs-grammar--most-samples 64
-  "The most sample phrases of one template.")
-
-(defconst voxmacs-grammar--overlap-checks 1024
-  "The most sample phrases checked for overlaps, shared by the user's
-commands, each checking at least 8.")
-
-(defun voxmacs-grammar--samples (nodes rules slots memo)
-  "Sample phrases of NODES, as word lists: each part's Nth for each N,
-then each part's others in turn with the other parts' first.  RULES
-and SLOTS are alists of alternatives' nodes and of words; MEMO, a hash
-table, keeps each rule's samples."
-  (let ((options (mapcar (lambda (node) (voxmacs-grammar--node-samples node rules slots memo)) nodes)))
-    (when (seq-every-p #'identity options)
-      (let ((firsts (mapcar #'car options)))
-        (seq-take
-         (delete-dups
-          (append (cl-loop for n below (apply #'max (mapcar #'length options))
-                           collect (mapcan (lambda (o) (copy-sequence (nth (% n (length o)) o))) options))
-                (cl-loop for others in options for i from 0
-                         append (mapcar (lambda (o) (apply #'append (append (seq-take firsts i) (list o)
-                                                                             (nthcdr (1+ i) firsts))))
-                                        (cdr others)))))
-         voxmacs-grammar--most-samples)))))
-
-(defun voxmacs-grammar--node-samples (node rules slots memo)
-  "Sample phrases of the template NODE, as for `voxmacs-grammar--samples'."
-  (pcase node
-    (`(:word ,word) (list (list word)))
-    (`(:literal ,literal) (list (split-string (voxmacs-grammar--spoken literal))))
-    (`(:optional ,inner) (cons nil (voxmacs-grammar--samples inner rules slots memo)))
-    (`(:repeat ,inner) (voxmacs-grammar--node-samples inner rules slots memo))
-    ((or '(:slot "text") '(:slot "word")) (list (list voxmacs-grammar--placeholder)))
-    (`(:slot ,name)
-     (if-let* ((alternatives (cdr (assoc name rules))))
-         (with-memoization (gethash name memo)
-           (seq-take (delete-dups (mapcan (lambda (a) (voxmacs-grammar--samples a rules slots memo)) alternatives))
-                     voxmacs-grammar--most-samples))
-       (mapcar (lambda (e) (split-string (voxmacs-grammar--spoken e))) (cdr (assoc name slots)))))))
-
-(defvar voxmacs-grammar--own-options (make-hash-table :test #'eq :weakness 'key)
-  "Table from setups to the options `voxmacs-grammar--own-commands' parses
-with, so the parser they need is built once.")
-
-(defun voxmacs-grammar--own-commands ()
-  "A function of a phrase TEXT giving the command TEXT is in voxmacs's
-own awake vocabulary, as `voxmacs-grammar--command' has it, and how
-many of its words are free, or nil when it is not one command or only
-free words."
-  (let* ((synced (voxmacs-grammar--sync))
-         (grammar (voxmacs-compat-grammar '(voxmacs)))
-         (setup (voxmacs-grammar--setup 'awake grammar synced))
-         (options
-          (with-memoization (gethash setup voxmacs-grammar--own-options)
-            (let ((roles (copy-hash-table (plist-get setup :roles))))
-              (maphash (lambda (rule info)
-                         (when (or (plist-get info :user) (eq (plist-get info :role) 'alone)) (remhash rule roles)))
-                       roles)
-              (list :roles roles :modes (plist-get setup :modes)
-                    :follows (lambda (previous next) (voxmacs-grammar--follows-p roles previous next)))))))
-    (lambda (text)
-      (pcase (voxmacs-grammar--best text grammar options nil)
-        (`((,bindings . ,_))
-         (cons (voxmacs-grammar--command bindings text)
-               (length (split-string (or (cdr (assoc "text" bindings)) "")))))))))
-
-(defun voxmacs-grammar-user-overlaps (commands)
-  "For the user's rules COMMANDS, as `voxmacs-phony-user-rules' gives
-them, a list of (RULE PHRASE NAME): a phrase of RULE that voxmacs says
-as its action or command NAME."
-  (let* ((own-rules (let ((voxmacs-grammar--user-rules nil)) (voxmacs-grammar-rules 'awake)))
-         (own-slots (let ((voxmacs-grammar--user-slots nil)) (voxmacs-grammar-slots)))
-         (memo (make-hash-table :test #'equal))
-         (own-command (voxmacs-grammar--own-commands))
-         (share (max 8 (/ voxmacs-grammar--overlap-checks (max 1 (length commands)))))
-         (nodes (lambda (rules) (mapcar (lambda (r) (cons (car r) (mapcar #'voxmacs-grammar--parse-template (cdr r))))
-                                        rules))))
-    (seq-keep
-     (pcase-lambda (`(,rule . ,export))
-       (let ((rules (funcall nodes (append own-rules (plist-get export :rules))))
-             (slots (append own-slots
-                            (mapcar (lambda (d) (cons (voxmacs-phony-user-slot d)
-                                                      (mapcar #'car (phony-dictionary-alist d))))
-                                    (plist-get export :dictionaries)))))
-         (seq-some (lambda (words)
-                     (pcase-let* ((phrase (voxmacs-grammar-normalize (string-join words " ")))
-                                  (`(,command . ,free) (funcall own-command phrase)))
-                       ;; With more free words, voxmacs's parse loses.
-                       (when (and command (<= free (seq-count (lambda (w) (equal w voxmacs-grammar--placeholder))
-                                                              words)))
-                         (list rule phrase (or (plist-get command :action) (plist-get command :command))))))
-                   (seq-take (seq-mapcat (lambda (template)
-                                       (voxmacs-grammar--samples (voxmacs-grammar--parse-template template)
-                                                                 rules slots memo))
-                                     (plist-get export :templates))
-                             share))))
-     commands)))
-
-(defun voxmacs-grammar-user-warnings (grammar &optional commands)
-  "Warnings of the user's rules of GRAMMAR, COMMANDS as
-`voxmacs-phony-user-rules' gives them: those voxmacs leaves out, and
-those that take the words of a voxmacs command, which they then replace."
-  (let ((commands (or commands (voxmacs-phony-user-rules grammar))))
-    (append
-     (voxmacs-phony-left-out grammar commands)
-     (mapcar (pcase-lambda (`(,rule ,phrase ,name))
-               (format "`%s' takes the words of voxmacs's `%s', \"%s\", and runs instead of it" rule name phrase))
-             (voxmacs-grammar-user-overlaps
-              (seq-filter (lambda (c) (plist-get (cdr c) :templates)) commands))))))
 
 ;;;; phony-stdlib's interfaces
 

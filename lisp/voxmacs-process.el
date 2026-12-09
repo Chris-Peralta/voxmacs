@@ -15,7 +15,7 @@
 (require 'voxmacs-grammar)
 (require 'voxmacs-actions)
 
-(defconst voxmacs-protocol-version 1)
+(defconst voxmacs-protocol-version 2)
 
 (defconst voxmacs--root
   (expand-file-name ".." (file-name-directory (or load-file-name buffer-file-name))))
@@ -66,7 +66,7 @@ over -10; this changes nothing for speech between.  Setting it with
 (defvar voxmacs--process nil)
 (defvar voxmacs--seq 0 "Seq of the last vocabulary sent; results with any other seq are dropped.")
 (defvar voxmacs--sent-vocabulary nil
-  "Vocabulary symbol last sent, consed with `voxmacs-grammar--runtime-tick'.")
+  "The `voxmacs-grammar-protocol-key' of the vocabulary last sent.")
 (defvar voxmacs--sent-base nil
   "The base change last sent, as `voxmacs-grammar-base-change' gives it.")
 (defvar voxmacs--listening nil "Non-nil once the helper confirmed the first vocabulary.")
@@ -126,7 +126,7 @@ over -10; this changes nothing for speech between.  Setting it with
       (setq voxmacs--sent-base base force t)
       (voxmacs--send `((type . "set_base") (base . ,(or base (make-hash-table)))))))
   (let* ((vocab (voxmacs-listening-vocabulary))
-         (key (cons vocab voxmacs-grammar--runtime-tick)))
+         (key (voxmacs-grammar-protocol-key vocab)))
     (when (or force (and (not (equal key voxmacs--sent-vocabulary))
                          ;; A chain is heard with one vocabulary.
                          (not (voxmacs--chain-waiting-p))))
@@ -240,7 +240,7 @@ a major or minor mode, a parser, a forced language."
              (force-mode-line-update t)))
           ("phrase"
            (when (eql .seq voxmacs--seq)
-             (voxmacs-execute .text)))
+             (voxmacs-execute .text (voxmacs-parse-lists .commands))))
           ("audio_level" (voxmacs--report-level msg))
           ("error"
            (message "voxmacs: helper error %s: %s" .code .message)))))))

@@ -20,20 +20,26 @@ Emacs native.
 
 1. `voiced`, a Go helper, listens to the microphone and recognizes whole
    commands with [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx), restricted to the grammar Emacs sends it.
-2. It reports them to Emacs as JSON lines over stdin/stdout
+2. It parses each phrase into commands: the template each matched, its
+   words and values, and what the grammar's meanings make of them. It
+   sends them to Emacs as JSON lines over stdin/stdout
    (`helper/internal/protocol`).
-3. Emacs parses the phrase, resolves the hat, and edits the buffer as one
-   undo step. Each phrase runs as an Emacs command,
+3. Emacs reads each command's targets, resolves the hats, and edits the
+   buffer as one undo step. Each phrase runs as an Emacs command,
    `voxmacs-voice-command`, so command hooks run and keyboard macros
    record it. While another command waits for input, as
    `query-replace` does, a key sequence is half typed or a transient
    menu is open, the phrase runs right away instead.
 
 The grammar is phony.el rules in `lisp/voxmacs-vocabulary.el`. Emacs
-parses with them and builds from them the grammar it sends the helper.
-`tools/phony-export.sh` writes the same grammar to
+builds from them the grammar it sends the helper, which is the only
+parser. Words typed rather than said, as `M-x voxmacs-run-command` takes
+them, go to a second helper started with `-parse-only`, which loads no
+model. A user's own phony command is the exception: the helper names
+the rule and its words, and phony parses those words against that rule
+alone. `tools/phony-export.sh` writes the same grammar to
 `grammar/vocabulary.json`, which the Go tests and the measurement tools
-read. `grammar/conformance.json` keeps the two parsers in step.
+read; `grammar/conformance.json` holds the commands its phrases mean.
 
 ## Commands
 
@@ -292,8 +298,8 @@ clip on its own.
 - [hatty.el](https://github.com/ErikPrantare/hatty.el): allocates and draws the hats.
 - [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el) (cursorfree-core only): the editing actions, such as take, chuck, bring, move and swap.
 - [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el): a cursor per target for lists and "every", as in "take air and bomb".
-- [phony.el](https://github.com/ErikPrantare/phony.el): the grammar, its
-  parser and user commands. voxmacs needs its develop branch, whose
+- [phony.el](https://github.com/ErikPrantare/phony.el): the grammar and
+  user commands. voxmacs needs its develop branch, whose
   recognition engines are in no release yet. `tools/deps.sh` fetches it
   at a pinned commit.
 - [Sherpa-ONNX Go bindings](https://github.com/k2-fsa/sherpa-onnx-go) (Apache-2.0):

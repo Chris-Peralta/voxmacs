@@ -11,7 +11,7 @@
                  "shout hello" "math spaceship" "put end" "import open struct"))
          (check `(with-temp-buffer
                    (voxmacs--update-slots)
-                   (prin1 (seq-remove (lambda (s) (voxmacs-grammar-parse s 'awake)) ',said))))
+                   (prin1 (seq-remove (lambda (s) (voxmacs-parse s 'awake)) ',said))))
          (args (append '("-Q" "-batch")
                        (mapcan (lambda (dir) (list "-L" dir)) load-path)
                        (list "-l" "voxmacs" "-l" voxmacs-test--example-config "--eval" (prin1-to-string check)))))

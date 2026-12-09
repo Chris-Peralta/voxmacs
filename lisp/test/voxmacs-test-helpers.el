@@ -3,6 +3,10 @@
 (require 'ert)
 (require 'voxmacs)
 
+;; Typed words are parsed by the helper tools/ert.sh builds.
+(setq voxmacs-parse-program
+      (expand-file-name "../../dist/voiced" (file-name-directory (or load-file-name buffer-file-name))))
+
 (defmacro voxmacs-test-with-buffer (text hats &rest body)
   "Run BODY in a selected buffer containing TEXT with HATS pinned.
 HATS is a list of (COLOR CHAR POS).  Point starts at `point-max'."
