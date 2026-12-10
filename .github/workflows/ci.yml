@@ -26,9 +26,10 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: testdata/external
-          key: testdata-${{ hashFiles('tools/fetch-testdata/manifest.txt') }}
-      # CI uses the committed subset; sessions need TTS and dev-clean.
-      - run: tools/fetch-testdata/fetch.sh models tts devclean
+          key: testdata-dictation-${{ hashFiles('tools/fetch-testdata/manifest.txt') }}
+      # CI uses the committed subset; sessions need TTS, dev-clean and,
+      # for dictation and mixed mode, the dictation model.
+      - run: tools/fetch-testdata/fetch.sh models dictation tts devclean
       - run: tools/check.sh
   # The helper on macOS: builds, finds its libraries from a copied directory,
   # decodes a clip from a file. Runners have no microphone to grant.
