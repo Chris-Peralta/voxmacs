@@ -120,10 +120,16 @@ RESULT is `executed', `ignored', `rejected' or `failed'.")
     (run-hook-with-args 'voxmacs-state-change-functions state)
     (force-mode-line-update t)))
 
+(defvar voxmacs--speech-modes-used nil
+  "Whether a speech mode other than `command' was used, so the helper
+builds them ahead.")
+
 (defun voxmacs-set-speech-mode (mode)
   "Take awake speech as MODE says: `command', `dictation' or `mixed'."
   (unless (or (eq mode 'command) voxmacs-dictation-available)
     (user-error "%s mode needs the dictation model; see the README" mode))
+  (unless (eq mode 'command)
+    (setq voxmacs--speech-modes-used t))
   (unless (eq mode voxmacs-speech-mode)
     (setq voxmacs-speech-mode mode voxmacs-dictate-next nil)
     (run-hook-with-args 'voxmacs-state-change-functions voxmacs-state)

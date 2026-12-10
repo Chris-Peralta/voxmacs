@@ -330,9 +330,10 @@ FORCE sends it even while a chain waits."
 
 (defcustom voxmacs-warm-count 3
   "How many recognizers the helper builds ahead, while Emacs is idle, for
-the vocabulary heard once the mode of a family or of a table of
-`voxmacs-define-commands' turns on, so the first command after it is
-heard at once.  Each costs memory and a build of 0.4 to 1 s."
+the other speech modes, once one was used, and the vocabulary heard
+once the mode of a family or of a table of `voxmacs-define-commands'
+turns on, so the first command after it is heard at once.  Each costs
+memory and a build of 0.4 to 1 s, several seconds for mixed mode's."
   :type 'natnum
   :group 'voxmacs)
 
@@ -342,10 +343,11 @@ heard at once.  Each costs memory and a build of 0.4 to 1 s."
   "(VOCABULARY TICK TABLES) of the last warming, so each is done once.")
 
 (defun voxmacs--warm ()
-  "Have the helper build, without switching to them, the vocabularies heard
-when one more conditional table's mode turns on, up to
-`voxmacs-warm-count' for the vocabulary listened with now.  The idle
-timer `voxmacs--start' sets runs it."
+  "Have the helper build, without switching to them, up to
+`voxmacs-warm-count' vocabularies: first those of the other speech modes
+once one was used, since speech follows a switch to one at once, then
+those heard when one more conditional table's mode turns on.  The idle timer `voxmacs--start'
+sets runs it."
   (if (not (voxmacs-running-p))
       (when (timerp voxmacs--warm-timer)
         (cancel-timer voxmacs--warm-timer)
@@ -353,15 +355,32 @@ timer `voxmacs--start' sets runs it."
     (when voxmacs--listening
       (with-current-buffer (window-buffer (selected-window))
         (let* ((vocab (voxmacs-context-vocabulary))
-               (candidates (take voxmacs-warm-count (voxmacs--warm-candidates)))
-               (key (list vocab voxmacs-grammar--runtime-tick (mapcar #'car candidates))))
+               (modes (take voxmacs-warm-count (voxmacs--warm-modes)))
+               (candidates (take (- voxmacs-warm-count (length modes)) (voxmacs--warm-candidates)))
+               (key (list vocab voxmacs-grammar--runtime-tick modes (mapcar #'car candidates))))
           (unless (equal voxmacs--warmed key)
             (setq voxmacs--warmed key)
-            (let ((names (seq-map-indexed (lambda (candidate i) (voxmacs--warm-one vocab candidate i))
-                                          candidates)))
+            (let ((names (append (mapcar #'voxmacs--warm-mode modes)
+                                 (seq-map-indexed (lambda (candidate i) (voxmacs--warm-one vocab candidate i))
+                                                  candidates))))
               (when names
                 (voxmacs--request "warmContext"
                                   `((contexts . ,(vconcat (mapcar #'vector names)))))))))))))
+
+(defun voxmacs--warm-modes ()
+  "The vocabularies of the speech modes not heard now, once one was used
+and when the helper can dictate."
+  (when (and voxmacs--speech-modes-used voxmacs-dictation-available)
+    (let ((now (voxmacs-context-vocabulary)))
+      (delete now (delete-dups
+                   (mapcar (lambda (mode) (let ((voxmacs-speech-mode mode)) (voxmacs-context-vocabulary)))
+                           '(dictation mixed command)))))))
+
+(defun voxmacs--warm-mode (vocab)
+  "Send the helper VOCAB under its own name, so a switch to it sends
+nothing new, and return the name."
+  (voxmacs--send-grammar vocab (lambda (_) (setf (alist-get vocab voxmacs--sent nil t) nil)))
+  (symbol-name vocab))
 
 (defun voxmacs--warm-candidates ()
   "The conditional tables not heard here, as (TABLE . FAMILY): FAMILY is
@@ -409,8 +428,11 @@ read yet is read without registering it."
 
 (defun voxmacs--after-command ()
   "Send the vocabulary if the command changed it: another buffer or window,
-a major or minor mode, a parser, a forced language."
-  (when (voxmacs-running-p) (voxmacs--send-vocabulary)))
+a major or minor mode, a parser, a forced language, then the replies
+to the phrases it ran."
+  (when (voxmacs-running-p)
+    (voxmacs--send-vocabulary)
+    (voxmacs--send-replies)))
 
 ;;;; Receiving
 
@@ -531,11 +553,30 @@ saying MESSAGE."
     (let ((id (car answer)))
       (cond ((memq result '(failed rejected))
              (setcar answer nil)
-             (jsonrpc-connection-send voxmacs--connection :id id
-                                      :error `(:code 1 :message ,(or message (symbol-name result)))))
+             (voxmacs--reply :id id :error `(:code 1 :message ,(or message (symbol-name result)))))
             ((<= (cl-decf (cadr answer)) 0)
              (setcar answer nil)
-             (jsonrpc-connection-send voxmacs--connection :id id :result '(:handled t)))))))
+             (voxmacs--reply :id id :result '(:handled t)))))))
+
+(defvar voxmacs--replies nil
+  "Replies to phrases, held until the vocabulary their commands changed is sent.")
+
+(defun voxmacs--reply (&rest reply)
+  "Send REPLY once the command it answers has run: the helper hears what
+follows it with the vocabulary sent before."
+  (unless voxmacs--replies
+    (run-at-time 0 nil #'voxmacs--send-replies))
+  (setq voxmacs--replies (append voxmacs--replies (list reply))))
+
+(defun voxmacs--send-replies ()
+  (when voxmacs--replies
+    (let ((replies voxmacs--replies))
+      (setq voxmacs--replies nil)
+      (when (voxmacs-running-p)
+        (with-current-buffer (window-buffer (selected-window))
+          (voxmacs--send-vocabulary))
+        (dolist (reply replies)
+          (apply #'jsonrpc-connection-send voxmacs--connection reply))))))
 
 (setq voxmacs--answer-function #'voxmacs--answer)
 
@@ -725,7 +766,7 @@ which lets every program run from it record")))))
   (voxmacs--macos-check)
   (voxmacs-commands-ensure)
   (setq voxmacs--listening nil voxmacs--sent nil voxmacs--grammars-sent nil voxmacs--context nil
-        voxmacs--sent-base nil voxmacs--refused nil
+        voxmacs--sent-base nil voxmacs--refused nil voxmacs--replies nil
         voxmacs--warmed nil voxmacs--muted nil voxmacs--held nil voxmacs--engine-asleep nil voxmacs--approved t)
   (voxmacs-set-state 'awake)
   (unless (timerp voxmacs--warm-timer)

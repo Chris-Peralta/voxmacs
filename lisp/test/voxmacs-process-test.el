@@ -200,6 +200,28 @@ helper got, and `received' all of them."
           (should-not (member "shout here" (cdr (assoc "customcommand" voxmacs-grammar--runtime-slots)))))
       (voxmacs-define-commands 'voxmacs-test nil))))
 
+(ert-deftest voxmacs-bridge-builds-ahead-the-other-speech-modes ()
+  (voxmacs-test-with-helper (list '((initialize . ((capabilities . ((recognizer . "fake") (dictation . t))))))
+                                  voxmacs-test--listening)
+    (voxmacs-test--wait (lambda () voxmacs--listening))
+    (let ((voxmacs--speech-modes-used nil))
+      (voxmacs--warm)
+      (should-not (seq-some (lambda (p) (member (alist-get 'name p) '("dictation" "mixed")))
+                            (funcall sent "setGrammar")))
+      (unwind-protect
+          (progn
+            (voxmacs-set-speech-mode 'mixed)
+            (voxmacs-set-speech-mode 'command)
+            (voxmacs-test--settle)
+            (voxmacs--warm)
+            (voxmacs-test--wait (lambda () (funcall sent "warmContext")))
+            (should (member ["dictation"] (append (alist-get 'contexts (car (last (funcall sent "warmContext")))) nil)))
+            (let ((grammars (length (funcall sent "setGrammar"))))
+              (voxmacs-set-speech-mode 'dictation)
+              (voxmacs-test--wait (lambda () (member "dictation" (voxmacs-test--contexts sent))))
+              (should (= grammars (length (funcall sent "setGrammar"))))))
+        (voxmacs-set-speech-mode 'command)))))
+
 (defvar voxmacs-test-warm-mode-map (make-sparse-keymap))
 (defun voxmacs-test-warm-hello () (interactive))
 (defun voxmacs-test-warm-later () (interactive))
@@ -727,6 +749,20 @@ helper got, and `received' all of them."
       (execute-kbd-macro [voxmacs-test-elisp]))
     (voxmacs-test--wait (lambda () (= 2 (length (funcall sent "setContext")))))
     (should (equal (voxmacs-test--contexts sent) '("awake" "code")))))
+
+(ert-deftest voxmacs-bridge-sends-the-vocabulary-a-command-changed-before-its-answer ()
+  "The helper hears speech after a phrase once it is answered."
+  (voxmacs-define-commands 'voxmacs-test '(("lisp now" emacs-lisp-mode)))
+  (unwind-protect
+      (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--phrase "lisp now"))
+        (voxmacs-test--wait (lambda () (voxmacs-test--answers received)))
+        (let* ((messages (funcall received))
+               (context (seq-position messages "code" (lambda (m code)
+                                                      (equal (alist-get 'grammars (alist-get 'params m)) (vector code)))))
+               (answer (seq-position messages nil (lambda (m _) (and (alist-get 'id m) (not (alist-get 'method m)))))))
+          (should (eq major-mode 'emacs-lisp-mode))
+          (should (and context answer (< context answer)))))
+    (voxmacs-define-commands 'voxmacs-test nil)))
 
 (ert-deftest voxmacs-bridge-sends-the-vocabulary-once-when-ready ()
   "Even when a slot's words change as the helper starts."
