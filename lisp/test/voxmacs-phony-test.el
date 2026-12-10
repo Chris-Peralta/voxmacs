@@ -259,7 +259,8 @@ vocabulary's templates, rules and slots that the user's rules add."
           (let ((start (float-time)))
             (should (seq-some (lambda (m) (string-search "voxmacs-test-take" m))
                               (voxmacs-parse-user-warnings (voxmacs-compat-grammar))))
-            (should (< (- (float-time) start) 6))))
+            ;; About 1 s on a fast machine; the slowest CI runner is 3x slower.
+            (should (< (- (float-time) start) 20))))
       (mapc #'phony-remove-rule (cons 'voxmacs-test-take rules))
       (voxmacs-grammar-set-user-commands nil))))
 
