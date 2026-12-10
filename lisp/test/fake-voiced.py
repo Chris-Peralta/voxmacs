@@ -29,7 +29,7 @@ scenario = json.load(open(path))
 log = open(path + ".received", "w")
 counts, cond = {}, threading.Condition()
 write_lock = threading.Lock()
-init = {"result": {"engineVersion": "fake", "protocolVersion": 4, "schemaVersion": 1, "baseVersion": 1,
+init = {"result": {"engineVersion": "fake", "protocolVersion": 5, "schemaVersion": 1, "baseVersion": 1,
                    "capabilities": {"recognizer": "fake", "dictation": False, "parseOnly": False},
                    "approved": True,
                    "state": {"listening": "awake", "muted": False, "pushToTalk": False, "held": False, "microphone": "",

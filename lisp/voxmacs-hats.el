@@ -10,6 +10,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'hatty)
 (require 'voxmacs-compat)
 (require 'voxmacs-grammar)
@@ -186,6 +187,41 @@ there is none."
                 (region (if char (hatty-locate-token char (voxmacs-hats--color color) shape)
                           (voxmacs-hats--special (voxmacs-hats--color color) shape))))
       (cons (copy-marker (car region)) (copy-marker (cdr region))))))
+
+(defun voxmacs-hats-snapshot ()
+  "Every hat in a visible window, each (STYLE CHAR BEG . END): STYLE its
+spoken color, then its spoken shape unless plain, CHAR its character,
+and markers around its token, which move with edits."
+  (if voxmacs-hats-test-map
+      (cl-loop for (style char m) in (voxmacs-hats--pinned)
+               when (get-buffer-window (marker-buffer m) t)
+               collect (cons style (cons char (voxmacs-hats--token-at m))))
+    (cl-loop for buffer in (delete-dups (mapcar #'window-buffer (window-list-1 nil nil 'visible)))
+             nconc (mapcar (lambda (hat)
+                             (let ((shape (voxmacs-compat-hat-shape hat))
+                                   (region (with-current-buffer buffer (voxmacs-compat-hat-token-region hat))))
+                               (cl-list* (string-join
+                                       (delq nil (list (string-replace "-" " " (symbol-name (voxmacs-compat-hat-color hat)))
+                                                       (unless (eq shape 'default)
+                                                         (or (car (rassq shape voxmacs-hats--spoken-shapes))
+                                                             (symbol-name shape)))))
+                                       " ")
+                                      (voxmacs-compat-hat-character hat)
+                                      (copy-marker (car region) t) (copy-marker (cdr region)))))
+                           (voxmacs-compat-hats buffer)))))
+
+(defun voxmacs-hats-in-snapshot (snapshot style char)
+  "Markers (BEG . END) of the STYLE hat on CHAR in SNAPSHOT, as
+`voxmacs-hats-snapshot' gives it, or nil.  CHAR nil is a character
+without a spoken word."
+  (cddr (seq-find (pcase-lambda (`(,s ,ch . ,_)) (and (equal s style) (voxmacs-hats--matches-p ch char)))
+                  snapshot)))
+
+(defun voxmacs-hats-release (snapshot)
+  "Release the markers of SNAPSHOT."
+  (pcase-dolist (`(,_ ,_ ,beg . ,end) snapshot)
+    (set-marker beg nil)
+    (set-marker end nil)))
 
 (defun voxmacs-hats--special (color shape)
   "Token region of the COLOR hat of SHAPE on a character without a spoken word."

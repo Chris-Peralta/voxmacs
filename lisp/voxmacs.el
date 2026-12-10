@@ -135,6 +135,7 @@ module provides them, or stop providing them.  Return whether it changed."
         (add-hook 'after-load-functions #'voxmacs-commands--after-load)
         (add-hook 'kill-emacs-hook #'voxmacs--before-exit)
         (add-hook 'read-passwd-mode-hook #'voxmacs--send-sensitive)
+        (add-function :after after-focus-change-function #'voxmacs--send-focus)
         (add-hook 'post-command-hook #'voxmacs--after-command)
         (add-hook 'post-command-hook #'voxmacs-help-suggest)
         (voxmacs--phony-take))
@@ -148,6 +149,7 @@ module provides them, or stop providing them.  Return whether it changed."
     (remove-hook 'after-load-functions #'voxmacs-commands--after-load)
     (remove-hook 'kill-emacs-hook #'voxmacs--before-exit)
     (remove-hook 'read-passwd-mode-hook #'voxmacs--send-sensitive)
+    (remove-function after-focus-change-function #'voxmacs--send-focus)
     (remove-hook 'post-command-hook #'voxmacs--after-command)
     (remove-hook 'post-command-hook #'voxmacs-help-suggest)))
 

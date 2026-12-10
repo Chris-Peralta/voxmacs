@@ -15,6 +15,7 @@
 
 # Built helper and its shared libraries
 /helper/incant
+/helper/cmd/incant/incant
 /dist/
 *.so
 *.dylib

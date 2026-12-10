@@ -167,42 +167,46 @@ phrase the helper waits to have answered, as `voxmacs--report' reports.")
 
 (setq voxmacs-loop-call-function #'voxmacs--answer-later)
 
-(defun voxmacs-execute (text &optional said answer)
+(defun voxmacs-execute (text &optional said answer hats)
   "Run command TEXT in the selected window's buffer.  SAID is its
 commands as the helper parsed them; without it, TEXT is parsed now.
 ANSWER is passed to `voxmacs--answer-function' with each command's
-report.
+report.  HATS, as `voxmacs-hats-snapshot' gives them, are where hats
+were when an earlier part of the utterance ran.
 When Emacs is idle, TEXT runs as a command, `voxmacs-voice-command', so
 command hooks and keyboard macros see it.  Otherwise it runs now, so it
 can answer a running command's prompt."
   (voxmacs-loop--events)
-  (cond ((voxmacs--idle-p) (voxmacs--say-later text said answer))
+  (cond ((voxmacs--idle-p) (voxmacs--say-later text said answer hats))
         ((and defining-kbd-macro (not executing-kbd-macro) (minibufferp (window-buffer (selected-window)))
               (voxmacs--parse-chain text said))
          ;; Recorded as said, so playing the macro says it in the prompt;
          ;; the keys it presses stay out.
          (store-kbd-macro-event (list 'voxmacs-say text))
-         (let ((voxmacs-loop--queued 0)) (voxmacs--execute-now text said answer)))
-        (t (voxmacs--execute-now text said answer))))
+         (let ((voxmacs-loop--queued 0)) (voxmacs--execute-now text said answer hats)))
+        (t (voxmacs--execute-now text said answer hats))))
 
-(defun voxmacs--event (text said &optional answer)
+(defun voxmacs--said-plist (said answer hats)
+  `(:said ,said ,@(when answer (list :answer answer)) ,@(when hats (list :run-hats hats))))
+
+(defun voxmacs--event (text said &optional answer hats)
   "The event that runs TEXT, whose commands the helper parsed as SAID."
   (if (or said answer)
-      (list 'voxmacs-say text `(:said ,said ,@(when answer (list :answer answer))))
+      (list 'voxmacs-say text (voxmacs--said-plist said answer hats))
     (list 'voxmacs-say text)))
 
-(defun voxmacs--say-later (text &optional said answer)
+(defun voxmacs--say-later (text &optional said answer hats)
   "Queue TEXT, parsed as SAID, for the command loop.  Text that is not a
 command is reported now instead, leaving `last-command' and any keyboard
 macro alone."
   (voxmacs-loop--events)
   (if (voxmacs--parse-chain text said)
-      (setq unread-command-events (append unread-command-events (list (voxmacs--event text said answer))))
-    (voxmacs--execute-now text said answer)))
+      (setq unread-command-events (append unread-command-events (list (voxmacs--event text said answer hats))))
+    (voxmacs--execute-now text said answer hats)))
 
-(defun voxmacs--execute-now (text &optional said answer)
+(defun voxmacs--execute-now (text &optional said answer hats)
   (setq voxmacs--queue (append voxmacs--queue (list (if (or said answer)
-                                                         (cons text `(:said ,said ,@(when answer (list :answer answer))))
+                                                         (cons text (voxmacs--said-plist said answer hats))
                                                        text))))
   (while voxmacs--queue
     (let ((next (pop voxmacs--queue)))
@@ -643,12 +647,13 @@ TEXT is not a command."
   (with-current-buffer (window-buffer (selected-window))
     (let* ((said (plist-get chain :said))
            (voxmacs--answer (plist-get chain :answer))
+           (run-hats (plist-get chain :run-hats))
            (chain (unless (plist-member chain :said) chain))
            (commands (if chain (list (pop (plist-get chain :rest))) (voxmacs--parse-chain text said))))
       (when (and (not chain) (cdr commands))
         (setq chain (list :rest (cdr commands) :total (length commands)
-                          :hats (voxmacs--snapshot-hats (mapcar #'cdr commands))
-                          :answer voxmacs--answer)
+                          :hats (unless run-hats (voxmacs--snapshot-hats (mapcar #'cdr commands)))
+                          :answer voxmacs--answer :run-hats run-hats)
               text (caar commands)))
       (when (and voxmacs--chain (not (eq chain voxmacs--chain)))
         (voxmacs--end-chain voxmacs--chain))
@@ -663,6 +668,7 @@ TEXT is not a command."
             (voxmacs--report text (if (eq voxmacs-state 'asleep) 'ignored 'rejected)
                              (unless (eq voxmacs-state 'asleep) "not a command: %S") text)
           (let* ((voxmacs--chain-hats (plist-get chain :hats))
+                 (voxmacs--run-hats (or run-hats (plist-get chain :run-hats)))
                  (voxmacs--chain-note (voxmacs--chain-note chain))
                  (result (voxmacs--run-parsed words cmd props)))
             (unless (and (plist-member props :history) (not (plist-get props :history)))

@@ -179,6 +179,16 @@ visible line by its number modulo 100, \"long row\" by its number, and
   "(HAT . MARKERS) for the hats of the running chain of commands, where
 they were when it was heard; HAT is (COLOR LETTER SHAPE).")
 
+(defvar voxmacs--run-hats nil
+  "The hats on the screen when voxmacs ran the first of its phrases of an
+utterance that went to other clients too, as `voxmacs-hats-snapshot'
+gives them, or nil: its later phrases name hats as they were then.")
+
+(defvar voxmacs--chain-snapshots nil
+  "(CHAIN . HATS) for each utterance whose later phrases may still name
+hats as they were at voxmacs's first; a keyboard macro replaying one
+after it is forgotten finds hats where they are.")
+
 (defvar voxmacs--that nil
   "Marker pairs (BEG . END) around what the last voice command acted on.")
 
@@ -193,7 +203,10 @@ modifier to widen, rather than the symbol there."
   (pcase mark
     (`(:color ,color :letter ,letter . ,shape)
      (let ((name (string-join (delq nil (list color (plist-get shape :shape))) " ")))
-       (list (if-let* ((heard (cdr (assoc (list color letter (plist-get shape :shape)) voxmacs--chain-hats))))
+       (list (if-let* ((heard (or (cdr (assoc (list color letter (plist-get shape :shape)) voxmacs--chain-hats))
+                                  (and (rassq voxmacs--run-hats voxmacs--chain-snapshots)
+                                       (voxmacs-hats-in-snapshot voxmacs--run-hats name
+                                                                 (voxmacs-grammar-letter-char letter))))))
                  ;; Where the hat was when the chain was heard.
                  (if (and (marker-buffer (car heard))
                           (get-buffer-window (marker-buffer (car heard)) 'visible)

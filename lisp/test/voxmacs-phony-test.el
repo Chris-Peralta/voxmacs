@@ -125,6 +125,23 @@ vocabulary's templates, rules and slots that the user's rules add."
       (voxmacs-test-from-timer "scratch that")
       (should (equal (buffer-string) "alpha bravo\n")))))
 
+(define-minor-mode voxmacs-test-snake-mode "For tests.")
+
+(ert-deftest voxmacs-user-phony-rule-is-said-only-where-it-is-interactive ()
+  ;; Elsewhere its words are voxmacs's.
+  (phony-defun voxmacs-test-chuck "chuck air" :interactive voxmacs-test-snake-mode (insert "_"))
+  (unwind-protect
+      (progn
+        (voxmacs-grammar-sync-user (voxmacs-compat-grammar))
+        (voxmacs-test-at "alpha bravo\n" "bravo"
+          (voxmacs-test-from-timer "chuck air")
+          (should (equal (buffer-string) "bravo\n"))
+          (voxmacs-test-snake-mode 1)
+          (voxmacs-test-from-timer "chuck air")
+          (should (equal (buffer-string) "_bravo\n"))))
+    (phony-remove-rule 'voxmacs-test-chuck)
+    (voxmacs-grammar-set-user-commands nil)))
+
 (ert-deftest voxmacs-user-phony-rule-error-stops-the-chain ()
   (voxmacs-test-with-user-rules
     (phony-defun voxmacs-test-fail "fail now" :interactive t (error "Boom"))

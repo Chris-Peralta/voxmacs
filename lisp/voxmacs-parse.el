@@ -150,8 +150,9 @@ or nil when one of them means nothing."
   "The helper that parses typed words, a `voxmacs-connection'.")
 
 (defvar voxmacs-parse--sent nil
-  "Alist from each vocabulary to the `voxmacs-grammar-protocol-key' of
-the grammar last sent for it, or the grammar itself when it was given.")
+  "Alist from each vocabulary to (KEY OFF): the `voxmacs-grammar-protocol-key'
+of the grammar last sent for it, or the grammar itself when it was
+given, and the templates last switched off in it.")
 
 (defvar voxmacs-parse--base nil
   "A list of the base change last sent, or nil before one is.")
@@ -214,11 +215,16 @@ base it was sent after, so a changed base sends each grammar again."
       (voxmacs-parse--send "setBase" `((change . ,(or base (make-hash-table)))))
       (setq voxmacs-parse--base (list base) voxmacs-parse--sent nil)))
   (unless (eq vocabulary 'asleep)
-    (let ((key (or grammar (voxmacs-grammar-protocol-key vocabulary))))
-      (unless (equal key (alist-get vocabulary voxmacs-parse--sent))
-        (voxmacs-parse--send "setGrammar" `((name . ,(symbol-name vocabulary))
-                                            (grammar . ,(or grammar (voxmacs-grammar-protocol-vocabulary vocabulary)))))
-        (setf (alist-get vocabulary voxmacs-parse--sent) key)))))
+    (let ((key (or grammar (voxmacs-grammar-protocol-key vocabulary)))
+          (off (unless grammar (voxmacs-grammar-switched-off vocabulary)))
+          (sent (alist-get vocabulary voxmacs-parse--sent))
+          (name (symbol-name vocabulary)))
+      (unless (equal key (car sent))
+        (voxmacs-parse--send "setGrammar" `((name . ,name)
+                                            (grammar . ,(or grammar (voxmacs-grammar-protocol-vocabulary vocabulary))))))
+      (unless (and sent (equal off (cadr sent)))
+        (voxmacs-parse--send "setTemplates" `((grammar . ,name) (off . ,(vconcat off)))))
+      (setf (alist-get vocabulary voxmacs-parse--sent) (list key off)))))
 
 (defun voxmacs-parse--state-command (id words)
   "The command the helper's state change ID, said as WORDS, runs here."

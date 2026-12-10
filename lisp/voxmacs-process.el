@@ -11,7 +11,9 @@
 ;; Emacs restarts; with `voxmacs-helper-transport' `stdio' it runs
 ;; `incant stdio' as its own process.  voxmacs sends each vocabulary it
 ;; listens with as a grammar, `setGrammar', and listens with it,
-;; `setContext'; runtime slots that change are sent alone, `setLists'.
+;; `setContext'; runtime slots that change are sent alone, `setLists',
+;; and the user's rules not interactive here are switched off,
+;; `setTemplates'.
 ;; Recognized phrases come as requests, which voxmacs answers once
 ;; their commands have run or been refused.  The helper hears the
 ;; sleep words and the wake phrase itself and reports its state.
@@ -24,7 +26,7 @@
 (require 'voxmacs-grammar)
 (require 'voxmacs-actions)
 
-(defconst voxmacs-protocol-version 4)
+(defconst voxmacs-protocol-version 5)
 
 (defconst voxmacs-schema-version 1
   "The grammar schema voxmacs sends.")
@@ -103,8 +105,9 @@ command it came closest to and the first word that did not fit, in
 
 (defvar voxmacs--connection nil "The helper's `jsonrpc' connection.")
 (defvar voxmacs--sent nil
-  "Alist from each vocabulary sent to (KEY GRAMMAR HASH): its
-`voxmacs-grammar-protocol-key' and the grammar sent for it.")
+  "Alist from each vocabulary sent to (KEY GRAMMAR HASH OFF): its
+`voxmacs-grammar-protocol-key', the grammar sent for it, and the
+templates switched off, `unsent' before any are.")
 (defvar voxmacs--grammars-sent nil
   "The vocabularies sent on this connection.  Incant may still hear one
 whose `voxmacs--sent' entry a refusal forgot; a phrase of any other is
@@ -256,16 +259,16 @@ as an alist of (NAME . ENTRIES), or t when more changed."
 
 (defun voxmacs--send-grammar (vocab refused)
   "Send VOCAB's grammar unless the helper has it as it is now: alone, or
-only the runtime slots that changed.  REFUSED is called if the helper
-refuses it."
+only the runtime slots that changed, then the user's rules switched off
+here if that changed.  REFUSED is called if the helper refuses it."
   (let ((key (voxmacs-grammar-protocol-key vocab))
-        (sent (alist-get vocab voxmacs--sent)))
+        (sent (alist-get vocab voxmacs--sent))
+        (name (symbol-name vocab)))
     (unless (equal key (car sent))
       (let* ((grammar (voxmacs-grammar-protocol-vocabulary vocab))
              (hash (voxmacs--grammar-hash grammar))
-             (lists (if sent (voxmacs--changed-lists (nth 1 sent) grammar) t))
-             (name (symbol-name vocab)))
-        (setf (alist-get vocab voxmacs--sent) (list key grammar hash))
+             (lists (if sent (voxmacs--changed-lists (nth 1 sent) grammar) t)))
+        (setf (alist-get vocab voxmacs--sent) (list key grammar hash (if sent (nth 3 sent) 'unsent)))
         (cl-pushnew vocab voxmacs--grammars-sent)
         (cond ((null lists))
               ((eq lists t)
@@ -273,7 +276,12 @@ refuses it."
                                  nil refused))
               (t
                (voxmacs--request "setLists" `((grammar . ,name) (lists . ,lists) (hash . ,hash))
-                                 nil refused)))))))
+                                 nil refused)))))
+    (let ((off (voxmacs-grammar-switched-off vocab))
+          (sent (alist-get vocab voxmacs--sent)))
+      (unless (equal off (nth 3 sent))
+        (setf (nth 3 sent) off)
+        (voxmacs--request "setTemplates" `((grammar . ,name) (off . ,(vconcat off))) nil refused)))))
 
 (defconst voxmacs--taken-back -32003
   "The helper's error for a change taken back with an earlier one that it
@@ -466,6 +474,23 @@ words heard while a password is read.  METHOD is a received message's."
                     (format "%s (words not logged: a password is read)" method)
                   text)))
 
+;;;; Focus
+
+(defvar voxmacs--focused 'unknown
+  "Whether an Emacs frame had focus when voxmacs last told Incant.")
+
+(defun voxmacs--send-focus ()
+  "Tell Incant whether this Emacs has focus, so the commands heard are
+its own while it has: `after-focus-change-function' runs it.  Another
+client, such as one for the whole computer, says when another program
+has focus.  A terminal frame that cannot tell (`unknown') says nothing."
+  (when-let* ((states (delq 'unknown (mapcar #'frame-focus-state (frame-list)))))
+    (let ((focused (and (memq t states) t)))
+      (unless (eq focused voxmacs--focused)
+        (setq voxmacs--focused focused)
+        (when (voxmacs-running-p)
+          (voxmacs--request "setFocus" `((focused . ,(or focused :json-false)))))))))
+
 ;;;; Sensitive input
 
 (defun voxmacs--send-sensitive ()
@@ -478,6 +503,30 @@ it; a prompt in a terminal (`term', `vterm') it cannot tell apart."
     (when (voxmacs-running-p)
       (voxmacs--request "setSensitive" `((on . ,(or on :json-false)))))))
 
+(defconst voxmacs--kept-snapshots 8
+  "The most utterances whose hats voxmacs keeps: a chain another client
+drops never sends voxmacs its last phrase.")
+
+(defun voxmacs--run-hats-for (chain place runs)
+  "The hats a phrase of utterance CHAIN, at PLACE of RUNS, names: as they
+were at voxmacs's first phrase of it, when the utterance's commands are
+several clients'.  They are kept until its last phrase is answered."
+  (when (and chain (> runs 1))
+    (if-let* ((kept (assq chain voxmacs--chain-snapshots)))
+        (cdr kept)
+      (when (< (1+ place) runs)
+        (let ((hats (with-current-buffer (window-buffer (selected-window)) (voxmacs-hats-snapshot))))
+          (push (cons chain hats) voxmacs--chain-snapshots)
+          (dolist (old (nthcdr voxmacs--kept-snapshots voxmacs--chain-snapshots))
+            (voxmacs--release-chain (car old)))
+          hats)))))
+
+(defun voxmacs--release-chain (chain)
+  "Forget the hats kept for utterance CHAIN."
+  (when-let* ((kept (assq chain voxmacs--chain-snapshots)))
+    (voxmacs-hats-release (cdr kept))
+    (setq voxmacs--chain-snapshots (delq kept voxmacs--chain-snapshots))))
+
 (defun voxmacs--run-phrases ()
   "Run the phrases heard, in order.  They run outside the process filter,
 where a command could not wait for another process's output."
@@ -485,8 +534,11 @@ where a command could not wait for another process's output."
     (let ((voxmacs--running-phrases t))
       (while voxmacs--phrases
         (let-alist (pop voxmacs--phrases)
-          (let ((answer (when .answer (list .answer (max 1 (length .commands)))))
-                (unsent (voxmacs--unsent-grammar .commands)))
+          (let ((answer (when .answer (list .answer (max 1 (length .commands))
+                                            ;; Its hats go with the utterance's last phrase or a refusal.
+                                            (and .chain (cons .chain (>= (1+ (or .place 0)) (or .runs 1)))))))
+                (unsent (voxmacs--unsent-grammar .commands))
+                (hats (voxmacs--run-hats-for .chain (or .place 0) (or .runs 1))))
             (cond
              (unsent
               (voxmacs--log "refused a phrase of grammar %S, which voxmacs never sent" unsent)
@@ -497,7 +549,7 @@ where a command could not wait for another process's output."
               (voxmacs--answer answer 'rejected "dropped: heard before voxmacs listened otherwise"))
              ;; No commands leaves the parse to voxmacs.
              (t (voxmacs-execute .text (and (length> .commands 0) (voxmacs-parse-lists .commands))
-                                 answer)))))))))
+                                 answer hats)))))))))
 
 (defun voxmacs--unsent-grammar (commands)
   "The name of a grammar one of COMMANDS comes from that voxmacs never
@@ -546,16 +598,19 @@ the helper for."
     (force-mode-line-update t)))
 
 (defun voxmacs--answer (answer result message)
-  "Answer the helper's phrase ANSWER, (ID REMAINING), once its commands
-have run: refused at the first that is RESULT `failed' or `rejected',
-saying MESSAGE."
+  "Answer the helper's phrase ANSWER, (ID REMAINING (CHAIN . LAST)), once
+its commands have run: refused at the first that is RESULT `failed' or
+`rejected', saying MESSAGE."
   (when (and (car answer) (voxmacs-running-p))
-    (let ((id (car answer)))
+    (let ((id (car answer))
+          (chain (nth 2 answer)))
       (cond ((memq result '(failed rejected))
              (setcar answer nil)
+             (when chain (voxmacs--release-chain (car chain)))
              (voxmacs--reply :id id :error `(:code 1 :message ,(or message (symbol-name result)))))
             ((<= (cl-decf (cadr answer)) 0)
              (setcar answer nil)
+             (when (cdr chain) (voxmacs--release-chain (car chain)))
              (voxmacs--reply :id id :result '(:handled t)))))))
 
 (defvar voxmacs--replies nil
@@ -693,6 +748,7 @@ choice, for every later start."
         (message "voxmacs: helper exited unexpectedly (status %s); see *voxmacs-log*"
                  (process-exit-status proc))))
     (when (eq conn voxmacs--connection)
+      (mapc #'voxmacs--release-chain (mapcar #'car voxmacs--chain-snapshots))
       (setq voxmacs--connection nil voxmacs--listening nil voxmacs--sent nil voxmacs--grammars-sent nil
             voxmacs--context nil voxmacs--phrases nil
             voxmacs--sent-base nil voxmacs--refused nil voxmacs--level-requested nil voxmacs--muted nil voxmacs--held nil
@@ -792,6 +848,8 @@ which lets every program run from it record")))))
                      (when (eq conn voxmacs--connection)
                        (voxmacs--engine-state .state t)
                        (when (bound-and-true-p read-passwd-mode) (voxmacs--send-sensitive))
+                       (setq voxmacs--focused 'unknown)
+                       (voxmacs--send-focus)
                        (voxmacs--send-vocabulary t))))
      :error-fn (lambda (err)
                  (message "voxmacs: the helper refused to start: %s; stopping it" (plist-get err :message))

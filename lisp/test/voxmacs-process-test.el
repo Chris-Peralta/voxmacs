@@ -80,7 +80,7 @@ helper got, and `received' all of them."
     (should (equal (buffer-string) "alpha gamma\n"))
     (should (eq (voxmacs-status) 'awake))
     (let ((init (car (funcall sent "initialize"))))
-      (should (equal (alist-get 'protocolVersion init) 4))
+      (should (equal (alist-get 'protocolVersion init) voxmacs-protocol-version))
       (should (eq (alist-get 'answer init) t)))
     (should (equal (alist-get 'name (car (funcall sent "setGrammar"))) "awake"))
     (should (equal (voxmacs-test--contexts sent) '("awake")))
@@ -490,6 +490,115 @@ helper got, and `received' all of them."
       (voxmacs--stop)
       (should (eq (voxmacs-status) 'off))
       (should (equal (alist-get 'method (car (last (funcall received)))) "shutdown")))))
+
+(ert-deftest voxmacs-bridge-names-hats-as-they-were-at-its-first-phrase-of-an-utterance ()
+  ;; "take air then focus browser then chuck blue bomb": the middle
+  ;; command is another client's, and the blue hat moves meanwhile.
+  (voxmacs-test-with-helper (list voxmacs-test--listening
+                                  '((phrase . ((text . "take air") (commands . []) (chain . 5) (place . 0) (runs . 3))))
+                                  '((wait_for . :null))
+                                  '((sleep . 0.5))
+                                  '((phrase . ((text . "chuck blue bomb") (commands . []) (chain . 5) (place . 2) (runs . 3)))))
+    (save-excursion (goto-char (point-max)) (insert "bravo\n"))
+    (voxmacs-test--wait (lambda () (voxmacs-test--answers received)))
+    (setq voxmacs-hats-test-map '(("default" ?a 1) ("blue" ?b 18) ("default" ?g 12)))
+    (voxmacs-test--wait (lambda () (= 2 (length (voxmacs-test--answers received)))))
+    (should (equal (buffer-string) "alpha gamma\nbravo\n"))))
+
+(ert-deftest voxmacs-bridge-names-hats-as-they-were-in-a-later-chain-of-an-utterance ()
+  ;; "take air then focus browser then chuck blue bomb then chuck air":
+  ;; voxmacs's second phrase is a chain of its own.
+  (voxmacs-test-with-helper (list voxmacs-test--listening
+                                  '((phrase . ((text . "take air") (commands . []) (chain . 5) (place . 0) (runs . 3))))
+                                  '((wait_for . :null))
+                                  '((sleep . 0.5))
+                                  '((phrase . ((text . "chuck blue bomb then chuck air") (commands . [])
+                                               (chain . 5) (place . 2) (runs . 3)))))
+    (save-excursion (goto-char (point-max)) (insert "bravo\n"))
+    (voxmacs-test--wait (lambda () (voxmacs-test--answers received)))
+    (setq voxmacs-hats-test-map '(("default" ?a 1) ("blue" ?b 18) ("default" ?g 12)))
+    (voxmacs-test--wait (lambda () (= 2 (length (voxmacs-test--answers received)))))
+    (should (equal (buffer-string) "gamma\nbravo\n"))))
+
+(ert-deftest voxmacs-bridge-keeps-an-utterances-hats-while-the-next-arrives ()
+  ;; Utterance 5's last phrase waits to run when utterance 6, also
+  ;; several clients', comes.
+  (voxmacs-test-with-helper (list voxmacs-test--listening
+                                  '((phrase . ((text . "take air") (commands . []) (chain . 5) (place . 0) (runs . 3))))
+                                  '((wait_for . :null))
+                                  '((sleep . 0.5))
+                                  '((phrase . ((text . "chuck blue bomb") (commands . []) (chain . 5) (place . 2) (runs . 3))))
+                                  '((phrase . ((text . "take gust") (commands . []) (chain . 6) (place . 0) (runs . 2)))))
+    (save-excursion (goto-char (point-max)) (insert "bravo\n"))
+    (voxmacs-test--wait (lambda () (voxmacs-test--answers received)))
+    (setq voxmacs-hats-test-map '(("default" ?a 1) ("blue" ?b 18) ("default" ?g 12)))
+    (voxmacs-test--wait (lambda () (= 3 (length (voxmacs-test--answers received)))))
+    (should (equal (buffer-string) "alpha gamma\nbravo\n"))))
+
+(ert-deftest voxmacs-macro-replays-a-later-phrase-with-the-hats-there-now ()
+  ;; Recorded from an utterance whose hats voxmacs has since forgotten.
+  (voxmacs-test-with-buffer "alpha bravo gamma\nbravo\n" '(("blue" ?b 7))
+    (let ((recorded (voxmacs-hats-snapshot)))
+      (voxmacs-hats-release recorded)
+      (setq voxmacs-hats-test-map '(("blue" ?b 19)))
+      (execute-kbd-macro (vector (list 'voxmacs-say "chuck blue bomb" (list :said nil :run-hats recorded))
+                                 'voxmacs-test-end))
+      (should (equal (buffer-string) "alpha bravo gamma\n")))))
+
+(ert-deftest voxmacs-bridge-answers-run-once-the-command-it-read-ran ()
+  ;; Speech after "run emacs lisp mode" is heard with the code words.
+  (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--phrase "run emacs lisp mode"))
+    (with-timeout (5 (error "Timed out waiting"))
+      (while (not unread-command-events) (accept-process-output nil 0.02)))
+    (voxmacs-test--command-loop "go ahead")
+    (voxmacs-test--wait (lambda () (voxmacs-test--answers received)))
+    (let* ((all (funcall received))
+           (answer (seq-position all (seq-find (lambda (m) (not (alist-get 'method m))) all)))
+           (code (seq-position all (seq-find (lambda (m) (and (equal (alist-get 'method m) "setContext")
+                                                               (equal (alist-get 'grammars (alist-get 'params m))
+                                                                      ["code"])))
+                                             all))))
+      (should (eq major-mode 'emacs-lisp-mode))
+      (should code)
+      (should (< code answer)))))
+
+(ert-deftest voxmacs-bridge-switches-the-users-rules-without-a-grammar ()
+  (phony-defun voxmacs-test-snake "wiggle gadget" :interactive voxmacs-test-warm-mode (insert "_"))
+  (unwind-protect
+      (progn
+        (voxmacs-grammar-sync-user (voxmacs-compat-grammar))
+        (voxmacs-test-with-helper (list voxmacs-test--listening '((wait_for . "setTemplates") (count . 2)))
+          (voxmacs-test--wait (lambda () (funcall sent "setTemplates")))
+          (should (equal (alist-get 'off (car (funcall sent "setTemplates"))) ["wiggle gadget"]))
+          (let ((grammars (funcall sent "setGrammar")))
+            (voxmacs-test-warm-mode 1)
+            (voxmacs--after-command)
+            (voxmacs-test--wait (lambda () (cdr (funcall sent "setTemplates"))))
+            (should (equal (alist-get 'off (cadr (funcall sent "setTemplates"))) []))
+            (should (equal (funcall sent "setGrammar") grammars)))))
+    (phony-remove-rule 'voxmacs-test-snake)
+    (voxmacs-grammar-set-user-commands nil)))
+
+(ert-deftest voxmacs-bridge-reports-its-focus ()
+  (voxmacs-test-with-helper (list voxmacs-test--listening '((wait_for . "setFocus")))
+    (voxmacs-test--wait (lambda () (funcall sent "setFocus")))
+    (should (memq (alist-get 'focused (car (funcall sent "setFocus"))) '(t nil)))))
+
+(ert-deftest voxmacs-bridge-takes-focus-back-beside-a-terminal-frame ()
+  ;; A terminal frame cannot tell its focus; a graphical one beside it
+  ;; has focus, loses it to another program, then gets it back.
+  (voxmacs-test-with-helper (list voxmacs-test--listening '((wait_for . "setFocus")))
+    (voxmacs-test--wait (lambda () (funcall sent "setFocus")))
+    (let ((before (length (funcall sent "setFocus")))
+          (graphical nil))
+      (cl-letf (((symbol-function 'frame-list) (lambda () '(tty gui)))
+                ((symbol-function 'frame-focus-state) (lambda (f) (if (eq f 'tty) 'unknown graphical))))
+        (dolist (state '(t nil t))
+          (setq graphical state)
+          (voxmacs--send-focus)))
+      (ignore-errors (voxmacs-test--wait (lambda () (>= (length (funcall sent "setFocus")) (+ before 3))) 1))
+      (should (equal (mapcar (lambda (p) (alist-get 'focused p)) (nthcdr before (funcall sent "setFocus")))
+                     '(t nil t))))))
 
 (ert-deftest voxmacs-bridge-refuses-a-grammar-it-never-sent ()
   (voxmacs-test-with-helper (list voxmacs-test--listening

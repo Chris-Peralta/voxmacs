@@ -719,17 +719,35 @@ interactive in the current buffer."
 (defun voxmacs-grammar-protocol-key (vocabulary)
   "A value that is `equal' while what `voxmacs-grammar-protocol-vocabulary'
 gives for VOCABULARY stays the same."
-  (list vocabulary voxmacs-grammar--runtime-tick voxmacs-compat-definitions-tick voxmacs-spoken-forms
-        (and voxmacs-grammar--user-commands (memq 'awake (voxmacs-grammar--parts vocabulary))
-             (mapcar #'car (voxmacs-grammar--user-active)))))
+  (list vocabulary voxmacs-grammar--runtime-tick voxmacs-compat-definitions-tick voxmacs-spoken-forms))
+
+(defun voxmacs-grammar--own-templates (vocabulary)
+  "Templates of VOCABULARY's parts as written, without the user's."
+  (mapcan (lambda (part) (copy-sequence (voxmacs-grammar--get 'templates part)))
+          (voxmacs-grammar--parts vocabulary)))
 
 (defun voxmacs-grammar--sent-templates (vocabulary)
   "Templates of VOCABULARY as written, each once, the user's first, so
-a user's command wins a tie with voxmacs's on the same words."
+a user's command wins a tie with voxmacs's on the same words.  Every
+rule of the user's is sent, interactive here or not, so a buffer
+switch builds nothing: `voxmacs-grammar-switched-off' says which are
+off."
   (delete-dups (append (when (memq 'awake (voxmacs-grammar--parts vocabulary))
-                         (mapcan (lambda (c) (copy-sequence (cdr c))) (voxmacs-grammar--user-active)))
-                       (mapcan (lambda (part) (copy-sequence (voxmacs-grammar--get 'templates part)))
-                               (voxmacs-grammar--parts vocabulary)))))
+                         (mapcan (lambda (c) (copy-sequence (cdr c))) voxmacs-grammar--user-commands))
+                       (voxmacs-grammar--own-templates vocabulary))))
+
+(defun voxmacs-grammar-switched-off (vocabulary)
+  "Ids of the templates of VOCABULARY's grammar switched off here, sorted:
+those of the user's rules not interactive in the current buffer, but
+for any an interactive rule or voxmacs says too."
+  (when (and voxmacs-grammar--user-commands (memq 'awake (voxmacs-grammar--parts vocabulary)))
+    (let* ((active (voxmacs-grammar--user-active))
+           (on (append (mapcan (lambda (c) (copy-sequence (cdr c))) active)
+                       (voxmacs-grammar--own-templates vocabulary))))
+      (sort (delete-dups (seq-remove (lambda (tm) (member tm on))
+                                     (mapcan (lambda (c) (copy-sequence (cdr c)))
+                                             (seq-difference voxmacs-grammar--user-commands active))))
+            #'string<))))
 
 (defvar voxmacs-grammar--literals nil
   "Cons of what `voxmacs-grammar-literals' was made from and its value.")
