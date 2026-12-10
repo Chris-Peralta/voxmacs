@@ -219,30 +219,11 @@ See [docs/voxmacs-differences.md](docs/voxmacs-differences.md).
 ## Installing
 
 Everything happens in Emacs (30+): no clone, build or shell commands.
-hatty, cursorfree and multiple-cursors come from
+hatty, cursorfree, multiple-cursors and phony (4.2.0 or later) come from
 [MELPA](https://melpa.org/#/getting-started), so add it to your archives
 first.
 
-1. Install phony from [its develop branch](https://github.com/ErikPrantare/phony.el/tree/develop),
-   before voxmacs: no phony release has what voxmacs needs yet, and
-   without this step your package manager installs MELPA's phony
-   release, which voxmacs refuses to load with.
-
-   ```elisp
-   ;; straight.el
-   (straight-use-package '(phony :host github :repo "ErikPrantare/phony.el" :branch "develop"))
-
-   ;; elpaca
-   (elpaca (phony :host github :repo "ErikPrantare/phony.el" :branch "develop"))
-
-   ;; use-package with :vc (Emacs 30+)
-   (use-package phony :vc (:url "https://github.com/ErikPrantare/phony.el" :branch "develop"))
-
-   ;; package-vc
-   (package-vc-install '(phony :url "https://github.com/ErikPrantare/phony.el" :branch "develop"))
-   ```
-
-2. Install voxmacs with the same package manager:
+1. Install voxmacs with your package manager:
 
    ```elisp
    ;; straight.el, with or without use-package
@@ -261,7 +242,7 @@ first.
    (package-vc-install '(voxmacs :url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
    ```
 
-3. `M-x voxmacs-install-helper` downloads `incant` with its libraries for
+2. `M-x voxmacs-install-helper` downloads `incant` with its libraries for
    your platform (Linux x86_64, macOS Apple Silicon or Intel), checks it
    against the release's `SHA256SUMS` and unpacks it into
    `~/.emacs.d/voxmacs-helper/`. Then it runs `incant setup`, which
@@ -273,7 +254,7 @@ first.
    voxmacs to get the latest `incant`: the next `voxmacs-on` restarts
    the daemon on it, unless another client is connected.
 
-4. `M-x voxmacs-tutorial`.
+3. `M-x voxmacs-tutorial`.
 
 ### Incant from the shell
 
@@ -368,9 +349,8 @@ share nothing with the Incant you talk to.
 - [cursorfree.el](https://github.com/ErikPrantare/cursorfree.el) (cursorfree-core only): the editing actions, such as take, chuck, bring, move and swap.
 - [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el): a cursor per target for lists and "every", as in "take air and bomb".
 - [phony.el](https://github.com/ErikPrantare/phony.el): the grammar and
-  user commands. voxmacs needs its develop branch, whose
-  recognition engines are in no release yet. `tools/deps.sh` fetches it
-  at a pinned commit.
+  user commands. voxmacs needs 4.2.0 or later, the first release with
+  recognition engines. `tools/deps.sh` fetches it at a pinned commit.
 - [Sherpa-ONNX Go bindings](https://github.com/k2-fsa/sherpa-onnx-go) (Apache-2.0):
   the recognizer, keyword spotter, VAD and the TTS used to make test audio.
 - [malgo](https://github.com/gen2brain/malgo): microphone capture through
