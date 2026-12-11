@@ -44,11 +44,13 @@
                   (list :destination (voxmacs-test--expect->target dest))))))))
 
 (defun voxmacs-test--conformance-expected (case)
-  "What `voxmacs-parse' gives for CASE: its commands, then the command
-that sleeps or wakes here when the helper's state changes."
+  "What `voxmacs-parse' gives for CASE: its commands, the command that
+throws the utterance away when it was dropped, then the command that
+sleeps or wakes here when the helper's state changes."
   (let-alist case
     (let ((commands (append (when .expect (list (voxmacs-test--expect->plist .expect)))
                             (mapcar #'voxmacs-test--expect->plist .then)
+                            (when .dropped '((:command "cancel cancel")))
                             (pcase .state
                               ("asleep" '((:command "sleep now")))
                               ("awake" '((:command "wake")))))))

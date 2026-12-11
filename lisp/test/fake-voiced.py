@@ -32,7 +32,7 @@ log = open(path + ".received", "w")
 counts, cond = {}, threading.Condition()
 write_lock = threading.Lock()
 init = {"result": {"engineVersion": "fake", "protocolVersion": 5, "schemaVersion": 1,
-                   "capabilities": {"recognizer": "fake", "dictation": False, "parseOnly": False},
+                   "capabilities": {"recognizer": "fake", "dictation": False, "parseOnly": False, "extensions": ["meanings/1"]},
                    "state": {"asleep": False, "muted": False, "pushToTalk": False, "held": False, "microphone": "",
                              "approved": True, "owner": True, "sensitive": False, "focused": True}}}
 replies = {}

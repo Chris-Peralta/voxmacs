@@ -112,9 +112,13 @@ of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3)."
 (defun voxmacs-parse--meaning (words command)
   "The plist COMMAND, said as WORDS, is read as, as for `voxmacs-parse-command'."
   (let-alist command
-    (if-let* ((rule (car (cl-rassoc-if (lambda (templates) (member .id templates))
-                                       (voxmacs-grammar--user-active)))))
-        (list :phony t :rule rule :words words)
+    (cond
+     ((when-let* ((rule (car (cl-rassoc-if (lambda (templates) (member .id templates))
+                                           (voxmacs-grammar--user-active)))))
+        (list :phony t :rule rule :words words)))
+     ;; The helper's drop phrase is no grammar's.
+     ((and (equal .id "drop") (not .grammar)) (list :command "cancel cancel"))
+     (t
       (let ((fields (mapcan (lambda (key)
                               (when-let* ((capture (alist-get (intern (substring (symbol-name key) 1))
                                                               .meanings.fields)))
@@ -129,7 +133,7 @@ of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3)."
                   (or (car targets) '(:modifiers nil :mark "this"))
                   fields
                   (when (cdr targets) (list :destination (cadr targets)))))
-         (.meanings.command (cons :command (cons .meanings.command fields))))))))
+         (.meanings.command (cons :command (cons .meanings.command fields)))))))))
 
 (defun voxmacs-parse-lists (value)
   "VALUE, read from JSON with arrays as vectors, with them as lists."
