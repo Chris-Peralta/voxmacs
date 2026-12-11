@@ -14,7 +14,7 @@
 
 (defun voxmacs-test--state (&rest state)
   `((emit . ((method . "state")
-             (params . ((listening . ,(or (plist-get state :listening) "awake"))
+             (params . ((asleep . ,(if (plist-get state :asleep) t :false))
                         (muted . ,(if (plist-get state :muted) t :false))
                         (pushToTalk . :false) (held . :false) (microphone . "")))))))
 
@@ -88,9 +88,9 @@ helper got, and `received' all of them."
       (should (equal (alist-get 'protocolVersion init) voxmacs-protocol-version)))
     (should (equal (alist-get 'name (car (funcall sent "setGrammar"))) "awake"))
     (should (equal (voxmacs-test--contexts sent) '("awake")))
-    (pcase-let ((`((,_ ,handled nil) (,_ nil ,refusal))
+    (pcase-let ((`((,_ nil ,ran) (,_ nil ,refusal))
                  (sort (voxmacs-test--answers received) :key #'car)))
-      (should (equal handled '((handled . t))))
+      (should-not ran)
       (should (string-match-p "air" refusal)))))
 
 ;; Errors when run, from the command loop.
@@ -106,14 +106,14 @@ helper got, and `received' all of them."
           (while (condition-case nil
                      (progn (voxmacs-test--wait (lambda () (= 2 (length (voxmacs-test--answers received))))) nil)
                    (user-error t)))
-          (pcase-let ((`((,_ nil ,refusal) (,_ ,handled nil))
+          (pcase-let ((`((,_ nil ,refusal) (,_ nil ,ran))
                        (sort (voxmacs-test--answers received) :key #'car)))
             (should (equal refusal "Nothing to refuse"))
-            (should (equal handled '((handled . t)))))))
+            (should-not ran))))
     (voxmacs-define-commands 'voxmacs-test nil)))
 
 (ert-deftest voxmacs-bridge-drops-phrases-heard-before-it-listened-otherwise ()
-  (voxmacs-test-with-helper (list voxmacs-test--listening '((wait_for . "set:listening"))
+  (voxmacs-test-with-helper (list voxmacs-test--listening '((wait_for . "set:asleep"))
                                   `((phrase . ((text . "chuck blue bomb")
                                                (commands . [((words . "chuck blue bomb")
                                                              (command . ((grammar . "awake"))))])))))
@@ -263,16 +263,16 @@ helper got, and `received' all of them."
     (should-not (funcall sent "setGrammar"))))
 
 (ert-deftest voxmacs-bridge-follows-the-helpers-sleep ()
-  (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--state :listening "asleep")
-                                  '((wait_for . "set:listening")) (voxmacs-test--state))
+  (voxmacs-test-with-helper (list voxmacs-test--listening (voxmacs-test--state :asleep t)
+                                  '((wait_for . "set:asleep")) (voxmacs-test--state))
     (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'asleep)))
     ;; The helper hears asleep with its own grammar.
     (should (equal (voxmacs-test--contexts sent) '("awake")))
-    (should-not (voxmacs-test--fields sent "set" 'listening))
+    (should-not (voxmacs-test--fields sent "set" 'asleep))
     (voxmacs-wake)
-    (voxmacs-test--wait (lambda () (equal (voxmacs-test--fields sent "set" 'listening) '("awake"))))
+    (voxmacs-test--wait (lambda () (equal (voxmacs-test--fields sent "set" 'asleep) '(nil))))
     (voxmacs-sleep)
-    (voxmacs-test--wait (lambda () (equal (voxmacs-test--fields sent "set" 'listening) '("awake" "asleep"))))))
+    (voxmacs-test--wait (lambda () (equal (voxmacs-test--fields sent "set" 'asleep) '(nil t))))))
 
 (ert-deftest voxmacs-bridge-shows-the-microphone-muted ()
   (voxmacs-test-with-helper (list voxmacs-test--listening '((wait_for . "set:muted"))
@@ -653,16 +653,16 @@ helper got, and `received' all of them."
   (let ((messages nil))
     (cl-letf (((symbol-function 'message)
                (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
-      (voxmacs-test-with-helper (list '((initialize . ((state . ((listening . "awake") (approved . :false))))))
+      (voxmacs-test-with-helper (list '((initialize . ((state . ((approved . :false))))))
                                       voxmacs-test--listening)
         (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-match-p "incant allow" m)) messages)))))))
 
 (ert-deftest voxmacs-bridge-sends-its-vocabulary-again-once-approved ()
-  (voxmacs-test-with-helper (list '((initialize . ((state . ((listening . "awake") (approved . :false))))))
+  (voxmacs-test-with-helper (list '((initialize . ((state . ((approved . :false))))))
                                   '((refuse_once . ((setBase . -32603))))
                                   voxmacs-test--listening '((sleep . 0.3))
                                   '((emit . ((method . "state")
-                                             (params . ((listening . "awake") (approved . t) (owner . t)
+                                             (params . ((approved . t) (owner . t)
                                                         (changed . "approval")))))))
     (voxmacs-test--wait (lambda () (= 2 (length (funcall sent "setBase")))))
     (voxmacs-test--wait (lambda () (= 2 (length (funcall sent "setContext")))))))
@@ -736,8 +736,8 @@ helper got, and `received' all of them."
                (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
       (voxmacs-test-with-helper (list voxmacs-test--listening
                                       '((emit . ((method . "state")
-                                                 (params . ((listening . "awake") (approved . t) (owner . :false)
-                                                            (changed . "ownerLost")))))))
+                                                 (params . ((approved . t) (owner . :false)
+                                                            (changed . ["owner"])))))))
         (voxmacs-test--wait (lambda () (seq-find (lambda (m) (string-match-p "took over" m)) messages)))
         (should (string-match-p "voxmacs-off.*voxmacs-on"
                                 (seq-find (lambda (m) (string-match-p "took over" m)) messages)))))))

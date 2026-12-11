@@ -428,7 +428,7 @@ read yet is read without registering it."
   (when (voxmacs-running-p)
     (unless (eq (eq state 'asleep) voxmacs--engine-asleep)
       (setq voxmacs--engine-asleep (eq state 'asleep))
-      (voxmacs--set `((listening . ,(if voxmacs--engine-asleep "asleep" "awake")))))
+      (voxmacs--set `((asleep . ,(or voxmacs--engine-asleep :json-false)))))
     (voxmacs--send-vocabulary)))
 
 (defun voxmacs--on-grammar-change ()
@@ -599,8 +599,8 @@ the helper for."
   (let-alist state
     (setq voxmacs--muted .muted
           voxmacs--held (and .pushToTalk (if .held 'hold 'released)))
-    (pcase .changed
-      ("ownerLost" (message "voxmacs: another Emacs took over speech; M-x voxmacs-off, then M-x voxmacs-on, takes it back")))
+    (when (and (seq-contains-p .changed "owner") (not (eq .owner t)))
+      (message "voxmacs: another Emacs took over speech; M-x voxmacs-off, then M-x voxmacs-on, takes it back"))
     (unless (eq (eq .approved t) voxmacs--approved)
       (setq voxmacs--approved (eq .approved t))
       ;; What Incant refused before is taken now.
@@ -609,7 +609,7 @@ the helper for."
       (message (if voxmacs--approved "voxmacs: Incant approved this Emacs"
                  "voxmacs: Incant has not approved this Emacs: run `incant allow' in a shell")))
     (unless starting
-      (setq voxmacs--engine-asleep (equal .listening "asleep"))
+      (setq voxmacs--engine-asleep (eq .asleep t))
       (voxmacs-set-state (if voxmacs--engine-asleep 'asleep 'awake)))
     (force-mode-line-update t)))
 
@@ -627,7 +627,7 @@ its commands have run: refused at the first that is RESULT `failed' or
             ((<= (cl-decf (cadr answer)) 0)
              (setcar answer nil)
              (when (cdr chain) (voxmacs--release-chain (car chain)))
-             (voxmacs--reply :id id :result '(:handled t)))))))
+             (voxmacs--reply :id id :result nil))))))
 
 (defvar voxmacs--replies nil
   "Replies to phrases, held until the vocabulary their commands changed is sent.")

@@ -33,7 +33,7 @@ counts, cond = {}, threading.Condition()
 write_lock = threading.Lock()
 init = {"result": {"engineVersion": "fake", "protocolVersion": 5, "schemaVersion": 1,
                    "capabilities": {"recognizer": "fake", "dictation": False, "parseOnly": False},
-                   "state": {"listening": "awake", "muted": False, "pushToTalk": False, "held": False, "microphone": "",
+                   "state": {"asleep": False, "muted": False, "pushToTalk": False, "held": False, "microphone": "",
                              "approved": True, "owner": True, "sensitive": False, "focused": True}}}
 replies = {}
 refusals = {}
@@ -94,7 +94,7 @@ for step in scenario:
     if "initialize" in step:
         init["result"].update(step["initialize"])
     elif "initialize_error" in step:
-        init = {"error": {"code": -32001, "message": step["initialize_error"]}}
+        init = {"error": {"code": -32004, "message": step["initialize_error"]}}
     elif "replies" in step:
         replies.update(step["replies"])
     elif "refuse" in step:

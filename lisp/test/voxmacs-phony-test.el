@@ -62,6 +62,14 @@
           (should (equal (cdr (assoc (match-string 1 (aref alternatives 0)) rules)) ["up" "down low"]))))
     (phony-remove-rule 'voxmacs-test-nested)))
 
+(ert-deftest voxmacs-vocabulary-refuses-alternatives-named-alike ()
+  (unwind-protect
+      (progn
+        (eval '(voxmacs-rule test-clash (awake) ("pick" (| "up" "down") (| "left" "right"))) t)
+        (cl-letf (((symbol-function 'voxmacs-phony--rule-name) (lambda (prefix _) (concat prefix "same"))))
+          (should-error (voxmacs-phony-vocabulary (voxmacs-compat-grammar)))))
+    (phony-remove-rule 'voxmacs-test-clash)))
+
 (defmacro voxmacs-test-with-user-rules (&rest body)
   "Run BODY with `voxmacs-test-user-rules' given to the voxmacs engine,
 their order noted as while voxmacs is phony's engine."
