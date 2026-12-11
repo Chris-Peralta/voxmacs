@@ -53,7 +53,7 @@ an idle interactive Emacs would."
                                              s))
                               states)))
   (add-hook 'voxmacs-event-functions
-            (lambda (m) (when (equal (alist-get 'method m) "inputFinished") (setq finished t))))
+            (lambda (m) (when (equal (alist-get 'code (alist-get 'params m)) "input_finished") (setq finished t))))
   (let ((process-environment (if (equal input "mic")
                                  (cons (concat "PULSE_SOURCE=" (e2e--env "VOXMACS_SINK") ".monitor") process-environment)
                                process-environment)))

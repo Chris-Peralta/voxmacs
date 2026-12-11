@@ -11,9 +11,8 @@
 ;; Emacs restarts; with `voxmacs-helper-transport' `stdio' it runs
 ;; `incant stdio' as its own process.  voxmacs sends each vocabulary it
 ;; listens with as a grammar, `setGrammar', and listens with it,
-;; `setContext'; runtime slots that change are sent alone, `setLists',
-;; and the user's rules not interactive here are switched off,
-;; `setTemplates'.
+;; `setContext'; runtime slots that change, and the user's rules not
+;; interactive here, switched off, are sent alone, `updateGrammar'.
 ;; Recognized phrases come as requests, which voxmacs answers once
 ;; their commands have run or been refused.  The helper hears the
 ;; sleep words and the wake phrase itself and reports its state.
@@ -84,7 +83,9 @@ over -10; this changes nothing for speech between.  Setting it with
 (defcustom voxmacs-explain-rejections nil
   "Non-nil to have the helper say, for speech that is no command, the
 command it came closest to and the first word that did not fit, in
-*voxmacs-log*.  It costs the helper a walk of every command for each."
+*voxmacs-log*.  It costs the helper a walk of every command for each,
+and the command named is among those heard when it is asked, which may
+have changed since the speech."
   :type 'boolean
   :group 'voxmacs)
 
@@ -105,7 +106,7 @@ command it came closest to and the first word that did not fit, in
 
 (defvar voxmacs--connection nil "The helper's `jsonrpc' connection.")
 (defvar voxmacs--sent nil
-  "Alist from each vocabulary sent to (KEY GRAMMAR HASH OFF): its
+  "Alist from each vocabulary sent to (KEY GRAMMAR OFF): its
 `voxmacs-grammar-protocol-key', the grammar sent for it, and the
 templates switched off, `unsent' before any are.")
 (defvar voxmacs--grammars-sent nil
@@ -242,8 +243,9 @@ as long as a first start's model download, so it has no deadline."
 
 ;;;; Sending
 
-(defun voxmacs--grammar-hash (grammar)
-  (secure-hash 'sha256 (json-serialize grammar)))
+(defun voxmacs--set (switches)
+  "Ask the helper to set SWITCHES, an alist of the fields of `state'."
+  (voxmacs--request "set" switches))
 
 (defun voxmacs--changed-lists (old new)
   "The lists NEW, a grammar, changes from OLD when nothing else changed,
@@ -258,30 +260,31 @@ as an alist of (NAME . ENTRIES), or t when more changed."
           (seq-remove (lambda (l) (equal (cdr l) (alist-get (car l) old-lists))) new-lists))))))
 
 (defun voxmacs--send-grammar (vocab refused)
-  "Send VOCAB's grammar unless the helper has it as it is now: alone, or
-only the runtime slots that changed, then the user's rules switched off
-here if that changed.  REFUSED is called if the helper refuses it."
-  (let ((key (voxmacs-grammar-protocol-key vocab))
-        (sent (alist-get vocab voxmacs--sent))
-        (name (symbol-name vocab)))
-    (unless (equal key (car sent))
-      (let* ((grammar (voxmacs-grammar-protocol-vocabulary vocab))
-             (hash (voxmacs--grammar-hash grammar))
-             (lists (if sent (voxmacs--changed-lists (nth 1 sent) grammar) t)))
-        (setf (alist-get vocab voxmacs--sent) (list key grammar hash (if sent (nth 3 sent) 'unsent)))
-        (cl-pushnew vocab voxmacs--grammars-sent)
-        (cond ((null lists))
-              ((eq lists t)
-               (voxmacs--request "setGrammar" `((name . ,name) (hash . ,hash) (grammar . ,grammar))
-                                 nil refused))
-              (t
-               (voxmacs--request "setLists" `((grammar . ,name) (lists . ,lists) (hash . ,hash))
-                                 nil refused)))))
-    (let ((off (voxmacs-grammar-switched-off vocab))
-          (sent (alist-get vocab voxmacs--sent)))
-      (unless (equal off (nth 3 sent))
-        (setf (nth 3 sent) off)
-        (voxmacs--request "setTemplates" `((grammar . ,name) (off . ,(vconcat off))) nil refused)))))
+  "Send VOCAB's grammar unless the helper has it as it is now: whole, or
+only the runtime slots that changed and the user's rules switched off
+here, in one `updateGrammar'.  REFUSED is called if the helper refuses
+it."
+  (let* ((key (voxmacs-grammar-protocol-key vocab))
+         (sent (alist-get vocab voxmacs--sent))
+         (name (symbol-name vocab))
+         (off (voxmacs-grammar-switched-off vocab))
+         ;; Incant keeps a grammar's templates switched off across connections.
+         (off-changed (not (equal off (if sent (nth 2 sent) 'unsent))))
+         (grammar (unless (equal key (car sent)) (voxmacs-grammar-protocol-vocabulary vocab)))
+         (lists (cond ((not grammar) nil)
+                      (sent (voxmacs--changed-lists (nth 1 sent) grammar))
+                      (t t))))
+    ;; Recorded before sending: a refusal read while sending forgets it.
+    (setf (alist-get vocab voxmacs--sent) (list key (or grammar (nth 1 sent)) off))
+    (cl-pushnew vocab voxmacs--grammars-sent)
+    (when (eq lists t)
+      (voxmacs--request "setGrammar" `((name . ,name) (grammar . ,grammar)) nil refused))
+    (when (or (consp lists) off-changed)
+      (voxmacs--request "updateGrammar"
+                        `((name . ,name)
+                          ,@(when (consp lists) `((lists . ,lists)))
+                          ,@(when off-changed `((off . ,(vconcat off)))))
+                        nil refused))))
 
 (defconst voxmacs--taken-back -32003
   "The helper's error for a change taken back with an earlier one that it
@@ -415,8 +418,7 @@ read yet is read without registering it."
       (setcdr commands (sort (append (mapcar #'car (voxmacs--family-rows family)) (cdr commands)) #'string<)))
     (let* ((voxmacs-grammar--runtime-slots (append (voxmacs--row-slot-words rows) voxmacs-grammar--runtime-slots))
            (grammar (voxmacs-grammar-protocol-vocabulary vocab)))
-      (voxmacs--request "setGrammar" `((name . ,name) (hash . ,(voxmacs--grammar-hash grammar))
-                                       (grammar . ,grammar))))
+      (voxmacs--request "setGrammar" `((name . ,name) (grammar . ,grammar))))
     name))
 
 (defvar voxmacs--engine-asleep nil
@@ -426,7 +428,7 @@ read yet is read without registering it."
   (when (voxmacs-running-p)
     (unless (eq (eq state 'asleep) voxmacs--engine-asleep)
       (setq voxmacs--engine-asleep (eq state 'asleep))
-      (voxmacs--request (if voxmacs--engine-asleep "sleep" "wake") nil))
+      (voxmacs--set `((listening . ,(if voxmacs--engine-asleep "asleep" "awake")))))
     (voxmacs--send-vocabulary)))
 
 (defun voxmacs--on-grammar-change ()
@@ -460,6 +462,8 @@ to the phrases it ran."
          (setq voxmacs--phrases (append voxmacs--phrases (list params)))
          (run-at-time 0 nil #'voxmacs--run-phrases))
         ("state" (voxmacs--engine-state params))
+        ("rejected" (when (and voxmacs-explain-rejections (not voxmacs--sensitive) (length> .text 0))
+                      (voxmacs--explain-rejection .text)))
         ("audioLevel" (voxmacs--report-level params))
         ("log"
          (if (equal .level "info")
@@ -473,6 +477,18 @@ words heard while a password is read.  METHOD is a received message's."
                 (if (and voxmacs--sensitive (member method '("phrase" "partial" "rejected")))
                     (format "%s (words not logged: a password is read)" method)
                   text)))
+
+;;;; Rejections
+
+(defun voxmacs--explain-rejection (text)
+  "Log the command TEXT, speech that was no command, came closest to."
+  (voxmacs--request "parse" `((text . ,text))
+                    (lambda (result)
+                      (let-alist result
+                        (when .closest
+                          (voxmacs--log "%S came closest to %s of %s: %d words matched%s"
+                                        text .closest.id .closest.grammar .closest.matched
+                                        (if .closest.unfitted (format ", %S did not fit" .closest.unfitted) "")))))))
 
 ;;;; Focus
 
@@ -489,7 +505,7 @@ has focus.  A terminal frame that cannot tell (`unknown') says nothing."
       (unless (eq focused voxmacs--focused)
         (setq voxmacs--focused focused)
         (when (voxmacs-running-p)
-          (voxmacs--request "setFocus" `((focused . ,(or focused :json-false)))))))))
+          (voxmacs--set `((focused . ,(or focused :json-false)))))))))
 
 ;;;; Sensitive input
 
@@ -501,7 +517,7 @@ it; a prompt in a terminal (`term', `vterm') it cannot tell apart."
     (setq voxmacs--sensitive on)
     (run-hook-with-args 'voxmacs-event-functions `((method . "sensitive") (params . ((on . ,on)))))
     (when (voxmacs-running-p)
-      (voxmacs--request "setSensitive" `((on . ,(or on :json-false)))))))
+      (voxmacs--set `((sensitive . ,(or on :json-false)))))))
 
 (defconst voxmacs--kept-snapshots 8
   "The most utterances whose hats voxmacs keeps: a chain another client
@@ -691,13 +707,13 @@ reports only problems then."
 the wake phrase."
   (interactive)
   (voxmacs--running-or-error)
-  (voxmacs--request "mute" nil))
+  (voxmacs--set '((muted . t))))
 
 (defun voxmacs-unmute ()
   "Open the microphone `voxmacs-mute' closed."
   (interactive)
   (voxmacs--running-or-error)
-  (voxmacs--request "unmute" nil))
+  (voxmacs--set '((muted . :json-false))))
 
 (defun voxmacs-toggle-mute ()
   "Close the microphone, or open it again."
@@ -709,19 +725,19 @@ the wake phrase."
 helper hears only while held, until `voxmacs-listen-always'."
   (interactive)
   (voxmacs--running-or-error)
-  (voxmacs--request "listen" '((action . "hold"))))
+  (voxmacs--set '((pushToTalk . t) (held . t))))
 
 (defun voxmacs-release ()
   "Stop hearing, ending what was said at once."
   (interactive)
   (voxmacs--running-or-error)
-  (voxmacs--request "listen" '((action . "release"))))
+  (voxmacs--set '((held . :json-false))))
 
 (defun voxmacs-listen-always ()
   "Hear without holding again, after `voxmacs-hold'."
   (interactive)
   (voxmacs--running-or-error)
-  (voxmacs--request "listen" '((action . "open"))))
+  (voxmacs--set '((pushToTalk . :json-false))))
 
 (defun voxmacs-select-microphone ()
   "Choose the microphone the helper listens to.  The helper keeps the
@@ -840,8 +856,7 @@ which lets every program run from it record")))))
   (let ((conn voxmacs--connection))
     (jsonrpc-async-request
      conn "initialize"
-     (voxmacs-initialize-params '(role . "owner") '(answer . t)
-                                `(debug . ,(if voxmacs-explain-rejections t :json-false)))
+     (voxmacs-initialize-params '(role . "owner"))
      :success-fn (lambda (result)
                    (let-alist result
                      (setq voxmacs-dictation-available (eq .capabilities.dictation t))

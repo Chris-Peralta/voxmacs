@@ -9,12 +9,14 @@ is a list of steps:
   {"initialize": {...}}       the initialize result, set before it is asked
   {"initialize_error": "..."} refuse initialize with this message
   {"replies": {METHOD: RESULT}} results for those requests
-  {"refuse": {METHOD: MESSAGE}} refuse those requests with MESSAGE
+  {"refuse": {METHOD: MESSAGE}} refuse those requests with MESSAGE; METHOD:FIELD
+                              those whose params hold FIELD
   {"refuse_once": {METHOD: CODE}} refuse the first of those with CODE
   {"delay": {METHOD: SECONDS}} answer those requests that much later
   {"emit": {"method": M, "params": P}}  send a notification
   {"phrase": {...}}           send a phrase request, its params
-  {"wait_for": METHOD, "count": N}  wait until N messages of METHOD came (default 1)
+  {"wait_for": METHOD, "count": N}  wait until N messages of METHOD came (default 1);
+                              METHOD:FIELD counts those whose params hold FIELD
   {"sleep": SECONDS}
   {"stderr": TEXT}            print a line to stderr
   {"exit": CODE}
@@ -29,11 +31,10 @@ scenario = json.load(open(path))
 log = open(path + ".received", "w")
 counts, cond = {}, threading.Condition()
 write_lock = threading.Lock()
-init = {"result": {"engineVersion": "fake", "protocolVersion": 5, "schemaVersion": 1, "baseVersion": 1,
+init = {"result": {"engineVersion": "fake", "protocolVersion": 5, "schemaVersion": 1,
                    "capabilities": {"recognizer": "fake", "dictation": False, "parseOnly": False},
-                   "approved": True,
                    "state": {"listening": "awake", "muted": False, "pushToTalk": False, "held": False, "microphone": "",
-                             "approved": True, "owner": True}}}
+                             "approved": True, "owner": True, "sensitive": False, "focused": True}}}
 replies = {}
 refusals = {}
 once = {}
@@ -76,15 +77,17 @@ def reader():
                 os._exit(0)
             elif method in once:
                 send({"id": msg["id"], "error": {"code": once.pop(method), "message": "refused once"}})
-            elif method in refusals:
-                send({"id": msg["id"], "error": {"code": -32603, "message": refusals[method]}})
+            elif refused := next((refusals[k] for k in [method] + ["%s:%s" % (method, f) for f in msg.get("params") or {}]
+                                  if k in refusals), None):
+                send({"id": msg["id"], "error": {"code": -32603, "message": refused}})
             elif method in delays:
                 reply = {"id": msg["id"], "result": replies.get(method)}
                 threading.Timer(delays[method], send, [reply]).start()
             else:
                 send({"id": msg["id"], "result": replies.get(method)})
         with cond:
-            counts[method] = counts.get(method, 0) + 1
+            for key in [method] + ["%s:%s" % (method, f) for f in (msg.get("params") or {}) if method]:
+                counts[key] = counts.get(key, 0) + 1
             cond.notify_all()
 
 for step in scenario:

@@ -223,7 +223,7 @@ base it was sent after, so a changed base sends each grammar again."
         (voxmacs-parse--send "setGrammar" `((name . ,name)
                                             (grammar . ,(or grammar (voxmacs-grammar-protocol-vocabulary vocabulary))))))
       (unless (and sent (equal off (cadr sent)))
-        (voxmacs-parse--send "setTemplates" `((grammar . ,name) (off . ,(vconcat off)))))
+        (voxmacs-parse--send "updateGrammar" `((name . ,name) (off . ,(vconcat off)))))
       (setf (alist-get vocabulary voxmacs-parse--sent) (list key off)))))
 
 (defun voxmacs-parse--state-command (id words)
