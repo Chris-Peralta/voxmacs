@@ -896,6 +896,31 @@ helper got, and `received' all of them."
           (should (and context answer (< context answer)))))
     (voxmacs-define-commands 'voxmacs-test nil)))
 
+(ert-deftest voxmacs-bridge-sends-a-modules-templates-while-it-is-enabled ()
+  (phony-define-module voxmacs-test-module)
+  (unwind-protect
+      (progn
+        (eval '(voxmacs-template awake ("zork frob") :module voxmacs-test-module) t)
+        (voxmacs-test-with-helper (list voxmacs-test--listening)
+          (voxmacs-test--wait (lambda () (eq (voxmacs-status) 'awake)))
+          (let ((templates (lambda ()
+                             (voxmacs-test--settle)
+                             (mapcar (lambda (p)
+                                       (seq-some (lambda (tm) (equal (alist-get 'id tm) "{zork frob}"))
+                                                 (alist-get 'templates (alist-get 'grammar p))))
+                                     (funcall sent "setGrammar"))))
+                (inhibit-message t))
+            (should (equal (funcall templates) '(nil)))
+            (phony-enable-module 'voxmacs-test-module)
+            (voxmacs--send-vocabulary)
+            (should (equal (funcall templates) '(nil t)))
+            (phony-disable-module 'voxmacs-test-module)
+            (voxmacs--send-vocabulary)
+            (should (equal (funcall templates) '(nil t nil))))))
+    (let ((inhibit-message t)) (phony-disable-module 'voxmacs-test-module))
+    (phony-remove-rule 'voxmacs-awake/zork-frob)
+    (phony-remove-rule 'voxmacs-literal/zork-frob)))
+
 (ert-deftest voxmacs-bridge-sends-the-vocabulary-once-when-ready ()
   "Even when a slot's words change as the helper starts."
   (let ((voxmacs--slot-providers (cons (cons "voxmacs-test-slot" (lambda () '("frob"))) voxmacs--slot-providers)))

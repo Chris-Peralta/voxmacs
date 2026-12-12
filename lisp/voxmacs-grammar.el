@@ -26,15 +26,21 @@
   :group 'voxmacs)
 
 (defvar voxmacs-grammar--cache nil
-  "List of `voxmacs-compat-definitions-tick', the vocabulary alist and its
+  "List of `voxmacs-grammar--definitions', the vocabulary alist and its
 meanings as the helper is sent them.")
+
+(defun voxmacs-grammar--definitions ()
+  "A value that is `equal' while the vocabulary's definitions, its
+dictionaries' entries and the phony modules enabled stay the same."
+  (list voxmacs-compat-definitions-tick (voxmacs-compat-enabled-modules)
+        (voxmacs-compat-dictionaries-state)))
 
 (defun voxmacs-grammar--build ()
   "Build the vocabulary again if a definition changed since."
-  (unless (eql (car voxmacs-grammar--cache) voxmacs-compat-definitions-tick)
-    (let ((json (voxmacs-phony-vocabulary-json (voxmacs-compat-grammar))))
+  (unless (equal (car voxmacs-grammar--cache) (voxmacs-grammar--definitions))
+    (let ((json (voxmacs-phony-vocabulary-json (voxmacs-phony-grammar))))
       (setq voxmacs-grammar--cache
-            (list voxmacs-compat-definitions-tick
+            (list (voxmacs-grammar--definitions)
                   (json-parse-string json :object-type 'alist :array-type 'list)
                   ;; The roles are for the target reader alone.
                   (assq-delete-all 'roles (alist-get 'meanings (json-parse-string json :object-type 'alist))))))))
@@ -342,34 +348,34 @@ rules the user's rules use follow in the awake vocabulary."
 ;;; Parsing user rules with phony
 
 (defvar voxmacs-grammar--synced nil
-  "What the phony dictionaries were last made from.")
+  "The grammar `voxmacs-grammar--parse-grammar' last gave and what its
+dictionaries were made from.")
 
-(defun voxmacs-grammar--sync ()
-  "Give the phony dictionaries the slots' words as said now, and return
-what they were made from."
+(defun voxmacs-grammar--parse-grammar ()
+  "The grammar a user's rule is parsed in, its vocabulary's dictionaries
+holding the slots' words as said now.  The definitions keep theirs,
+which the export reads."
   (voxmacs-grammar-vocabulary)
-  (let ((key (list (car voxmacs-grammar--cache) voxmacs-grammar--runtime-tick
+  (let ((grammar (voxmacs-compat-grammar '(voxmacs) t))
+        (key (list (car voxmacs-grammar--cache) voxmacs-grammar--runtime-tick
                    voxmacs-spoken-forms (voxmacs-grammar-wake-phrase))))
-    (unless (equal key voxmacs-grammar--synced)
-      (pcase-dolist (`(,name . ,entries) (voxmacs-grammar-slots))
-        (let ((dictionary (voxmacs-phony-symbol name)))
-          (when (voxmacs-compat-rule-property dictionary :voxmacs-name)
-            (phony-set-dictionary-alist
-             dictionary
-             (mapcar (lambda (entry)
-                       (let ((spoken (voxmacs-grammar-normalize (voxmacs-grammar--spoken entry))))
-                         (cons spoken entry)))
-                     entries)))))
-      (let ((wake (voxmacs-grammar-wake-phrase)))
-        (phony-set-dictionary-alist (voxmacs-phony-symbol "wake") (list (cons wake wake))))
-      (let ((grammar (voxmacs-compat-grammar '(voxmacs))))
+    (unless (and (eq grammar (car voxmacs-grammar--synced)) (equal key (cdr voxmacs-grammar--synced)))
+      (cl-flet ((set (name alist)
+                  (when (and (voxmacs-compat-defined-p name grammar)
+                             (eq (voxmacs-compat-rule-type name grammar) 'dictionary))
+                    (voxmacs-compat-set-dictionary name alist grammar))))
+        (pcase-dolist (`(,name . ,entries) (voxmacs-grammar-slots))
+          (set (voxmacs-phony-symbol name)
+               (mapcar (lambda (entry)
+                         (cons (voxmacs-grammar-normalize (voxmacs-grammar--spoken entry)) entry))
+                       entries)))
+        (let ((wake (voxmacs-grammar-wake-phrase)))
+          (set (voxmacs-phony-symbol "wake") (list (cons wake wake))))
         (dolist (name (voxmacs-compat-rule-names grammar))
-          (when-let* ((literal (and (eq (voxmacs-compat-rule-module name grammar) 'voxmacs)
-                                    (voxmacs-compat-rule-property name :literal))))
-            (let ((spoken (voxmacs-grammar-normalize (voxmacs-grammar--spoken literal))))
-              (phony-set-dictionary-alist name (list (cons spoken literal)))))))
-      (setq voxmacs-grammar--synced key))
-    key))
+          (when-let* ((literal (plist-get (voxmacs-compat-rule-properties name grammar) :literal)))
+            (set name (list (cons (voxmacs-grammar-normalize (voxmacs-grammar--spoken literal)) literal))))))
+      (setq voxmacs-grammar--synced (cons grammar key)))
+    grammar))
 
 (defun voxmacs-grammar--modes (vocabulary grammar)
   "The modes under which phony parses VOCABULARY's rules in GRAMMAR: its
@@ -377,10 +383,10 @@ parts' and the versions of rules whose first part it has."
   (let ((parts (voxmacs-grammar--parts vocabulary)))
     (append
      (when (voxmacs-grammar-chained-p vocabulary) '(voxmacs-chain))
-     (mapcar (lambda (part) (intern (format "voxmacs-vocabulary-%s" part))) parts)
+     (mapcar #'voxmacs-phony-part-mode parts)
      (seq-keep
       (lambda (name)
-        (when (plist-get (voxmacs-compat-rule-properties name grammar) :dispatch)
+        (when (and (voxmacs-compat-defined-p name grammar) (eq (voxmacs-compat-rule-type name grammar) 'open))
           (let ((versions (voxmacs-compat-rule-alternatives name grammar)))
             (seq-some (lambda (part)
                         (car (memq (intern (format "%s@%s" name part)) versions)))
@@ -390,8 +396,7 @@ parts' and the versions of rules whose first part it has."
 (defun voxmacs-grammar-parse-user (rule words vocabulary)
   "The AST of WORDS, a string, said as the user's phony RULE in
 VOCABULARY, and the grammar it is of, as (AST . GRAMMAR), or nil."
-  (voxmacs-grammar--sync)
-  (let* ((grammar (voxmacs-compat-grammar '(voxmacs)))
+  (let* ((grammar (voxmacs-grammar--parse-grammar))
          (global-minor-modes (append (voxmacs-grammar--modes vocabulary grammar) global-minor-modes)))
     (when-let* ((ast (voxmacs-compat-parse-rule (split-string words) rule grammar #'downcase)))
       (cons ast grammar))))
@@ -719,7 +724,7 @@ interactive in the current buffer."
 (defun voxmacs-grammar-protocol-key (vocabulary)
   "A value that is `equal' while what `voxmacs-grammar-protocol-vocabulary'
 gives for VOCABULARY stays the same."
-  (list vocabulary voxmacs-grammar--runtime-tick voxmacs-compat-definitions-tick voxmacs-spoken-forms))
+  (list vocabulary voxmacs-grammar--runtime-tick (voxmacs-grammar--definitions) voxmacs-spoken-forms))
 
 (defun voxmacs-grammar--own-templates (vocabulary)
   "Templates of VOCABULARY's parts as written, without the user's."

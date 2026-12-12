@@ -699,7 +699,7 @@ one voice command.  An error in it refuses the command."
 (defun voxmacs--evaluate-phony (ast)
   "Run AST, from phony's own parse: a voxmacs command as if heard, any
 other as `voxmacs--phony-evaluation-function' does."
-  (if (voxmacs-compat-rule-property (voxmacs-compat-ast-rule ast) :part)
+  (if (voxmacs-phony-template-p (voxmacs-compat-ast-rule ast) (voxmacs-compat-exported-grammar))
       (voxmacs--run (string-join (seq-filter #'stringp (flatten-tree ast)) " "))
     (funcall voxmacs--phony-evaluation-function ast)))
 

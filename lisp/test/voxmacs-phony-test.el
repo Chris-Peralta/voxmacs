@@ -70,6 +70,60 @@
           (should-error (voxmacs-phony-vocabulary (voxmacs-compat-grammar)))))
     (phony-remove-rule 'voxmacs-test-clash)))
 
+(ert-deftest voxmacs-vocabulary-slot-has-its-dictionarys-words ()
+  (let ((defined (phony-dictionary-alist 'voxmacs-action)))
+    (unwind-protect
+        (progn
+          (phony-set-dictionary-alist 'voxmacs-action (append defined '(("zork" . "zork"))))
+          (should (equal (cdr (assoc "action" (alist-get 'slots (voxmacs-phony-vocabulary (voxmacs-phony-grammar)))))
+                         (vconcat (mapcar #'car defined) '("zork")))))
+      (phony-set-dictionary-alist 'voxmacs-action defined))))
+
+(ert-deftest voxmacs-vocabulary-sent-has-a-changed-dictionarys-words ()
+  "Without voxmacs as phony's engine too."
+  (let ((defined (phony-dictionary-alist 'voxmacs-action)))
+    (voxmacs-grammar-vocabulary)
+    (unwind-protect
+        (progn
+          (phony-set-dictionary-alist 'voxmacs-action (append defined '(("zork" . "zork"))))
+          (should (member "zork" (alist-get 'action (alist-get 'slots (voxmacs-grammar-vocabulary))))))
+      (phony-set-dictionary-alist 'voxmacs-action defined))))
+
+(ert-deftest voxmacs-vocabulary-rules-are-said-in-phonys-own-parse ()
+  "A user's rule taking one is parsed with no vocabulary's modes on, as
+phony and its other engines parse it."
+  (unwind-protect
+      (progn
+        (phony-defun voxmacs-test-repeat ("repeat" (_n voxmacs-number)) :interactive t nil)
+        (should (voxmacs-compat-parse-rule '("repeat" "twenty" "three") 'voxmacs-test-repeat
+                                           (voxmacs-compat-grammar '(voxmacs)))))
+    (phony-remove-rule 'voxmacs-test-repeat)))
+
+(ert-deftest voxmacs-vocabulary-keeps-its-words-when-a-users-rule-is-parsed ()
+  "A slot's words said otherwise, at runtime or renamed, stay out of it."
+  (let ((before (voxmacs-phony-vocabulary (voxmacs-phony-grammar)))
+        (voxmacs-spoken-forms '(("chuck" . "toss"))))
+    (unwind-protect
+        (progn
+          (voxmacs-grammar-set-runtime-slot "symbol" '("zork"))
+          (phony-defun voxmacs-test-throw ("throw" (_action voxmacs-action) (_symbol voxmacs-symbol)) :interactive t nil)
+          (should (voxmacs-grammar-parse-user 'voxmacs-test-throw "throw toss zork" 'awake))
+          (should (equal (voxmacs-phony-vocabulary (voxmacs-phony-grammar)) before)))
+      (phony-remove-rule 'voxmacs-test-throw)
+      (voxmacs-grammar-unset-runtime-slots '("symbol")))))
+
+(ert-deftest voxmacs-vocabulary-leaves-out-a-disabled-modules-version ()
+  (phony-define-module voxmacs-test-module)
+  (unwind-protect
+      (let ((inhibit-message t)
+            (kind (lambda () (assoc "kind" (alist-get 'dictation (alist-get 'rules (voxmacs-phony-vocabulary (voxmacs-phony-grammar))))))))
+        (eval '(voxmacs-rule kind (dictation) :role "scope" :versioned t :module voxmacs-test-module scope) t)
+        (should-not (funcall kind))
+        (phony-enable-module 'voxmacs-test-module)
+        (should (equal (funcall kind) '("kind" . ["<scope>"]))))
+    (let ((inhibit-message t)) (phony-disable-module 'voxmacs-test-module))
+    (phony-remove-rule 'voxmacs-kind@dictation)))
+
 (defmacro voxmacs-test-with-user-rules (&rest body)
   "Run BODY with `voxmacs-test-user-rules' given to the voxmacs engine,
 their order noted as while voxmacs is phony's engine."
