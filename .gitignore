@@ -7,19 +7,19 @@
 .#*
 
 # Downloaded test data and models
-/testdata/external/
+/incant/testdata/external/
 /models/
 *.onnx
 *.tar.bz2
 *.tar.gz
 
 # Built helper and its shared libraries
-/helper/incant
-/helper/cmd/incant/incant
-/dist/
+/incant/incant
+/incant/cmd/incant/incant
+/incant/dist/
 *.so
 *.dylib
 
 # Elisp dependencies fetched by tools/deps.sh
-/.deps/
+.deps/
 out/

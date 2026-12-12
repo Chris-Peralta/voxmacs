@@ -8,7 +8,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27'
-          cache-dependency-path: helper/go.sum
+          cache-dependency-path: incant/go.sum
       - uses: purcell/setup-emacs@v8.0
         with:
           version: '30.1'
@@ -25,11 +25,11 @@ jobs:
           (mapc (quote treesit-install-language-grammar) (quote (python markdown markdown-inline))))'
       - uses: actions/cache@v4
         with:
-          path: testdata/external
-          key: testdata-dictation-${{ hashFiles('tools/fetch-testdata/manifest.txt') }}
+          path: incant/testdata/external
+          key: testdata-dictation-${{ hashFiles('incant/tools/fetch-testdata/manifest.txt') }}
       # CI uses the committed subset; sessions need TTS, dev-clean and,
       # for dictation and mixed mode, the dictation model.
-      - run: tools/fetch-testdata/fetch.sh models dictation tts devclean
+      - run: incant/tools/fetch-testdata/fetch.sh models dictation tts devclean
       - run: tools/check.sh
         env:
           VOXMACS_E2E_SERIAL: 1
@@ -46,23 +46,24 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27'
-          cache-dependency-path: helper/go.sum
+          cache-dependency-path: incant/go.sum
       # setup-emacs's Nix has no Intel macOS build.
       - run: brew install emacs
       - uses: actions/cache@v4
         with:
-          path: testdata/external/models
-          key: models-${{ hashFiles('tools/fetch-testdata/manifest.txt') }}
-      - run: tools/fetch-testdata/fetch.sh models
-      - run: cd helper && go vet ./... && go test -count=1 ./...
-      - run: tools/ert.sh
-      - run: tools/build-dist.sh
+          path: incant/testdata/external/models
+          key: models-${{ hashFiles('incant/tools/fetch-testdata/manifest.txt') }}
+      - run: incant/tools/fetch-testdata/fetch.sh models
+      - run: incant/tools/check.sh
+      - run: voxmacs/tools/ert.sh
+      - run: tome/tools/ert.sh
+      - run: incant/tools/build-dist.sh
       - name: dist runs without the Go module cache
         run: |
           # Go makes module directories read-only, which blocks moving them.
-          lib="$(cd helper && go env GOMODCACHE)/github.com/k2-fsa/sherpa-onnx-go-macos@v1.13.8"
+          lib="$(cd incant && go env GOMODCACHE)/github.com/k2-fsa/sherpa-onnx-go-macos@v1.13.8"
           chmod -R u+w "$lib"
           mv "$lib" "$RUNNER_TEMP/hidden"
           trap 'mv "$RUNNER_TEMP/hidden" "$lib"' EXIT
-          tools/smoke-dist.sh
-          tools/macos/check-app.sh
+          incant/tools/smoke-dist.sh
+          incant/tools/macos/check-app.sh

@@ -29,19 +29,20 @@ jobs:
         env:
           BUMP: ${{ inputs.bump }}
         run: |
-          old=$(sed -n 's/^;; Version: //p' lisp/voxmacs.el)
+          old=$(sed -n 's/^;; Version: //p' voxmacs/voxmacs.el)
           IFS=. read -r major minor patch <<< "$old"
           case $BUMP in
             major) new=$((major + 1)).0.0 ;;
             minor) new=$major.$((minor + 1)).0 ;;
             patch) new=$major.$minor.$((patch + 1)) ;;
           esac
-          sed -i "s/^;; Version: .*/;; Version: $new/" lisp/voxmacs.el
-          sed -i "s/^(defconst voxmacs-version \".*\"/(defconst voxmacs-version \"$new\"/" lisp/voxmacs-install.el
-          sed -i "s/^var version = \".*\"/var version = \"$new\"/" helper/cmd/incant/main.go
-          grep -qxF ";; Version: $new" lisp/voxmacs.el
-          grep -qxF "(defconst voxmacs-version \"$new\"" lisp/voxmacs-install.el
-          grep -qxF "var version = \"$new\"" helper/cmd/incant/main.go
+          sed -i "s/^;; Version: .*/;; Version: $new/" voxmacs/voxmacs.el tome/tome.el
+          sed -i "s/^(defconst voxmacs-version \".*\"/(defconst voxmacs-version \"$new\"/" voxmacs/voxmacs-install.el
+          sed -i "s/^var version = \".*\"/var version = \"$new\"/" incant/cmd/incant/main.go
+          grep -qxF ";; Version: $new" voxmacs/voxmacs.el
+          grep -qxF ";; Version: $new" tome/tome.el
+          grep -qxF "(defconst voxmacs-version \"$new\"" voxmacs/voxmacs-install.el
+          grep -qxF "var version = \"$new\"" incant/cmd/incant/main.go
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -qam "release v$new"
@@ -64,35 +65,29 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
       - name: The tag matches the package version
         run: |
-          for version in "$(sed -n 's/^;; Version: //p' lisp/voxmacs.el)" \
-              "$(sed -n 's/^(defconst voxmacs-version "\(.*\)"/\1/p' lisp/voxmacs-install.el)" \
-              "$(sed -n 's/^var version = "\(.*\)"/\1/p' helper/cmd/incant/main.go)"; do
+          for version in "$(sed -n 's/^;; Version: //p' voxmacs/voxmacs.el)" \
+              "$(sed -n 's/^;; Version: //p' tome/tome.el)" \
+              "$(sed -n 's/^(defconst voxmacs-version "\(.*\)"/\1/p' voxmacs/voxmacs-install.el)" \
+              "$(sed -n 's/^var version = "\(.*\)"/\1/p' incant/cmd/incant/main.go)"; do
             [ "$TAG" = "v$version" ] || { echo "tag $TAG but the files say $version"; exit 1; }
           done
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27'
-          cache-dependency-path: helper/go.sum
-      - uses: purcell/setup-emacs@v8.0
-        if: runner.os == 'Linux'
-        with:
-          version: '30.1'
-      # setup-emacs's Nix has no Intel macOS build.
-      - if: runner.os == 'macOS'
-        run: brew install emacs
-      - run: tools/fetch-testdata/fetch.sh models licenses
-      - run: tools/deps.sh && tools/build-dist.sh
+          cache-dependency-path: incant/go.sum
+      - run: incant/tools/fetch-testdata/fetch.sh models licenses
+      - run: incant/tools/build-dist.sh
       - name: Package
-        run: OUT=out tools/package-release.sh
+        run: OUT="$GITHUB_WORKSPACE/out" incant/tools/package-release.sh
       - name: The unpacked archive runs without the Go module cache
         run: |
           mkdir "$RUNNER_TEMP/hidden" "$RUNNER_TEMP/unpack"
           # Go makes module directories read-only, which blocks moving them.
-          mods=("$(cd helper && go env GOMODCACHE)"/github.com/k2-fsa/sherpa-onnx-go-*)
+          mods=("$(cd incant && go env GOMODCACHE)"/github.com/k2-fsa/sherpa-onnx-go-*)
           chmod -R u+w "${mods[@]}"
           mv "${mods[@]}" "$RUNNER_TEMP/hidden/"
           tar xzf out/voxmacs-helper-*.tar.gz -C "$RUNNER_TEMP/unpack"
-          tools/smoke-dist.sh "$RUNNER_TEMP/unpack/voxmacs-helper"
+          incant/tools/smoke-dist.sh "$RUNNER_TEMP/unpack/voxmacs-helper"
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.runner }}

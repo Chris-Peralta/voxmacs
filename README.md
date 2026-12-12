@@ -28,7 +28,7 @@ Emacs native.
 2. It parses each phrase into commands: the template each matched, its
    words and values, and what the grammar's meanings make of them. It
    sends them to Emacs with JSON-RPC, framed as LSP's, which Emacs speaks
-   with its own `jsonrpc.el` (`helper/schema/protocol.md`), through
+   with its own `jsonrpc.el` (`incant/schema/protocol.md`), through
    `incant connect`. Emacs tells it when a phrase's commands have run or
    been refused.
 3. Emacs reads each command's targets, resolves the hats, and edits the
@@ -38,15 +38,15 @@ Emacs native.
    `query-replace` does, a key sequence is half typed or a transient
    menu is open, the phrase runs right away instead.
 
-The grammar is phony.el rules in `lisp/voxmacs-vocabulary.el`. Emacs
+The grammar is phony.el rules in `tome/voxmacs-vocabulary.el`. Emacs
 builds from them the grammar it sends Incant, which is the only parser.
 Words typed rather than said, as `M-x voxmacs-run-command` takes them,
 go to a second `incant stdio -parse-only`, which loads no model. A
 user's own phony command is the exception: Incant names
 the rule and its words, and phony parses those words against that rule
-alone. `tools/phony-export.sh` writes the same grammar to
-`grammar/vocabulary.json`, which the Go tests and the measurement tools
-read; `grammar/conformance.json` holds the commands its phrases mean.
+alone. `tome/tools/phony-export.sh` writes the same grammar to
+`tome/grammar/vocabulary.json`, which the measurement tools read;
+`tome/grammar/conformance.json` holds the commands its phrases mean.
 
 ## Commands
 
@@ -92,7 +92,7 @@ practice text.
   no target with `voxmacs-custom-commands`. Teach a code scope a
   language's tree-sitter nodes with `voxmacs-scopes-node-types`, or add
   a scope that a regexp matches with `voxmacs-custom-scopes`.
-  [docs/example-config.el](docs/example-config.el) shows them and the
+  [tome/docs/example-config.el](tome/docs/example-config.el) shows them and the
   hat settings.
 - Add your own commands with `phony-defun`:
 
@@ -180,7 +180,7 @@ practice text.
   `voxmacs-define-formatter` a formatter.
 - `voxmacs-run-command`: type a command instead of speaking it.
 - `voxmacs-help`: what to say for every action and command, with your
-  renames and custom rows ([docs/commands.md](docs/commands.md) has the
+  renames and custom rows ([tome/docs/commands.md](tome/docs/commands.md) has the
   defaults). Each is also an Emacs command, `voxmacs-say-chuck` for
   "chuck", which C-x z repeats after you say it.
 - `voxmacs-heard`: each phrase heard and how it went, linked to the
@@ -200,21 +200,31 @@ practice text.
 
 ### Differences from Cursorless and Talon
 
-See [docs/voxmacs-differences.md](docs/voxmacs-differences.md).
+See [tome/docs/voxmacs-differences.md](tome/docs/voxmacs-differences.md).
 
 ## Layout
 
-- `lisp/`: the Emacs package. `lisp/test/`: ERT tests and a fake helper.
-- `helper/`: the Go module: `cmd/incant` (the engine), `cmd/bakeoff`
-  (recognizer measurements), `cmd/testaudio` (test-set generator).
-- `grammar/`: the shared vocabulary and conformance cases.
-- `tools/`: `check.sh` (the verification loop; `make check` runs it),
-  `fetch-testdata/` (pinned downloads), `bakeoff/` (configs),
-  `e2e/` (end-to-end suite), `build-dist.sh`, `deps.sh`, `macos/`
+Three directories, each depending only on the ones after it:
+- `tome/`: the command set, an Emacs package: the words, the actions and
+  commands, hats, targets and scopes. `grammar/`: its vocabulary and
+  conformance cases. `testdata/`: its scripts, session specs and the CI
+  subset. `docs/`: its commands and differences. `test/`: ERT tests and a
+  fake helper.
+- `voxmacs/`: the Emacs package that connects phony to Incant, with no
+  commands of its own. `test/`: ERT tests on a fixture command set.
+- `incant/`: the Go module: `cmd/incant` (the engine), `cmd/bakeoff`
+  (recognizer measurements), `cmd/testaudio` (test-set generator),
+  `schema/` (the protocol and grammar schema), `base/` (the base
+  vocabulary), `testdata/fixture/` (the grammar its tests use).
+  `tools/`: `fetch-testdata/` (pinned downloads into
+  `testdata/external/`, gitignored), `bakeoff/` (configs), `e2e/` (the
+  end-to-end suite), `build-dist.sh`, `regression.sh`, `macos/`
   (`Incant.app`'s Info.plist, the script that makes the app and the
   check CI runs on it).
-- `testdata/`: the command script, session specs and the CI subset.
-  Large downloads go to `testdata/external/` (gitignored).
+
+Each has `tools/check.sh`, its own checks; the top-level
+`tools/check.sh` runs all three, then the regression and end to end
+(`make check` runs it).
 
 ## Installing
 
@@ -223,23 +233,31 @@ hatty, cursorfree, multiple-cursors and phony (4.2.0 or later) come from
 [MELPA](https://melpa.org/#/getting-started), so add it to your archives
 first.
 
-1. Install voxmacs with your package manager:
+1. Install two packages from this repository with your package manager:
+   `voxmacs`, which hears phony commands through Incant, and `tome`, the
+   command set. Installed, Tome loads with voxmacs. For only your own
+   `phony-defun` commands, install `voxmacs` alone.
 
    ```elisp
    ;; straight.el, with or without use-package
    (straight-use-package
-    '(voxmacs :host github :repo "voxmacs/voxmacs"
-              :files ("lisp/*.el" "lisp/voxmacs-tutorial.*")))
+    '(voxmacs :host github :repo "voxmacs/voxmacs" :files ("voxmacs/*.el")))
+   (straight-use-package
+    '(tome :host github :repo "voxmacs/voxmacs"
+           :files ("tome/*.el" "tome/voxmacs-tutorial.*")))
 
    ;; elpaca
-   (elpaca (voxmacs :host github :repo "voxmacs/voxmacs"
-                    :files ("lisp/*.el" "lisp/voxmacs-tutorial.*")))
+   (elpaca (voxmacs :host github :repo "voxmacs/voxmacs" :files ("voxmacs/*.el")))
+   (elpaca (tome :host github :repo "voxmacs/voxmacs"
+                 :files ("tome/*.el" "tome/voxmacs-tutorial.*")))
 
    ;; use-package with :vc (Emacs 30+)
-   (use-package voxmacs :vc (:url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
+   (use-package voxmacs :vc (:url "https://github.com/voxmacs/voxmacs" :lisp-dir "voxmacs"))
+   (use-package tome :vc (:url "https://github.com/voxmacs/voxmacs" :lisp-dir "tome"))
 
    ;; package-vc
-   (package-vc-install '(voxmacs :url "https://github.com/voxmacs/voxmacs" :lisp-dir "lisp"))
+   (package-vc-install '(voxmacs :url "https://github.com/voxmacs/voxmacs" :lisp-dir "voxmacs"))
+   (package-vc-install '(tome :url "https://github.com/voxmacs/voxmacs" :lisp-dir "tome"))
    ```
 
 2. `M-x voxmacs-install-helper` downloads `incant` with its libraries for
@@ -327,19 +345,19 @@ asks again. Incant, hearing only digital silence, reports `mic_silent`.
 ## Building and testing
 
 ```sh
-tools/fetch-testdata/fetch.sh    # models and datasets, several GB
-tools/build-dist.sh              # dist/incant plus its shared libraries, and dist/Incant.app on macOS
-tools/check.sh                   # go vet/test, ERT, regression, end to end
+incant/tools/fetch-testdata/fetch.sh  # models and datasets, several GB
+incant/tools/build-dist.sh            # incant/dist/incant plus its shared libraries, and Incant.app on macOS
+tools/check.sh                        # go vet/test, both ERT suites, regression, end to end
 ```
 
 `make` is optional; `make check` only calls `tools/check.sh`.
-`make anki` rewrites `docs/voxmacs.apkg`, an Anki deck of the default
+`make anki` rewrites `tome/docs/voxmacs.apkg`, an Anki deck of the default
 words, with [uv](https://docs.astral.sh/uv/).
 
 Pushing a tag `v*` publishes a release (`.github/workflows/release.yml`).
-`tools/package-release.sh` builds the same archive locally, and
-`tools/smoke-dist.sh` checks that `dist/` or an unpacked archive decodes a
-clip on its own. Tests run `incant stdio`, never the daemon, so they
+`incant/tools/package-release.sh` builds the same archive locally, and
+`incant/tools/smoke-dist.sh` checks that `incant/dist/` or an unpacked
+archive decodes a clip on its own. Tests run `incant stdio`, never the daemon, so they
 share nothing with the Incant you talk to.
 
 ## Dependencies
@@ -350,7 +368,7 @@ share nothing with the Incant you talk to.
 - [multiple-cursors.el](https://github.com/magnars/multiple-cursors.el): a cursor per target for lists and "every", as in "take air and bomb".
 - [phony.el](https://github.com/ErikPrantare/phony.el): the grammar and
   user commands. voxmacs needs 4.2.0 or later, the first release with
-  recognition engines. `tools/deps.sh` fetches it at a pinned commit.
+  recognition engines. `voxmacs/tools/deps.sh` fetches it at a pinned commit.
 - [Sherpa-ONNX Go bindings](https://github.com/k2-fsa/sherpa-onnx-go) (Apache-2.0):
   the recognizer, keyword spotter, VAD and the TTS used to make test audio.
 - [malgo](https://github.com/gen2brain/malgo): microphone capture through
@@ -365,7 +383,7 @@ share nothing with the Incant you talk to.
 - [ffmpeg](https://ffmpeg.org/) (test tools only): decodes LibriSpeech FLAC.
 - Python 3 (tests only): runs the fake helper for the bridge tests.
 
-Test data, downloaded by `tools/fetch-testdata/fetch.sh` and never
+Test data, downloaded by `incant/tools/fetch-testdata/fetch.sh` and never
 committed in full: [LibriSpeech](https://www.openslr.org/12) (speech and
 spliced commands), [RIRs and noises](https://www.openslr.org/28)
 (reverb), [ESC-50](https://github.com/karolpiczak/ESC-50) (noise, CC

@@ -6,7 +6,7 @@ check:
 	tools/check.sh
 
 dist:
-	tools/build-dist.sh
+	incant/tools/build-dist.sh
 
 anki:
-	uv run tools/anki.py
+	uv run tome/tools/anki.py
