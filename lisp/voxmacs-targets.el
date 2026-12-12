@@ -13,8 +13,10 @@
 (require 'cl-lib)
 (require 'cursorfree-core)
 (require 'multiple-cursors)
-(require 'voxmacs-compat)
+(require 'voxmacs-compat-edit)
 (require 'voxmacs-grammar)
+(require 'voxmacs-actions)
+(require 'voxmacs-words)
 (require 'voxmacs-hats)
 (require 'voxmacs-scopes)
 (require 'voxmacs-modifiers)
@@ -175,20 +177,6 @@ visible line by its number modulo 100, \"long row\" by its number, and
         (user-error "No line %d" line))
       (cons (point-marker) (point-marker)))))
 
-(defvar voxmacs--chain-hats nil
-  "(HAT . MARKERS) for the hats of the running chain of commands, where
-they were when it was heard; HAT is (COLOR LETTER SHAPE).")
-
-(defvar voxmacs--run-hats nil
-  "The hats on the screen when voxmacs ran the first of its phrases of an
-utterance that went to other clients too, as `voxmacs-hats-snapshot'
-gives them, or nil: its later phrases name hats as they were then.")
-
-(defvar voxmacs--chain-snapshots nil
-  "(CHAIN . HATS) for each utterance whose later phrases may still name
-hats as they were at voxmacs's first; a keyboard macro replaying one
-after it is forgotten finds hats where they are.")
-
 (defvar voxmacs--that nil
   "Marker pairs (BEG . END) around what the last voice command acted on.")
 
@@ -203,17 +191,19 @@ modifier to widen, rather than the symbol there."
   (pcase mark
     (`(:color ,color :letter ,letter . ,shape)
      (let ((name (string-join (delq nil (list color (plist-get shape :shape))) " ")))
-       (list (if-let* ((heard (or (cdr (assoc (list color letter (plist-get shape :shape)) voxmacs--chain-hats))
-                                  (and (rassq voxmacs--run-hats voxmacs--chain-snapshots)
-                                       (voxmacs-hats-in-snapshot voxmacs--run-hats name
-                                                                 (voxmacs-grammar-letter-char letter))))))
+       ;; A chain's snapshot is `voxmacs--snapshot-hats''s, an utterance's
+       ;; `voxmacs-hats-snapshot''s.
+       (list (if-let* ((heard (or (cdr (assoc (list color letter (plist-get shape :shape)) voxmacs-chain-snapshot))
+                                  (and voxmacs-run-snapshot
+                                       (voxmacs-hats-in-snapshot voxmacs-run-snapshot name
+                                                                 (voxmacs-words-letter-char letter))))))
                  ;; Where the hat was when the chain was heard.
                  (if (and (marker-buffer (car heard))
                           (get-buffer-window (marker-buffer (car heard)) 'visible)
                           (< (car heard) (cdr heard)))
                      (cons (copy-marker (car heard)) (copy-marker (cdr heard)))
                    (user-error "the %s hat on %s is gone" name letter))
-               (or (voxmacs-hats-resolve color (voxmacs-grammar-letter-char letter) (plist-get shape :shape))
+               (or (voxmacs-hats-resolve color (voxmacs-words-letter-char letter) (plist-get shape :shape))
                    (user-error "no %s hat on %s" name letter))))))
     (`(:mark ,name . ,_)
      (funcall (or (plist-get (alist-get name voxmacs--marks nil nil #'equal) :regions)
@@ -237,12 +227,12 @@ modifier to widen, rather than the symbol there."
 (voxmacs-define-mark "register"
   :unspoken t
   :read (lambda (spec)
-          (let ((register (voxmacs-grammar-letter-char (plist-get spec :letter))))
+          (let ((register (voxmacs-words-letter-char (plist-get spec :letter))))
             (pcase (get-register register)
               ((and (pred stringp) text) text)
               ('nil (user-error "Register %c is empty" register))
               (_ (user-error "Register %c holds no text" register)))))
-  :write (lambda (text spec) (set-register (voxmacs-grammar-letter-char (plist-get spec :letter)) text)))
+  :write (lambda (text spec) (set-register (voxmacs-words-letter-char (plist-get spec :letter)) text)))
 (voxmacs-define-mark "mark"
   :regions (lambda (_) (let ((m (or (mark t) (user-error "No mark set")))) (list (cons (copy-marker m) (copy-marker m))))))
 (voxmacs-define-mark "yank"

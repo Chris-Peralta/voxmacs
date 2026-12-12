@@ -19,6 +19,8 @@
 (require 'voxmacs-phony)
 
 (voxmacs-vocabulary-data
+ :module voxmacs
+ :prefix "voxmacs-"
  :version 1
  :parts (awake code-scopes dictation)
  :text (:command "prose" :field "text")
@@ -30,7 +32,6 @@
  :mixes ((code code-scopes awake)
          (mixed awake dictation)
          (mixed-code code-scopes awake dictation))
- :code (code . mixed-code)
  :wake (:phrase "wake up"
         :candidates ("hey voxmacs" "voxmacs resume" "wake up"))
  :letters (("air" . "a") ("bomb" . "b") ("cap" . "c") ("drum" . "d")

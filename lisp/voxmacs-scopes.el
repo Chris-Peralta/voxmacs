@@ -20,6 +20,7 @@
 (require 'treesit)
 (require 'cursorfree-core)
 (require 'voxmacs-grammar)
+(require 'voxmacs-vocabulary)
 (require 'voxmacs-languages)
 (require 'voxmacs-markup)
 
@@ -74,8 +75,6 @@ is a word, but not a scope's, is refused unless :unspoken."
 (defun voxmacs-scopes--plural-scope (plural)
   "The scope of `voxmacs-scopes-custom-words' whose plural is PLURAL."
   (seq-find (lambda (name) (equal (voxmacs-scopes--prop name :plural) plural)) (voxmacs-scopes-custom-words)))
-
-(setq voxmacs-grammar-custom-plural-function #'voxmacs-scopes--plural-scope)
 
 (defun voxmacs-scopes-defined-p (scope)
   (and (gethash scope voxmacs-scopes--defined) t))

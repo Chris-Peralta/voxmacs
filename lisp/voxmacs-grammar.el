@@ -4,18 +4,19 @@
 
 ;;; Commentary:
 
-;; Builds the vocabulary the helper is sent from the rules of
-;; `voxmacs-vocabulary.el', with its words and meanings, and reads the
-;; targets of the commands the helper parses by the vocabulary's roles.
-;; A user's phony rule is parsed with phony, from the words the helper
-;; gives it.  No buffer access.
+;; Builds the vocabulary the helper is sent from the command set's
+;; phony definitions, with its words and meanings.  A user's phony rule
+;; is parsed with phony, from the words the helper gives it.  No buffer
+;; access.
 
 ;;; Code:
 
 (require 'json)
 (require 'subr-x)
 (require 'cl-lib)
-(require 'voxmacs-vocabulary)
+(require 'voxmacs-phony)
+
+(defgroup voxmacs nil "Voice editing." :group 'editing)
 
 (defconst voxmacs-grammar--lisp-dir
   (file-name-directory (or load-file-name buffer-file-name)))
@@ -198,98 +199,6 @@ user's rules follow."
   "The templates that end a chain."
   (voxmacs-grammar--get 'chain 'ends))
 
-;;;; Word values
-
-;; The words of these tables are their slots' words (`voxmacs-define-slot'),
-;; with a snapshot in the vocabulary file for measuring.
-
-(defcustom voxmacs-symbols
-  '(("dot" . ".") ("comma" . ",") ("semi" . ";") ("colon" . ":") ("question" . "?") ("bang" . "!")
-    ("star" . "*") ("pound" . "#") ("percent" . "%") ("at sign" . "@") ("amper" . "&")
-    ("minus" . "-") ("equals" . "=") ("plus" . "+") ("tilde" . "~") ("underscore" . "_")
-    ("left paren" . "(") ("right paren" . ")") ("left square" . "[") ("right square" . "]")
-    ("left brace" . "{") ("right brace" . "}") ("left angle" . "<") ("right angle" . ">")
-    ("slash" . "/") ("backslash" . "\\") ("caret" . "^") ("pipe" . "|") ("quote" . "'")
-    ("double quote" . "\"") ("grave" . "`") ("dollar" . "$"))
-  "Symbol words and the characters they type and name hats by."
-  :type '(alist :key-type string :value-type string)
-  :group 'voxmacs)
-
-(defcustom voxmacs-typed
-  '(("new line" . "\n") ("double dash" . "--") ("triple quote" . "'''") ("triple grave" . "```")
-    ("dot dot" . "..") ("ellipsis" . "...") ("comma and" . ", ") ("arrow" . "->")
-    ("dub arrow" . "=>")
-    ("dot pie" . ".py") ("dot see" . ".c") ("dot see sharp" . ".cs")
-    ("dot c s s" . ".css") ("dot c s v" . ".csv") ("dot h t m l" . ".html")
-    ("dot jason" . ".json") ("dot java" . ".java") ("dot java script" . ".js")
-    ("dot type script" . ".ts") ("dot go lang" . ".go") ("dot mark down" . ".md")
-    ("dot shell" . ".sh") ("dot text" . ".txt") ("dot toml" . ".toml")
-    ("dot log" . ".log") ("dot s v g" . ".svg") ("dot tar" . ".tar"))
-  "Words said alone that type text, and Talon's file extensions."
-  :type '(alist :key-type string :value-type string)
-  :group 'voxmacs)
-
-(defcustom voxmacs-language-names
-  '(("python" . "python") ("java script" . "js") ("type script" . "typescript") ("rust" . "rust")
-    ("go lang" . "go") ("c plus plus" . "cpp") ("c sharp" . "csharp") ("c lang" . "c")
-    ("java" . "java") ("ruby" . "ruby") ("lua" . "lua") ("bash" . "sh") ("c s s" . "css")
-    ("h t m l" . "html") ("json" . "json") ("yaml" . "yaml") ("markdown" . "markdown")
-    ("emacs lisp" . "elisp") ("kotlin" . "kotlin") ("p h p" . "php") ("scala" . "scala")
-    ("elixir" . "elixir") ("r lang" . "r") ("s q l" . "sql"))
-  "Language words, for \"force\" and code blocks, and the language names
-Org source blocks use for them."
-  :type '(alist :key-type string :value-type string)
-  :group 'voxmacs)
-
-(defconst voxmacs-grammar-plurals
-  '(("full lines" . "full line") ("lines" . "line") ("short blocks" . "short block")
-    ("blocks" . "block") ("code cells" . "code cell") ("chars" . "char")
-    ("sub sub sections" . "sub sub section") ("sub sections" . "sub section")
-    ("sub paragraphs" . "sub paragraph") ("subs" . "sub") ("tokens" . "token")
-    ("sentences" . "sentence") ("files" . "file") ("links" . "link") ("left paints" . "left paint")
-    ("right paints" . "right paint") ("short paints" . "short paint") ("paints" . "paint")
-    ("instances" . "instance") ("strings" . "string") ("pairs" . "pair") ("rounds" . "round")
-    ("boxes" . "box") ("curlies" . "curly") ("diamonds" . "diamond") ("quads" . "quad")
-    ("twins" . "twin") ("skis" . "skis") ("escaped rounds" . "escaped round")
-    ("escaped boxes" . "escaped box") ("escaped quads" . "escaped quad")
-    ("escaped twins" . "escaped twin") ("sections" . "section") ("parts" . "part")
-    ("chapters" . "chapter") ("paragraphs" . "paragraph") ("environments" . "environment")
-    ("commands" . "command") ("elements" . "element") ("tags" . "tags")
-    ("start tags" . "start tag") ("end tags" . "end tag") ("funk names" . "funk name")
-    ("class names" . "class name") ("params" . "params") ("funks" . "funk") ("args" . "arg")
-    ("statements" . "statement") ("classes" . "class") ("calls" . "call") ("comments" . "comment")
-    ("lambdas" . "lambda") ("lists" . "list") ("maps" . "map") ("items" . "item") ("keys" . "key")
-    ("values" . "value") ("names" . "name") ("types" . "type") ("conditions" . "condition")
-    ("identifiers" . "identifier") ("invokes" . "invoke") ("branches" . "branch")
-    ("if states" . "if state") ("regexes" . "regex") ("units" . "unit") ("selectors" . "selector")
-    ("attributes" . "attribute"))
-  "Plural scope words and the scopes they name.")
-
-(defvar voxmacs-grammar-custom-plural-function #'ignore
-  "Function from a word of the customplural slot to the scope it names.")
-
-(defun voxmacs-grammar-letter-char (word)
-  "Return the character that grapheme WORD (a letter, digit or symbol
-word) names, or nil for \"special\"."
-  (if-let* ((s (or (alist-get (intern word) (voxmacs-grammar--get 'letters))
-                   (cdr (assoc word voxmacs-symbols)))))
-      (string-to-char s)
-    (when-let* ((n (alist-get (intern word) (voxmacs-grammar--get 'numbers))))
-      (when (< n 10) (+ ?0 n)))))
-
-(defun voxmacs-grammar-graphemes ()
-  "Characters that have a grapheme word."
-  (delq nil (mapcar #'voxmacs-grammar-letter-char
-                    (append (voxmacs-grammar--get 'slots 'letter) (mapcar #'car voxmacs-symbols)
-                            (voxmacs-grammar--get 'slots 'zero) (voxmacs-grammar--get 'slots 'unit)))))
-
-(defun voxmacs-grammar-language (spoken)
-  "The language name, as Org source blocks use, that SPOKEN names."
-  (cdr (assoc spoken voxmacs-language-names)))
-
-(defun voxmacs-grammar-colors ()
-  (alist-get "color" (voxmacs-grammar-slots) nil nil #'equal))
-
 (defun voxmacs-grammar-normalize (text)
   (string-join (split-string (downcase text)) " "))
 
@@ -356,10 +265,13 @@ dictionaries were made from.")
 holding the slots' words as said now.  The definitions keep theirs,
 which the export reads."
   (voxmacs-grammar-vocabulary)
-  (let ((grammar (voxmacs-compat-grammar '(voxmacs) t))
-        (key (list (car voxmacs-grammar--cache) voxmacs-grammar--runtime-tick
-                   voxmacs-spoken-forms (voxmacs-grammar-wake-phrase))))
-    (unless (and (eq grammar (car voxmacs-grammar--synced)) (equal key (cdr voxmacs-grammar--synced)))
+  (let* ((modules (voxmacs-phony-modules))
+         (grammar (voxmacs-compat-grammar modules t))
+         (key (and modules (list (car voxmacs-grammar--cache) voxmacs-grammar--runtime-tick
+                                 voxmacs-spoken-forms (voxmacs-grammar-wake-phrase)))))
+    ;; Without a command set there are no words of its to say.
+    (unless (or (not modules)
+                (and (eq grammar (car voxmacs-grammar--synced)) (equal key (cdr voxmacs-grammar--synced))))
       (cl-flet ((set (name alist)
                   (when (and (voxmacs-compat-defined-p name grammar)
                              (eq (voxmacs-compat-rule-type name grammar) 'dictionary))
@@ -400,220 +312,6 @@ VOCABULARY, and the grammar it is of, as (AST . GRAMMAR), or nil."
          (global-minor-modes (append (voxmacs-grammar--modes vocabulary grammar) global-minor-modes)))
     (when-let* ((ast (voxmacs-compat-parse-rule (split-string words) rule grammar #'downcase)))
       (cons ast grammar))))
-
-;;;; Reading targets
-
-(defun voxmacs-grammar--digits (binding)
-  "The digits a small or number rule's BINDING says: \"twenty three\" is
-\"23\", \"one two\" is \"12\", \"one hundred five\" is \"105\".  The
-helper gives the value of either, which is read as it is."
-  (let ((value (lambda (w) (alist-get (intern w) (voxmacs-grammar--get 'numbers))))
-        (sub (cdr binding)))
-    (cond
-     ((atom sub) (format "%s" sub))
-     ((equal (car binding) "small")
-      (number-to-string (apply #'+ (mapcar (lambda (b) (funcall value (cdr b))) sub))))
-     ((equal (caar sub) "unit")
-      (number-to-string (+ (* 100 (funcall value (cdar sub)))
-                           (if (cdr sub) (string-to-number (voxmacs-grammar--digits (cadr sub))) 0))))
-     (t (mapconcat #'voxmacs-grammar--digits sub "")))))
-
-(defun voxmacs-grammar--number (binding)
-  (string-to-number (voxmacs-grammar--digits binding)))
-
-(defconst voxmacs-grammar-roles
-  '(("list" . "a target: one or more spans")
-    ("span" . "a primitive target, or a range of two")
-    ("primitive" . "one mark, hat, line, literal or scope, after its modifiers")
-    ("connective" . "the words joining a range's two ends, such as \"past\"")
-    ("modifiers" . "modifiers, applied from the last to the first")
-    ("simple-modifier" . "a modifier its word names, such as \"inside\"")
-    ("side" . "a side of a character, such as \"outside car x\"")
-    ("character" . "a letter, digit or symbol word")
-    ("scope" . "a scope its word names; with a character, a glyph scope")
-    ("plural-scope" . "a scope its plural word names")
-    ("custom-plural" . "a plural word `voxmacs-grammar-custom-plural-function' reads")
-    ("ordinal-or-last" . "an end of an ordinal range")
-    ("range" . "an ordinal range's connective")
-    ("last" . "counts from the end")
-    ("relative" . "the next or previous scope; \"previous\" counts back")
-    ("direction" . "forward or backward from the target; \"backward\" counts back")
-    ("every" . "makes each scope a target of its own")
-    ("ancestor" . "the scope containing the one containing the target")
-    ("literal-character" . "a character's text, searched for")
-    ("literal-number" . "a number's digits, searched for")
-    ("register" . "a register named by a letter")
-    ("hat" . "a hat on a character")
-    ("hat-color" . "a hat's color")
-    ("hat-shape" . "a hat's shape")
-    ("line" . "a line mark by its number: its word names the mark")
-    ("mark" . "a mark its word names, such as \"this\"")
-    ("backward" . "searches backward")
-    ("keys" . "several keys, each a list of words")
-    ("spelling" . "letters spelled, as their characters")
-    ("typed" . "a word of `voxmacs-typed', as its text"))
-  "The roles a vocabulary's meanings give its slots and rules, read by the
-target reader, and what each means.  The reader names roles and the base
-names (`letter', `number', `small', `unit', `ordinal'), never a slot or
-rule of the vocabulary, so the vocabulary may rename or add one.")
-
-(defvar voxmacs-grammar--target-roles nil
-  "Cons of the vocabulary and its roles as a hash table.")
-
-(defun voxmacs-grammar--role (name)
-  "The role the vocabulary gives the slot or rule NAME, or nil."
-  (let ((vocab (voxmacs-grammar-vocabulary)))
-    (unless (eq (car voxmacs-grammar--target-roles) vocab)
-      (let ((table (make-hash-table :test #'equal))
-            (roles (alist-get 'roles (alist-get 'meanings vocab))))
-        (pcase-dolist (`(,name . ,role) roles)
-          (puthash (symbol-name name) role table))
-        (setq voxmacs-grammar--target-roles (cons vocab table))))
-    (gethash name (cdr voxmacs-grammar--target-roles))))
-
-(defun voxmacs-grammar--with (role bindings)
-  "The first of BINDINGS whose slot or rule has ROLE, or nil."
-  (seq-find (lambda (b) (equal (voxmacs-grammar--role (car b)) role)) bindings))
-
-(defun voxmacs-grammar--modifier (bindings)
-  "Modifier plist from a modifier rule's BINDINGS: (:type TYPE :scope SCOPE),
-with :index for an ordinal (negative from the end), :offset for a
-relative scope (negative for \"previous\"), :index, :to and :range
-for an ordinal range (\"first past third\"), :count for how many a
-spoken number takes (type \"count\" from the target's own, negative
-backward) and :every t to make them separate targets; or (:type WORD)
-for a modifier such as \"inside\"."
-  (let* ((get (lambda (role) (cdr (voxmacs-grammar--with role bindings))))
-         (kind (funcall get "scope"))
-         (glyph (when (equal (voxmacs-grammar--role (caar kind)) "character") (cdr (cadar kind)))))
-    (cond
-     ((funcall get "simple-modifier") (list :type (funcall get "simple-modifier")))
-     ((funcall get "side") (list :type (funcall get "side") :char (cdar (funcall get "character"))))
-     (t
-      (let* ((scope (or (and glyph "glyph")
-                        (cdar kind)
-                        (pcase (car (funcall get "plural-scope"))
-                          (`(,name . ,word)
-                           (if (equal (voxmacs-grammar--role name) "custom-plural")
-                               (funcall voxmacs-grammar-custom-plural-function word)
-                             (cdr (assoc word voxmacs-grammar-plurals)))))))
-             (ordinal (lambda (b) (alist-get (intern (or (cdr (assoc "ordinal" b)) "")) (voxmacs-grammar--get 'ordinals))))
-             (n (funcall ordinal bindings))
-             (last (lambda (b) (voxmacs-grammar--with "last" b)))
-             (nth (lambda (b) (if (funcall last b) (- (or (funcall ordinal b) 1)) (funcall ordinal b))))
-             (count (or (when-let* ((small (assoc "small" bindings))) (voxmacs-grammar--number small))
-                        (when (funcall get "direction") 1)))
-             (counted (when count (list :count count)))
-             (every (and count (funcall get "every") '(:every t))))
-        (append
-         (cond
-          ((funcall get "range")
-           (let ((ends (seq-filter (lambda (b) (equal (voxmacs-grammar--role (car b)) "ordinal-or-last")) bindings)))
-             (list :type "range" :scope scope :index (funcall nth (cdar ends))
-                   :to (funcall nth (cdadr ends)) :range (funcall get "range"))))
-          ((funcall get "relative")
-           (append (list :type "relative" :scope scope
-                         :offset (* (or n 1) (if (equal (funcall get "relative") "previous") -1 1)))
-                   counted every))
-          ((and (funcall last bindings) count)
-           (append (list :type "ordinal" :scope scope :index (- count) :count count) every))
-          ((funcall last bindings) (list :type "ordinal" :scope scope :index (- (or n 1))))
-          (n (append (list :type "ordinal" :scope scope :index n) counted every))
-          (count (append (list :type "count" :scope scope
-                               :count (if (equal (funcall get "direction") "backward") (- count) count))
-                         every))
-          ((funcall get "every") (list :type "every" :scope scope))
-          ((funcall get "ancestor") (list :type "grand" :scope scope))
-          (t (list :type "containing" :scope scope)))
-         (when glyph (list :char glyph))))))))
-
-(defun voxmacs-grammar--modifiers (bindings)
-  "The modifier plists of the modifiers among BINDINGS."
-  (mapcar (lambda (m) (voxmacs-grammar--modifier (cdr m)))
-          (cdr (voxmacs-grammar--with "modifiers" bindings))))
-
-(defun voxmacs-grammar--primitive (bindings)
-  "Target plist from a primitive rule's BINDINGS.  A hat adds :shape when
-spoken, and a numbered window (\"this split two\") adds :window."
-  (let ((get (lambda (role) (cdr (voxmacs-grammar--with role bindings))))
-        (window (assoc "small" bindings)))
-    (cons :modifiers
-          (cons (voxmacs-grammar--modifiers bindings)
-                (append
-                 (cond
-                 ((funcall get "literal-character")
-                  (let ((word (cdar (funcall get "character"))))
-                    (list :literal (string (or (voxmacs-grammar-letter-char word)
-                                               (user-error "\"%s\" names no character" word))))))
-                 ((funcall get "literal-number") (list :literal (voxmacs-grammar--digits (assoc "number" bindings))))
-                 ((funcall get "register") (list :mark "register" :letter (cdr (assoc "letter" bindings))))
-                 ((funcall get "hat")
-                  (append (list :color (or (funcall get "hat-color") "default") :letter (cdar (funcall get "hat")))
-                          (when-let* ((shape (funcall get "hat-shape"))) (list :shape shape))))
-                 ((funcall get "line")
-                  (let ((line (funcall get "line")))
-                    (list :mark (cdar line) :number (voxmacs-grammar--number (cadr line)))))
-                 (t (list :mark (or (funcall get "mark") "this"))))
-                 (when window (list :window (voxmacs-grammar--number window))))))))
-
-(defun voxmacs-grammar--span (bindings)
-  "Target plist from a span rule's BINDINGS: a primitive, with :range
-the connective's words (\"past\", \"slice until\") and :end the
-primitive after them."
-  (let* ((connective (lambda (b) (equal (voxmacs-grammar--role (car b)) "connective")))
-         (ends (if (voxmacs-grammar--with "line" bindings)
-                   (let ((start (voxmacs-grammar--primitive (seq-take-while (lambda (b) (not (funcall connective b)))
-                                                                            bindings))))
-                     (list start (list :modifiers nil :mark (plist-get start :mark)
-                                       :number (voxmacs-grammar--number (assoc "number" bindings)))))
-                 (mapcar (lambda (b) (voxmacs-grammar--primitive (cdr b)))
-                         (seq-filter (lambda (b) (equal (voxmacs-grammar--role (car b)) "primitive")) bindings))))
-         (range (when-let* ((words (cdr (seq-find connective bindings)))) (mapconcat #'cdr words " "))))
-    (cond
-     ((not range) (car ends))
-     ((cdr ends) (append (car ends) (list :range range :end (cadr ends))))
-     (t (list :modifiers nil :mark "this" :range range :end (car ends))))))
-
-(defun voxmacs-grammar-target (bindings)
-  "Target plist from a list's BINDINGS, as the rule `voxmacs-target'
-gives them.  A list of several spans is (:items TARGETS)."
-  (let ((items (mapcar (lambda (b) (voxmacs-grammar--span (cdr b)))
-                       (seq-filter (lambda (b) (equal (voxmacs-grammar--role (car b)) "span")) bindings))))
-    (if (cdr items) (list :items items) (car items))))
-
-(defun voxmacs-grammar--target (binding)
-  "Target plist from BINDING, a list or a span."
-  (if (equal (voxmacs-grammar--role (car binding)) "span")
-      (voxmacs-grammar--span (cdr binding))
-    (voxmacs-grammar-target (cdr binding))))
-
-(defun voxmacs-grammar--found (bindings text)
-  "Target plist from a found rule's BINDINGS: TEXT searched for from the
-cursor, backward when a binding has the backward role."
-  (append (list :modifiers (voxmacs-grammar--modifiers bindings) :search text)
-          (when (voxmacs-grammar--with "backward" bindings) (list :backward t))))
-
-(defconst voxmacs-grammar--fields '(:position :name :snippet :formatter :text :language :count :keys :unit)
-  "Command fields, in the order a parse lists them.")
-
-(defun voxmacs-grammar--key-words (binding)
-  "A key's modifier and key words, from its BINDING."
-  (if (consp (cdr binding)) (mapcan #'voxmacs-grammar--key-words (cdr binding)) (list (cdr binding))))
-
-(defun voxmacs-grammar--value (field binding)
-  "What BINDING fills FIELD with: a number's count or digits, the letters
-spelled, a typed symbol's text, keys, or the words themselves."
-  (let ((name (car binding)))
-    (pcase field
-      (:count (voxmacs-grammar--number binding))
-      (:keys (if (equal (voxmacs-grammar--role name) "keys")
-                 (mapcar (lambda (k) (mapcan #'voxmacs-grammar--key-words (cdr k))) (cdr binding))
-               (list (voxmacs-grammar--key-words binding))))
-      ((guard (equal name "number")) (voxmacs-grammar--digits binding))
-      ((guard (equal (voxmacs-grammar--role name) "spelling"))
-       (mapconcat (lambda (l) (alist-get (intern (cdr l)) (voxmacs-grammar--get 'letters))) (cdr binding) ""))
-      ((guard (equal (voxmacs-grammar--role name) "typed")) (cdr (assoc (cdr binding) voxmacs-typed)))
-      (_ (cdr binding)))))
 
 (defun voxmacs-grammar-sayings (name)
   "How to say the action or command NAME: each template with a slot that
@@ -819,10 +517,10 @@ and the drop phrase are, and the chain's ends end it."
 carries it, or nil: the wake phrase `voxmacs-wake-phrase' sets, and the
 sleep words and the words of the base's lists `voxmacs-spoken-forms'
 renames.  The drop phrase and the chain's words are not renamed."
-  (let* ((words (cons (voxmacs-grammar--get 'sleep)
-                      (mapcan (lambda (slot)
-                                (and (member (car slot) voxmacs-grammar-base-names) (copy-sequence (cdr slot))))
-                              (voxmacs-grammar-slots))))
+  (let* ((words (append (ensure-list (voxmacs-grammar--get 'sleep))
+                        (mapcan (lambda (slot)
+                                  (and (member (car slot) voxmacs-grammar-base-names) (copy-sequence (cdr slot))))
+                                (voxmacs-grammar-slots))))
          (rename (seq-keep (lambda (word)
                              (let ((spoken (voxmacs-grammar-normalize (voxmacs-grammar--spoken word))))
                                (unless (equal spoken word) (cons (intern word) spoken))))
@@ -867,26 +565,6 @@ warn of those voxmacs leaves out or that take its words."
                          (eql generation (voxmacs-compat-dictionary-generation dictionary)))
                        voxmacs-grammar--user-generations)
     (voxmacs-grammar--refresh-user grammar)))
-
-;;;; phony-stdlib's interfaces
-
-;; While voxmacs is phony's engine, `voxmacs--provide-stdlib' has
-;; phony-stdlib's letter, digit, number and ordinal said with the
-;; vocabulary's words.  A user's own provider still wins.
-
-(with-eval-after-load 'phony-stdlib
-  (phony-defun voxmacs-stdlib/letter ((word voxmacs-letter))
-    :module voxmacs :interactive nil :provides letter
-    (voxmacs-grammar-letter-char word))
-  (phony-defun voxmacs-stdlib/digit ((word (| voxmacs-zero voxmacs-unit)))
-    :module voxmacs :interactive nil :provides digit
-    (alist-get (intern word) (voxmacs-grammar--get 'numbers)))
-  (phony-defun voxmacs-stdlib/number ((bindings voxmacs-number))
-    :module voxmacs :interactive nil :provides number
-    (voxmacs-grammar--number (cons "number" bindings)))
-  (phony-defun voxmacs-stdlib/ordinal ((word voxmacs-ordinal))
-    :module voxmacs :interactive nil :provides ordinal
-    (alist-get (intern word) (voxmacs-grammar--get 'ordinals))))
 
 (provide 'voxmacs-grammar)
 ;;; voxmacs-grammar.el ends here

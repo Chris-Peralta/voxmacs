@@ -11,7 +11,7 @@
 
 ;;; Code:
 
-(require 'voxmacs-actions)
+(require 'voxmacs-act)
 (require 'voxmacs-code)
 
 (defvar yas-minor-mode)

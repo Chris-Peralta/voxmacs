@@ -12,10 +12,12 @@
 
 (require 'cl-lib)
 (require 'hatty)
-(require 'voxmacs-compat)
+(require 'voxmacs-compat-edit)
 (require 'voxmacs-grammar)
+(require 'voxmacs-words)
+(require 'voxmacs-record)
 
-(defgroup voxmacs nil "Voice editing." :group 'editing)
+(defgroup voxmacs-hats nil "The hats Tome draws." :group 'voxmacs)
 
 (defface voxmacs-hat-navy '((t :foreground "#3a3fa8")) "Navy hat color.")
 (defface voxmacs-hat-apricot '((t :foreground "#f2a66b")) "Apricot hat color.")
@@ -26,7 +28,7 @@
 
 (defun voxmacs-hats--set-style (symbol value)
   (set-default symbol value)
-  (when (bound-and-true-p voxmacs-mode)
+  (when (and (bound-and-true-p voxmacs-mode) (fboundp 'voxmacs-hats-apply-styles))
     (voxmacs-hats-apply-styles)))
 
 (defcustom voxmacs-hats t
@@ -168,7 +170,7 @@ so they move with edits like real ones and are never reallocated.")
 (defun voxmacs-hats--matches-p (ch char)
   "Whether a hat on CH answers to CHAR, nil meaning any character without
 a spoken word (\"special\")."
-  (if char (eq ch char) (not (memq ch (voxmacs-grammar-graphemes)))))
+  (if char (eq ch char) (not (memq ch (voxmacs-words-graphemes)))))
 
 (defun voxmacs-hats-resolve (color char &optional shape)
   "Markers (BEG . END) around the token under the COLOR hat of SHAPE (nil
@@ -217,12 +219,6 @@ without a spoken word."
   (cddr (seq-find (pcase-lambda (`(,s ,ch . ,_)) (and (equal s style) (voxmacs-hats--matches-p ch char)))
                   snapshot)))
 
-(defun voxmacs-hats-release (snapshot)
-  "Release the markers of SNAPSHOT."
-  (pcase-dolist (`(,_ ,_ ,beg . ,end) snapshot)
-    (set-marker beg nil)
-    (set-marker end nil)))
-
 (defun voxmacs-hats--special (color shape)
   "Token region of the COLOR hat of SHAPE on a character without a spoken word."
   (when-let* ((hat (seq-find (lambda (hat) (and (eq (voxmacs-compat-hat-color hat) color)
@@ -231,6 +227,25 @@ without a spoken word."
                              (mapcan #'voxmacs-compat-hats
                                      (delete-dups (mapcar #'window-buffer (window-list-1 nil nil 'visible)))))))
     (voxmacs-compat-hat-token-region hat)))
+
+(defun voxmacs--hat-map ()
+  "Hats in the current buffer as (STYLE CHAR [LINE COLUMN]) lists, STYLE
+being the color, then the shape unless plain."
+  (mapcar (lambda (hat)
+            (let ((pos (marker-position (voxmacs-compat-hat-marker hat))))
+              (list (if (eq (voxmacs-compat-hat-shape hat) 'default) (symbol-name (voxmacs-compat-hat-color hat))
+                      (format "%s %s" (voxmacs-compat-hat-color hat)
+                              (or (car (rassq (voxmacs-compat-hat-shape hat) voxmacs-hats--spoken-shapes))
+                                  (voxmacs-compat-hat-shape hat))))
+                    (string (voxmacs-compat-hat-character hat))
+                    (save-excursion (goto-char pos) (vector (line-number-at-pos) (current-column))))))
+          (seq-filter (lambda (h) (eq (marker-buffer (voxmacs-compat-hat-marker h)) (current-buffer)))
+                      (voxmacs-compat-hats))))
+
+(defun voxmacs-hats--record (dir)
+  (voxmacs-record-write dir "hats.json" (json-serialize (vconcat (mapcar #'vconcat (voxmacs--hat-map))))))
+
+(add-hook 'voxmacs-record-functions #'voxmacs-hats--record)
 
 (provide 'voxmacs-hats)
 ;;; voxmacs-hats.el ends here

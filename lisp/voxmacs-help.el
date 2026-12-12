@@ -11,9 +11,10 @@
 ;;; Code:
 
 (require 'help-mode)
-(require 'voxmacs-actions)
+(require 'voxmacs-act)
 (require 'voxmacs-dictate)
 (require 'voxmacs-snippets)
+(require 'voxmacs-words)
 
 (defun voxmacs-help-summary (command)
   "The first sentence of COMMAND's documentation, on one line."
@@ -127,7 +128,7 @@ for what they type in LANGUAGE, (NAME . PROPERTIES), when non-nil, but
 the snippets named in OWN, which `voxmacs-snippet-functions' inserts."
   (pcase slot
     ((or "letter" "symbol")
-     (let ((char (voxmacs-grammar-letter-char word))) (and char (string char))))
+     (let ((char (voxmacs-words-letter-char word))) (and char (string char))))
     ("formatter" (voxmacs-dictate-format word "hello world"))
     ("pair" (let ((d (voxmacs-scopes-delimiters word))) (concat (car d) (cdr d))))
     ((guard (and language (assoc slot voxmacs-help--code-slots)))

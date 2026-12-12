@@ -520,27 +520,28 @@ it; a prompt in a terminal (`term', `vterm') it cannot tell apart."
       (voxmacs--set `((sensitive . ,(or on :json-false)))))))
 
 (defconst voxmacs--kept-snapshots 8
-  "The most utterances whose hats voxmacs keeps: a chain another client
+  "The most utterances whose screen voxmacs keeps: a chain another client
 drops never sends voxmacs its last phrase.")
 
-(defun voxmacs--run-hats-for (chain place runs)
-  "The hats a phrase of utterance CHAIN, at PLACE of RUNS, names: as they
-were at voxmacs's first phrase of it, when the utterance's commands are
-several clients'.  They are kept until its last phrase is answered."
+(defun voxmacs--run-snapshot-for (chain place runs)
+  "The screen a phrase of utterance CHAIN, at PLACE of RUNS, names: as it
+was at voxmacs's first phrase of it, when the utterance's commands are
+several clients'.  It is kept until its last phrase is answered."
   (when (and chain (> runs 1))
     (if-let* ((kept (assq chain voxmacs--chain-snapshots)))
         (cdr kept)
       (when (< (1+ place) runs)
-        (let ((hats (with-current-buffer (window-buffer (selected-window)) (voxmacs-hats-snapshot))))
-          (push (cons chain hats) voxmacs--chain-snapshots)
+        (let ((snapshot (with-current-buffer (window-buffer (selected-window))
+                          (funcall voxmacs-screen-snapshot-function))))
+          (push (cons chain snapshot) voxmacs--chain-snapshots)
           (dolist (old (nthcdr voxmacs--kept-snapshots voxmacs--chain-snapshots))
             (voxmacs--release-chain (car old)))
-          hats)))))
+          snapshot)))))
 
 (defun voxmacs--release-chain (chain)
-  "Forget the hats kept for utterance CHAIN."
+  "Forget the screen kept for utterance CHAIN."
   (when-let* ((kept (assq chain voxmacs--chain-snapshots)))
-    (voxmacs-hats-release (cdr kept))
+    (voxmacs-release-snapshot (cdr kept))
     (setq voxmacs--chain-snapshots (delq kept voxmacs--chain-snapshots))))
 
 (defun voxmacs--run-phrases ()
@@ -551,10 +552,10 @@ where a command could not wait for another process's output."
       (while voxmacs--phrases
         (let-alist (pop voxmacs--phrases)
           (let ((answer (when .answer (list .answer (max 1 (length .commands))
-                                            ;; Its hats go with the utterance's last phrase or a refusal.
+                                            ;; Its snapshot goes with the utterance's last phrase or a refusal.
                                             (and .chain (cons .chain (>= (1+ (or .place 0)) (or .runs 1)))))))
                 (unsent (voxmacs--unsent-grammar .commands))
-                (hats (voxmacs--run-hats-for .chain (or .place 0) (or .runs 1))))
+                (snapshot (voxmacs--run-snapshot-for .chain (or .place 0) (or .runs 1))))
             (cond
              (unsent
               (voxmacs--log "refused a phrase of grammar %S, which voxmacs never sent" unsent)
@@ -565,7 +566,7 @@ where a command could not wait for another process's output."
               (voxmacs--answer answer 'rejected "dropped: heard before voxmacs listened otherwise"))
              ;; No commands leaves the parse to voxmacs.
              (t (voxmacs-execute .text (and (length> .commands 0) (voxmacs-parse-lists .commands))
-                                 answer hats)))))))))
+                                 answer snapshot)))))))))
 
 (defun voxmacs--unsent-grammar (commands)
   "The name of a grammar one of COMMANDS comes from that voxmacs never
@@ -836,7 +837,6 @@ which lets every program run from it record")))))
     (user-error "voxmacs: on macOS Incant's daemon is Incant.app, and %s is not in one; M-x voxmacs-install-helper installs it, or set `voxmacs-helper-transport' to `stdio'"
                 voxmacs-helper-program))
   (voxmacs--macos-check)
-  (voxmacs-commands-ensure)
   (setq voxmacs--listening nil voxmacs--sent nil voxmacs--grammars-sent nil voxmacs--context nil
         voxmacs--sent-base nil voxmacs--refused nil voxmacs--replies nil
         voxmacs--warmed nil voxmacs--muted nil voxmacs--held nil voxmacs--engine-asleep nil voxmacs--approved t)

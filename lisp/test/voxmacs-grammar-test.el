@@ -33,7 +33,7 @@
   (let ((fields (mapcan (lambda (k)
                           (when-let* ((v (alist-get (intern (substring (symbol-name k) 1)) expect)))
                             (list k v)))
-                        voxmacs-grammar--fields)))
+                        voxmacs-reader--fields)))
     (cond
      ((null expect) nil)
      ((alist-get 'command expect) (cons :command (cons (alist-get 'command expect) fields)))
@@ -62,7 +62,7 @@ sleeps or wakes here when the helper's state changes."
                 (with-temp-buffer (insert-file-contents voxmacs-test--conformance) (buffer-string))
                 :object-type 'alist :array-type 'list :null-object nil))
          (saved (copy-alist voxmacs-grammar--runtime-slots))
-         (voxmacs-grammar-custom-plural-function
+         (voxmacs-reader-custom-plural-function
           (lambda (plural) (alist-get (intern plural) (alist-get 'custom_plurals conf)))))
     (unwind-protect
         (progn
@@ -123,9 +123,9 @@ not taken for words that say nothing."
     (should-not (voxmacs-parse "wake up" 'asleep))))
 
 (ert-deftest voxmacs-grammar-letter-chars ()
-  (should (eq (voxmacs-grammar-letter-char "air") ?a))
-  (should (eq (voxmacs-grammar-letter-char "ram") ?r))
-  (should (eq (voxmacs-grammar-letter-char "zone") ?z)))
+  (should (eq (voxmacs-words-letter-char "air") ?a))
+  (should (eq (voxmacs-words-letter-char "ram") ?r))
+  (should (eq (voxmacs-words-letter-char "zone") ?z)))
 
 (ert-deftest voxmacs-grammar-protocol-vocabulary-shape ()
   (let ((awake (json-parse-string (json-serialize (voxmacs-grammar-protocol-vocabulary 'awake))

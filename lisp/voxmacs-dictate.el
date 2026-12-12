@@ -13,6 +13,7 @@
 
 (require 'subr-x)
 (require 'voxmacs-grammar)
+(require 'voxmacs-actions)
 
 (defvar voxmacs-dictate--formatters nil
   "Alist of (WORD FUNCTION . PROPERTIES), from `voxmacs-define-formatter'.")
@@ -152,6 +153,11 @@ around the inserted text."
 (defvar voxmacs-dictate-next nil
   "How the next phrase starts: \"cap\", \"no cap\" or \"no space\", as said
 alone before it.")
+
+(defun voxmacs-dictate--forget-next ()
+  (setq voxmacs-dictate-next nil))
+
+(add-hook 'voxmacs-speech-mode-change-hook #'voxmacs-dictate--forget-next)
 
 (defcustom voxmacs-punctuation
   '(("comma" . ",") ("period" . ".") ("full stop" . ".") ("question mark" . "?")

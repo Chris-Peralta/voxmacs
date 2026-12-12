@@ -625,7 +625,7 @@ need no parse."
   "It stays out of voxmacs's vocabulary file."
   (unwind-protect
       (progn
-        (voxmacs-compat-define 'voxmacs-test-mine (voxmacs-compat-rule-properties 'voxmacs-awake/action-target))
+        (voxmacs-compat-define 'voxmacs-test-mine (voxmacs-compat-rule-properties 'voxmacs-awake/action-target) 'voxmacs)
         (phony-defun voxmacs-test-mine "zork mine" :interactive t t)
         (should-not (string-search "zork mine" (format "%S" (voxmacs-phony-vocabulary (voxmacs-compat-grammar))))))
     (phony-remove-rule 'voxmacs-test-mine)))

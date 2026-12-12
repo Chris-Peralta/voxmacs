@@ -6,8 +6,8 @@
 
 ;; The helper parses each phrase into commands: for each, the template
 ;; it matched, its parts and values, and the meanings the vocabulary
-;; gives them.  This reads them into the plists the dispatch runs,
-;; reading targets from the values by the vocabulary's roles.  Words
+;; gives them.  This reads them into the plists the dispatch runs, with
+;; the reader the command set gives, `voxmacs-parse-read-function'.  Words
 ;; typed rather than heard are parsed by a helper of their own, started
 ;; with -parse-only, which loads no model and opens no microphone.  The
 ;; helper hears the sleep words and the wake phrase itself; a parse of
@@ -26,9 +26,9 @@
   "The literal SAID stands for, as `voxmacs-spoken-forms' renames it."
   (or (cdr (assoc said (voxmacs-grammar-literals))) said))
 
-(defun voxmacs-parse--value (ref value)
-  "VALUE of a capture of the list or rule REF as the target reader reads
-it: a rule's as its bindings, a base list's entry as the vocabulary's
+(defun voxmacs-parse-value (ref value)
+  "VALUE of a capture of the list or rule REF as a command set's reader
+takes it: a rule's as its bindings, a base list's entry as the vocabulary's
 word for it, however it was said, and any other as it is."
   (let ((table (pcase ref
                  ("letter" 'letters)
@@ -54,55 +54,49 @@ a said optional's in its place."
                            (list (cons (format "{%s}" literal) literal))))
                ((eq .optional t) (voxmacs-parse--bindings .parts values))
                (.capture
-                (list (cons .ref (voxmacs-parse--value .ref (alist-get (intern .capture) values))))))))
+                (list (cons .ref (voxmacs-parse-value .ref (alist-get (intern .capture) values))))))))
           parts))
 
-(defun voxmacs-parse--captures (parts)
+(defun voxmacs-parse-captures (parts)
   "The captures of PARTS at their own level, a said optional's in its
 place, as an alist from each capture's name to its part."
   (mapcan (lambda (part)
             (let-alist part
-              (cond ((eq .optional t) (voxmacs-parse--captures .parts))
+              (cond ((eq .optional t) (voxmacs-parse-captures .parts))
                     (.capture (list (cons .capture part))))))
           parts))
 
-(defun voxmacs-parse--target (capture command)
-  "The target plist the CAPTURE of COMMAND names: a list, a span, or text
-searched for, as the vocabulary's targets say."
+(defun voxmacs-parse-binding (capture command)
+  "The CAPTURE of COMMAND as (REF . VALUE): REF the list or rule it is of
+and VALUE as `voxmacs-parse-value' reads it."
   (let-alist command
-    (let* ((captures (voxmacs-parse--captures .parts))
-           (ref (alist-get 'ref (cdr (assoc capture captures))))
-           (value (voxmacs-parse--value ref (alist-get (intern capture) .values)))
-           (takes (alist-get (intern ref) (voxmacs-grammar--get 'meanings 'targets))))
-      (if (equal takes "")
-          (voxmacs-grammar--target (cons ref value))
-        (voxmacs-grammar--found
-         value (seq-some (pcase-lambda (`(,name . ,part))
-                           (and (equal (alist-get 'ref part) takes) (alist-get (intern name) .values)))
-                         captures))))))
+    (let ((ref (alist-get 'ref (cdr (assoc capture (voxmacs-parse-captures .parts))))))
+      (cons ref (voxmacs-parse-value ref (alist-get (intern capture) .values))))))
 
-(defun voxmacs-parse--field (field capture command)
-  "The value CAPTURE of COMMAND fills FIELD with, a keyword."
+(defun voxmacs-parse--fields (command)
+  "COMMAND's fields, each a keyword and its capture's value."
   (let-alist command
-    (let ((ref (alist-get 'ref (cdr (assoc capture (voxmacs-parse--captures .parts))))))
-      (voxmacs-grammar--value field (cons ref (voxmacs-parse--value ref (alist-get (intern capture) .values)))))))
+    (mapcan (pcase-lambda (`(,field . ,capture))
+              (list (intern (format ":%s" field)) (cdr (voxmacs-parse-binding capture command))))
+            .meanings.fields)))
+
+(defvar voxmacs-parse-read-function #'voxmacs-parse--fields
+  "Function of a command the helper parsed, giving the plist that follows
+the :action or :command naming it: an action's targets and either's
+fields.  It signals a `user-error' for words it cannot read.  A command
+set reads them by its meanings; by default each field is its capture's
+value, as `voxmacs-parse-binding' reads it.")
 
 (defun voxmacs-parse-command (said)
   "The command SAID, one of a parse's commands: ((words . WORDS) (command
 . COMMAND)), as (WORDS . PLIST), PLIST nil when it means nothing.  A
 user's phony rule is (:phony t :rule RULE :words WORDS), and a command
-whose words cannot be read, as \"car special\", which names no
-character, is (:refused t :message MESSAGE).  Otherwise COMMAND's
-meanings say what it is.  An action is (:action A :modifiers MODS :color
-C :letter L) for a hat, or (:action A :modifiers MODS :mark M) for
-\"this\" or \"that\", where MODS apply from the last to the first (see
-`voxmacs-grammar--modifier'); a range adds :range R :end TARGET, a list
-is (:action A :items TARGETS), and text searched for is (:action A
-:modifiers MODS :search TEXT), with :backward t for \"seek back\".  A
-second target follows as :destination TARGET.  Anything else is
-\(:command C), C the words that name it, such as \"scratch that\" or
-\"scroll up\".  Either has the fields its other words fill, in the order
-of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3)."
+whose words `voxmacs-parse-read-function' cannot read is (:refused t
+:message MESSAGE).  Otherwise COMMAND's meanings say what it is: (:action
+A . READ) when they name an action A, else (:command C . READ), C the
+words that name it, such as \"scratch that\" or \"scroll up\".  READ is
+what `voxmacs-parse-read-function' gives: (:command \"scroll up\" :count
+3)."
   (let-alist said
     (cons .words
           (condition-case err
@@ -118,22 +112,8 @@ of `voxmacs-grammar--fields': (:command \"scroll up\" :count 3)."
         (list :phony t :rule rule :words words)))
      ;; The helper's drop phrase is no grammar's.
      ((and (equal .id "drop") (not .grammar)) (list :command "cancel cancel"))
-     (t
-      (let ((fields (mapcan (lambda (key)
-                              (when-let* ((capture (alist-get (intern (substring (symbol-name key) 1))
-                                                              .meanings.fields)))
-                                (list key (voxmacs-parse--field key capture command))))
-                            voxmacs-grammar--fields))
-            (targets (mapcar (lambda (capture) (voxmacs-parse--target capture command))
-                             .meanings.targets)))
-        (cond
-         (.meanings.action
-          (append (list :action .meanings.action)
-                  ;; "drag up" alone drags the line at the cursor.
-                  (or (car targets) '(:modifiers nil :mark "this"))
-                  fields
-                  (when (cdr targets) (list :destination (cadr targets)))))
-         (.meanings.command (cons :command (cons .meanings.command fields)))))))))
+     (.meanings.action (cons :action (cons .meanings.action (funcall voxmacs-parse-read-function command))))
+     (.meanings.command (cons :command (cons .meanings.command (funcall voxmacs-parse-read-function command)))))))
 
 (defun voxmacs-parse-lists (value)
   "VALUE, read from JSON with arrays as vectors, with them as lists."
@@ -365,7 +345,7 @@ words are free, or nil when it is not one command."
                       (let ((parts (alist-get 'parts (alist-get 'command (car said)))))
                         (length (split-string (or (seq-some (lambda (c) (and (member (alist-get 'ref (cdr c)) '("text" "word"))
                                                                              (alist-get 'words (cdr c))))
-                                                            (voxmacs-parse--captures parts))
+                                                            (voxmacs-parse-captures parts))
                                                   ""))))))))
           (voxmacs-parse--ask phrases 'voxmacs-own (voxmacs-parse--own-grammar))))
 

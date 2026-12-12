@@ -136,6 +136,16 @@ end
                            '(:action "take" :modifiers ((:type "containing" :scope "funk")) :mark "this"))))
         (kill-buffer code)))))
 
+(ert-deftest voxmacs-another-windows-own-vocabulary-stays-its-own ()
+  (voxmacs-test-at "plain text\n" "text"
+    (let ((side (generate-new-buffer "*voxmacs-dictation-test*")))
+      (unwind-protect
+          (progn
+            (with-current-buffer side (setq-local voxmacs-vocabulary 'dictation))
+            (set-window-buffer (split-window) side)
+            (should (eq (voxmacs-awake-vocabulary) 'awake)))
+        (kill-buffer side)))))
+
 (ert-deftest voxmacs-attribute-with-tree-sitter ()
   (voxmacs-test-python "x = obj.attr + 1\n" "attr"
     (should (equal (voxmacs-test-taken "take attribute") '("obj.attr")))))

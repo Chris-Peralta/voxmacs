@@ -543,9 +543,9 @@ helper got, and `received' all of them."
   ;; Recorded from an utterance whose hats voxmacs has since forgotten.
   (voxmacs-test-with-buffer "alpha bravo gamma\nbravo\n" '(("blue" ?b 7))
     (let ((recorded (voxmacs-hats-snapshot)))
-      (voxmacs-hats-release recorded)
+      (voxmacs-release-snapshot recorded)
       (setq voxmacs-hats-test-map '(("blue" ?b 19)))
-      (execute-kbd-macro (vector (list 'voxmacs-say "chuck blue bomb" (list :said nil :run-hats recorded))
+      (execute-kbd-macro (vector (list 'voxmacs-say "chuck blue bomb" (list :said nil :snapshot recorded))
                                  'voxmacs-test-end))
       (should (equal (buffer-string) "alpha bravo gamma\n")))))
 
@@ -956,3 +956,29 @@ helper got, and `received' all of them."
                        "-Q" "-batch" (append (mapcan (lambda (dir) (list "-L" dir)) load-path)
                                              (list "--eval" check))))))
     (should (string-suffix-p "(nil nil nil nil nil nil nil nil)t(nil nil nil)" (string-trim out)))))
+
+(ert-deftest voxmacs-mode-runs-without-a-command-set-or-the-editing-packages ()
+  (let* ((editing '("hatty" "cursorfree" "multiple-cursors"))
+         (dirs (seq-remove (lambda (dir) (seq-some (lambda (p) (string-search p dir)) editing)) load-path))
+         (check (format "(progn (require 'voxmacs-mode)
+                         (setq voxmacs-parse-program %S)
+                         (defvar voxmacs-test-said nil)
+                         (phony-defun voxmacs-test-hello \"hello there\" :interactive t (setq voxmacs-test-said t))
+                         (voxmacs-mode 1)
+                         (voxmacs-run-command \"hello there\")
+                         (prin1 (list voxmacs-mode phony-recognition-engine (featurep 'tome) voxmacs-test-said))
+                         (voxmacs-mode -1)
+                         (prin1 (list voxmacs-mode phony-recognition-engine)))"
+                        voxmacs-parse-program))
+         (out (with-output-to-string
+                (apply #'call-process (expand-file-name invocation-name invocation-directory) nil standard-output nil
+                       "-Q" "-batch" (append (mapcan (lambda (dir) (list "-L" dir)) dirs)
+                                             (list "--eval" check))))))
+    (should (string-suffix-p "(t voxmacs nil t)(nil nil)" (string-trim out)))))
+
+(ert-deftest voxmacs-every-file-loads-on-its-own ()
+  (dolist (file (directory-files (file-name-directory (locate-library "voxmacs")) nil "\\`[a-z].*\\.el\\'"))
+    (let ((status (apply #'call-process (expand-file-name invocation-name invocation-directory) nil nil nil
+                         "-Q" "-batch" (append (mapcan (lambda (dir) (list "-L" dir)) load-path)
+                                               (list "-l" (file-name-sans-extension file))))))
+      (should (equal (cons file status) (cons file 0))))))

@@ -4,7 +4,7 @@
 
 ;;; Code:
 
-(require 'voxmacs-actions)
+(require 'voxmacs-act)
 
 (defconst voxmacs-tutorial--buffer "*voxmacs tutorial*")
 
@@ -29,7 +29,6 @@ refuses when `voxmacs-hats' is off."
       (goto-char (point-min)))
     buffer))
 
-;;;###autoload
 (defun voxmacs-tutorial ()
   "Start the voxmacs tutorial in a private buffer, with hats shown."
   (interactive)
@@ -113,7 +112,6 @@ refuses when `voxmacs-hats' is off."
 (defun voxmacs-tutorial--shown-p ()
   (equal (buffer-name) voxmacs-tutorial--buffer))
 
-;;;###autoload
 (defun voxmacs-tutorial-code ()
   "Open the tutorial's code practice in another window."
   (interactive)

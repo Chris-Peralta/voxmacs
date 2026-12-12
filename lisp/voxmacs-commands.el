@@ -14,7 +14,9 @@
 
 (require 'voxmacs-compat)
 (require 'voxmacs-grammar)
+(require 'voxmacs-words)
 (require 'voxmacs-loop)
+(require 'voxmacs-actions)
 
 (defcustom voxmacs-command-spellings '(("goto" . "go to"))
   "Alist of (PART . SPOKEN) for parts of command names said differently.
@@ -42,6 +44,10 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
 
 (defun voxmacs-commands-refresh ()
   "Rebuild the spoken command names from the commands Emacs knows now."
+  (voxmacs-commands--build)
+  (run-hooks 'voxmacs-grammar-change-hook))
+
+(defun voxmacs-commands--build ()
   (let ((table (make-hash-table :test #'equal)))
     (mapatoms
      (lambda (sym)
@@ -52,11 +58,10 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
            (when (or (not prev) (string< (symbol-name sym) (symbol-name prev)))
              (puthash spoken sym table))))))
     (setq voxmacs-commands--table table
-          voxmacs-commands--words (sort (hash-table-keys table) #'string<))
-    (run-hooks 'voxmacs-grammar-change-hook)))
+          voxmacs-commands--words (sort (hash-table-keys table) #'string<))))
 
 (defun voxmacs-commands-ensure ()
-  (unless voxmacs-commands--table (voxmacs-commands-refresh)))
+  (unless voxmacs-commands--table (voxmacs-commands--build)))
 
 (defun voxmacs-commands-lookup (spoken)
   (voxmacs-commands-ensure)
@@ -88,7 +93,7 @@ Names with digits, punctuation or a \"--\" (internal) part are skipped."
   "The event for a key press: WORDS are its modifier words, then its key
 word.  Shift on a letter types the capital."
   (let* ((key (car (last words)))
-         (base (or (voxmacs-grammar-letter-char key)
+         (base (or (voxmacs-words-letter-char key)
                    (cdr (assoc key voxmacs-commands--keys))
                    (and (string-prefix-p "f " key)
                         (intern (format "f%d" (alist-get (intern (substring key 2))
@@ -97,6 +102,8 @@ word.  Shift on a letter types the capital."
     (when (and (memq 'shift mods) (characterp base) (/= base (upcase base)))
       (setq base (upcase base) mods (delq 'shift mods)))
     (event-convert-list (append mods (list base)))))
+
+(setq voxmacs-command-spoken-function #'voxmacs-commands--spoken)
 
 (provide 'voxmacs-commands)
 ;;; voxmacs-commands.el ends here

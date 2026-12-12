@@ -12,9 +12,10 @@
 ;;; Code:
 
 (require 'cl-lib)
-(require 'voxmacs-actions)
+(require 'voxmacs-act)
 (require 'voxmacs-commands)
 (require 'voxmacs-dictate)
+(require 'voxmacs-words)
 (declare-function Info-find-file "info")
 
 (defvar voxmacs--recent nil
@@ -102,7 +103,7 @@ and overriding those voxmacs ships."
 (defun voxmacs--force (spoken)
   "Force the language SPOKEN names in the selected buffer, or with nil
 go back to its major mode's."
-  (let ((name (and spoken (voxmacs-grammar-language spoken))))
+  (let ((name (and spoken (voxmacs-words-language spoken))))
     (when (and name (not (voxmacs-languages-mode name)))
       (user-error "no mode for %s here" spoken))
     (with-current-buffer (window-buffer (or (minibuffer-selected-window) (selected-window)))
@@ -239,7 +240,7 @@ argument it was typed with.")
 
 (voxmacs-define-command "pad" (&key keys)
   "Type a symbol with a space on each side, as \" + \" for \"pad plus\"."
-  (voxmacs--type-command (format " %c " (voxmacs-grammar-letter-char (caar keys)))))
+  (voxmacs--type-command (format " %c " (voxmacs-words-letter-char (caar keys)))))
 
 (voxmacs-define-command "pair" (&key name)
   "Type the paired delimiters NAME names, with point between them."

@@ -14,6 +14,7 @@
 (require 'seq)
 (require 'cursorfree-core)
 (require 'voxmacs-scopes)
+(require 'voxmacs-words)
 
 (defun voxmacs-modifiers-apply (modifiers targets)
   "TARGETS changed by MODIFIERS, plists from `voxmacs-parse-command'.
@@ -95,7 +96,7 @@ both ends' for \"between\"."
 
 (defun voxmacs-modifiers--one-1 (modifier target)
   (let ((scope (plist-get modifier :scope))
-        (voxmacs-scopes-glyph (when-let* ((c (plist-get modifier :char))) (voxmacs-grammar-letter-char c))))
+        (voxmacs-scopes-glyph (when-let* ((c (plist-get modifier :char))) (voxmacs-words-letter-char c))))
     (with-current-buffer (cursorfree-buffer target)
       (pcase (plist-get modifier :type)
         ("containing" (list (voxmacs-scopes-apply scope target)))
